@@ -1,10 +1,10 @@
 {
   "cpu": {
-    "grain_disabled": 263.79,
-    "with_grain": 2920.33
+    "grain_disabled": 180.92,
+    "with_grain": 2271.96
   },
   "cuda": {
-    "grain_disabled": 31.18,
-    "with_grain": 41.22
+    "grain_disabled": 8.8,
+    "with_grain": 20.2
   }
 }

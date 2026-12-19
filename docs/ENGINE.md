@@ -1,5 +1,7 @@
 # Silvercellar rendering model
 
+This chapter describes the original four calibration profiles and their two creative variants. See the [stock library](STOCKS.md) for additional profiles, the [process guide](PROCESS.md) for extended optics and chemistry, and [OpenCL](OPENCL.md) for other GPU backends.
+
 Silvercellar develops existing photographs. Its negative has a measured density target. Its scan is a viewing interpretation. The [validation report](measurements.md) gives the numerical results and points out where manufacturer data is incomplete.
 
 ## From photograph to film
@@ -25,7 +27,7 @@ At each location a first estimate of developed density releases inhibitor accord
 | Portra | 2.90 / 2.68 / 2.43 | 10.02 / 11.45 / 13.54 | 0.607 / 0.504 / 0.513 | 16.83 |
 | HP5, inferred | 3 | 8 | 0.35 | none |
 
-Push/pull is an approximation outside the standard processing condition. For control value p, the estimated developed density is (D + 0.035p) × (1 + 0.105p) + 0.008 max(p, 0), with a floor of −0.02 in dye density above base. Grain amplitude changes by a factor 1 + 0.15p. This gives separate control of density, slope, chemical fog and granularity without changing camera exposure. The coefficients are creative assumptions. No time, temperature, replenishment or bath chemistry is inferred from a photograph.
+Push/pull is an approximation outside the standard processing condition. For control value p, the estimated developed density is (D + 0.035p) × (1 + 0.105p) + 0.008 max(p, 0), with a floor of −0.02 in dye density above base. Grain amplitude changes by a factor 1 + 0.15p. This gives separate control of density, slope, chemical fog and granularity without changing camera exposure. The coefficients are creative assumptions. The optional process controls apply separate estimated adjustments. Time, temperature, replenishment and bath chemistry cannot be inferred from an image alone.
 
 ## Grain and the microscope
 
@@ -72,10 +74,10 @@ On the RTX 5070 Laptop GPU, the [bottleneck test](../scripts/profile_engine.py) 
 
 | Backend | Grain off | Grain on |
 |---|---|---|
-| 16-thread host, up to 14 render threads | 263.79 | 2920.33 |
-| CUDA | 31.18 | 41.22 |
+| 16-thread host, up to 14 render threads | 180.92 | 2271.96 |
+| CUDA | 8.80 | 20.20 |
 
-The grain stage accounts for most CPU time on this photograph. The [recorded measurements](bottleneck.json) show a 70.8× speedup for a complete grain-enabled render. Timing changes with power limits and other work on the laptop. The larger-image export and memory tests are in the [main report](measurements.md).
+The grain stage accounts for most CPU time on this photograph. The [recorded measurements](bottleneck.json) show a 112.5× speedup for a complete grain-enabled render. Timing changes with power limits and other work on the laptop. The larger-image export and memory tests are in the [main report](measurements.md).
 
 ## Reproducing the checks
 

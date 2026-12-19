@@ -80,6 +80,53 @@ A sinusoid modulates mid-grey exposure by ±0.03 EV at 2 µm spacing. The measur
 | Daylight 50D | 0.01718 / 0.00399 / -0.00473 |
 | Portrait 400 | 0.00743 / 0.00235 / -0.00191 |
 | Silver 400 | 0.00887 / 0.00887 / 0.00887 |
+| Portra 160 | 0.00452 / 0.00168 / -0.00014 |
+| Portra 800 | 0.00416 / 0.00255 / -0.00006 |
+| Gold 200 | 0.00618 / 0.00247 / -0.00011 |
+| Ektar 100 | 0.00590 / 0.00234 / -0.00019 |
+| UltraMax 400 | 0.00985 / 0.00361 / -0.00032 |
+| VISION3 200T | 0.01897 / 0.00662 / -0.00072 |
+| VISION3 250D | 0.01584 / 0.00577 / -0.00050 |
+| Verita 200D | 0.00640 / 0.00131 / -0.00005 |
+| C200 | 0.01582 / 0.00585 / -0.00081 |
+| Pro 400H | 0.00258 / 0.00028 / -0.00002 |
+| Superia X-TRA 400 | 0.01187 / 0.00386 / -0.00029 |
+| Provia 100F | -0.04055 / -0.01507 / 0.00130 |
+| Velvia 100 | -0.03249 / -0.01657 / 0.00041 |
+| Ektachrome E100 | -0.06172 / -0.02027 / 0.00261 |
+| Kodachrome 64 | -0.04120 / -0.01276 / 0.00155 |
+| Tri-X 400 | 0.01471 / 0.01471 / 0.01471 |
+| Double-X 5222 | 0.01897 / 0.01897 / 0.01897 |
+| Vista 100 | 0.01256 / 0.00508 / -0.00071 |
+| Eterna 500 | 0.00525 / 0.00251 / -0.00014 |
+| Eterna Vivid 500 | 0.00565 / 0.00271 / -0.00009 |
+| Natura 1600 | 0.00386 / 0.00170 / -0.00002 |
+| Pro 160C | 0.00776 / 0.00417 / -0.00037 |
+| Pro 160S | 0.01005 / 0.00426 / -0.00030 |
+| Superia Reala 100 | 0.01062 / 0.00501 / -0.00056 |
+| Eastman 5247 | 0.00839 / 0.00681 / -0.00177 |
+| Eastman 5247 II | 0.02275 / 0.00769 / -0.00098 |
+| Eastman 5248 | 0.01331 / 0.00427 / -0.00062 |
+| Eastman 5250 | 0.01348 / 0.00536 / -0.00050 |
+| Vision 320T | 0.01680 / 0.00618 / -0.00071 |
+| Eastman 5293 | 0.02415 / 0.00826 / -0.00121 |
+| EXR 100T 5248 | 0.02529 / 0.00899 / -0.00146 |
+| Aerocolor IV 2460 | 0.01578 / 0.00636 / -0.00114 |
+| Vericolor III | 0.00477 / 0.00213 / -0.00011 |
+| FP-100C | -0.00053 / -0.00016 / -0.00001 |
+| Instax Color | -0.00367 / -0.00139 / -0.00000 |
+| Velvia 50 | -0.02107 / -0.01589 / 0.00070 |
+| Aerochrome III | -0.00675 / -0.00720 / 0.00020 |
+| Ektachrome 100D | -0.02250 / -0.01199 / 0.00081 |
+| Spectra 640 | -0.00108 / -0.00066 / 0.00000 |
+| FP4 Plus | 0.00000 / 0.00000 / 0.00000 |
+| 800T | 0.14926 / 0.05225 / -0.03533 |
+| 50D | 0.14262 / 0.03892 / -0.03945 |
+| 400D | 0.10323 / 0.04126 / -0.00231 |
+| LomoChrome Purple | 0.02871 / 0.01088 / -0.00155 |
+| Delta 100 | 0.00230 / 0.00230 / 0.00230 |
+| Delta 400 | 0.00870 / 0.00870 / 0.00870 |
+| Pan F Plus | 0.00000 / 0.00000 / 0.00000 |
 
 A 10 µm square source at linear RGB 18 illuminates a 0.009 background. The table gives standard halation minus disabled halation on the same image, averaged over a ring. Development coupling can reduce density in another layer. This is a diagnostic of the simulation. The reference sheets supply no equivalent halation profile for validation.
 
@@ -99,6 +146,100 @@ A 10 µm square source at linear RGB 18 illuminates a 0.009 background. The tabl
 | Portrait 400 / paper | 512 | 0.000008 | 0.000025 | Met |
 | Silver 400 / scan | 512 | 0.000003 | 0.000018 | Met |
 | Silver 400 / paper | 512 | 0.000003 | 0.000014 | Met |
+| Portra 160 / scan | 512 | 0.000009 | 0.000067 | Met |
+| Portra 160 / paper | 431 | 0.000007 | 0.000018 | Met |
+| Portra 800 / scan | 512 | 0.000011 | 0.000036 | Met |
+| Portra 800 / paper | 439 | 0.000006 | 0.000019 | Met |
+| Gold 200 / scan | 512 | 0.000010 | 0.000043 | Met |
+| Gold 200 / paper | 451 | 0.000006 | 0.000010 | Met |
+| Ektar 100 / scan | 512 | 0.000012 | 0.000036 | Met |
+| Ektar 100 / paper | 413 | 0.000007 | 0.000018 | Met |
+| UltraMax 400 / scan | 512 | 0.000007 | 0.000029 | Met |
+| UltraMax 400 / paper | 450 | 0.000007 | 0.000016 | Met |
+| VISION3 200T / scan | 512 | 0.000012 | 0.000059 | Met |
+| VISION3 200T / paper | 336 | 0.000007 | 0.000016 | Met |
+| VISION3 250D / scan | 512 | 0.000011 | 0.000030 | Met |
+| VISION3 250D / paper | 369 | 0.000006 | 0.000014 | Met |
+| Verita 200D / scan | 512 | 0.000008 | 0.000035 | Met |
+| Verita 200D / paper | 354 | 0.000006 | 0.000024 | Met |
+| C200 / scan | 512 | 0.000009 | 0.000038 | Met |
+| C200 / paper | 409 | 0.000006 | 0.000021 | Met |
+| Pro 400H / scan | 512 | 0.000008 | 0.000027 | Met |
+| Pro 400H / paper | 410 | 0.000006 | 0.000015 | Met |
+| Superia X-TRA 400 / scan | 512 | 0.000007 | 0.000028 | Met |
+| Superia X-TRA 400 / paper | 402 | 0.000006 | 0.000016 | Met |
+| Provia 100F / scan | 512 | 0.000006 | 0.000031 | Met |
+| Provia 100F / paper | 512 | 0.000005 | 0.000017 | Met |
+| Velvia 100 / scan | 512 | 0.000007 | 0.000042 | Met |
+| Velvia 100 / paper | 512 | 0.000005 | 0.000009 | Met |
+| Ektachrome E100 / scan | 512 | 0.000006 | 0.000058 | Met |
+| Ektachrome E100 / paper | 512 | 0.000005 | 0.000016 | Met |
+| Kodachrome 64 / scan | 512 | 0.000007 | 0.000031 | Met |
+| Kodachrome 64 / paper | 512 | 0.000004 | 0.000017 | Met |
+| Tri-X 400 / scan | 512 | 0.000002 | 0.000017 | Met |
+| Tri-X 400 / paper | 512 | 0.000001 | 0.000015 | Met |
+| Double-X 5222 / scan | 512 | 0.000000 | 0.000016 | Met |
+| Double-X 5222 / paper | 512 | 0.000002 | 0.000013 | Met |
+| Vista 100 / scan | 512 | 0.000011 | 0.000033 | Met |
+| Vista 100 / paper | 390 | 0.000007 | 0.000020 | Met |
+| Eterna 500 / scan | 512 | 0.000006 | 0.000034 | Met |
+| Eterna 500 / paper | 321 | 0.000007 | 0.000025 | Met |
+| Eterna Vivid 500 / scan | 512 | 0.000009 | 0.000037 | Met |
+| Eterna Vivid 500 / paper | 279 | 0.000009 | 0.000036 | Met |
+| Natura 1600 / scan | 512 | 0.000008 | 0.000045 | Met |
+| Natura 1600 / paper | 418 | 0.000006 | 0.000013 | Met |
+| Pro 160C / scan | 512 | 0.000011 | 0.000042 | Met |
+| Pro 160C / paper | 405 | 0.000007 | 0.000014 | Met |
+| Pro 160S / scan | 512 | 0.000011 | 0.000050 | Met |
+| Pro 160S / paper | 432 | 0.000006 | 0.000015 | Met |
+| Superia Reala 100 / scan | 512 | 0.000010 | 0.000029 | Met |
+| Superia Reala 100 / paper | 407 | 0.000007 | 0.000021 | Met |
+| Eastman 5247 / scan | 512 | 0.000006 | 0.000045 | Met |
+| Eastman 5247 / paper | 180 | 0.000007 | 0.000014 | Met |
+| Eastman 5247 II / scan | 512 | 0.000012 | 0.000041 | Met |
+| Eastman 5247 II / paper | 330 | 0.000008 | 0.000019 | Met |
+| Eastman 5248 / scan | 512 | 0.000006 | 0.000040 | Met |
+| Eastman 5248 / paper | 224 | 0.000006 | 0.000019 | Met |
+| Eastman 5250 / scan | 512 | 0.000010 | 0.000041 | Met |
+| Eastman 5250 / paper | 254 | 0.000009 | 0.000017 | Met |
+| Vision 320T / scan | 512 | 0.000010 | 0.000044 | Met |
+| Vision 320T / paper | 396 | 0.000008 | 0.000017 | Met |
+| Eastman 5293 / scan | 512 | 0.000008 | 0.000032 | Met |
+| Eastman 5293 / paper | 322 | 0.000006 | 0.000023 | Met |
+| EXR 100T 5248 / scan | 512 | 0.000010 | 0.000028 | Met |
+| EXR 100T 5248 / paper | 301 | 0.000007 | 0.000019 | Met |
+| Aerocolor IV 2460 / scan | 512 | 0.000010 | 0.000053 | Met |
+| Aerocolor IV 2460 / paper | 381 | 0.000006 | 0.000022 | Met |
+| Vericolor III / scan | 512 | 0.000009 | 0.000038 | Met |
+| Vericolor III / paper | 410 | 0.000005 | 0.000016 | Met |
+| FP-100C / scan | 512 | 0.000007 | 0.000028 | Met |
+| FP-100C / paper | 512 | 0.000004 | 0.000022 | Met |
+| Instax Color / scan | 512 | 0.000003 | 0.000019 | Met |
+| Instax Color / paper | 512 | 0.000003 | 0.000008 | Met |
+| Velvia 50 / scan | 510 | 0.000010 | 0.000076 | Met |
+| Velvia 50 / paper | 512 | 0.000005 | 0.000016 | Met |
+| Aerochrome III / scan | 512 | 0.000003 | 0.000031 | Met |
+| Aerochrome III / paper | 512 | 0.000004 | 0.000023 | Met |
+| Ektachrome 100D / scan | 511 | 0.000008 | 0.000024 | Met |
+| Ektachrome 100D / paper | 512 | 0.000005 | 0.000017 | Met |
+| Spectra 640 / scan | 512 | 0.000005 | 0.000040 | Met |
+| Spectra 640 / paper | 512 | 0.000004 | 0.000015 | Met |
+| FP4 Plus / scan | 512 | 0.000002 | 0.000019 | Met |
+| FP4 Plus / paper | 512 | 0.000003 | 0.000013 | Met |
+| 800T / scan | 512 | 0.000010 | 0.000058 | Met |
+| 800T / paper | 512 | 0.000008 | 0.000032 | Met |
+| 50D / scan | 487 | 0.000011 | 0.000056 | Met |
+| 50D / paper | 512 | 0.000008 | 0.000020 | Met |
+| 400D / scan | 512 | 0.000008 | 0.000040 | Met |
+| 400D / paper | 323 | 0.000008 | 0.000019 | Met |
+| LomoChrome Purple / scan | 512 | 0.000011 | 0.000059 | Met |
+| LomoChrome Purple / paper | 451 | 0.000007 | 0.000025 | Met |
+| Delta 100 / scan | 512 | 0.000002 | 0.000020 | Met |
+| Delta 100 / paper | 512 | 0.000004 | 0.000013 | Met |
+| Delta 400 / scan | 512 | 0.000000 | 0.000017 | Met |
+| Delta 400 / paper | 512 | 0.000002 | 0.000017 | Met |
+| Pan F Plus / scan | 512 | 0.000002 | 0.000018 | Met |
+| Pan F Plus / paper | 512 | 0.000003 | 0.000010 | Met |
 
 Each path renders the same 512-patch linear RGB cube with grain disabled, 24 × 24 samples per patch and 6 µm pitch. The comparison uses unclipped patch centres where the CPU reference is in sRGB gamut. Colour converts linear sRGB to CIELAB under D65 for CIEDE2000. Selecting CUDA explicitly prevents a silent CPU fallback. This measures implementation agreement only. Both backends share the fitted profiles and model.
 
@@ -108,11 +249,11 @@ Windows 11 · 16 logical processors · 31.1 GiB usable RAM · NVIDIA GeForce RTX
 
 | Source (px) | Backend | Original (s) | Open (s) | Edit (s) | JPEG (s) | Peak RSS (MiB) | Total VRAM, base → peak (MiB) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 4242 × 2828 | CUDA | 0.369 | 0.476 | 0.082 | 0.998 | 806 | 1831 → 2126 |
-| 6000 × 4000 | CUDA | 0.561 | 0.647 | 0.073 | 2.120 | 1220 | 1826 → 2136 |
-| 8484 × 5656 | CUDA | 1.049 | 1.133 | 0.068 | 4.294 | 2059 | 1831 → 2146 |
+| 4242 × 2828 | CUDA | 0.097 | 0.128 | 0.025 | 0.285 | 838 | 1702 → 2168 |
+| 6000 × 4000 | CUDA | 0.132 | 0.165 | 0.025 | 0.538 | 1294 | 1702 → 2178 |
+| 8484 × 5656 | CUDA | 0.208 | 0.240 | 0.025 | 1.086 | 2218 | 1702 → 2198 |
 
-**Full-resolution development alone at 12 MP** took CPU 9.208 s and CUDA 0.205 s (44.9× speedup). The two backends use the same decoded frame, meter reading and grain seed. A small crop warms up the chosen backend before timing.
+**Full-resolution development alone at 12 MP** took CPU 7.787 s and CUDA 0.170 s (45.9× speedup). The two backends use the same decoded frame, meter reading and grain seed. A small crop warms up the chosen backend before timing.
 
 One fresh Python worker process per size. The input is an upscaled crop of the bundled Hansaplatz demo saved as a quality 95 JPEG. The first two timings both start at the same open request. “Original” ends when the original display bitmap is ready. “Open” includes decoding, metering, the negative, and the first monitor-managed positive QImage at a 1600 px long edge. “Edit” changes exposure by +1 EV on the same loaded photograph. “JPEG” includes a second full decode, full-resolution development at default Night 640T settings with grain on, encoding, ICC tagging and atomic file publication. The harness checks the exported dimensions and ICC presence.
 

@@ -1,0 +1,375 @@
+{
+  "files": {
+    "silvercellar/darkroom.py": "a546398868065de2c8b7377d76fc9dd09353cb8982bb01edbe979de2eb052fe0",
+    "silvercellar/data/curves/5203.csv": "e83ca7e4cea2549dee6bd63f9f7b41c99022ee419ceef22a4f2372e1886b6361",
+    "silvercellar/data/curves/5203_mtf.csv": "79e3a51379ed1e670451c9508cf2dca72058232f1cf38f16e2948930aee1bb50",
+    "silvercellar/data/curves/5203_rms.csv": "92b56f36c9724a9718a40844d192af234b195fc6a3004dcc821cc84cc045c3b2",
+    "silvercellar/data/curves/5219.csv": "00927bee7d729f358fb0fb582b3d5da9f522cc986b7265c48eda2c83b5d07723",
+    "silvercellar/data/curves/5219_mtf.csv": "f643492dd85cd7268edcde21d1e8750f0e94e1687fab09c2f3eaecd6fb60eba2",
+    "silvercellar/data/curves/5219_rms.csv": "aecf5002383162f2c6347f326c1ea4bb6402972e1601a04498b1a736c3f234ad",
+    "silvercellar/data/curves/hp5.csv": "7ae4c4abfc315f2133017e1d3f2c07f8cd2a1d6ad174beeb781331784834b473",
+    "silvercellar/data/curves/hp5_sensitivity.csv": "f06ff05ee10b4fbd60e0265c020d0ebc3473db10e16ee71e70d654949a6aeb38",
+    "silvercellar/data/curves/portra.csv": "86ae7ca2fdccf0a4603bdc533b492343905c745cd5949356fd63ee1d5c770e68",
+    "silvercellar/data/curves/portra_mtf.csv": "b4a81180f985f8b33a73e9cf19dfad84a5c641af1b5997e17e43605d06c9561a",
+    "silvercellar/data/enlarger/5203.npz": "c21c38c1f1d1bc698d899805d2c04cb82e128758db0ea17d2af3cc00cde83f72",
+    "silvercellar/data/enlarger/5219.npz": "cdfac98b398edc452512c35c6a0fa2abda3a676326eef7a5a105995b2d25a01d",
+    "silvercellar/data/enlarger/portra.npz": "280b2ccff0592bf93b16b859c89052d00a6d764193679681c73dff4fb8c5350c",
+    "silvercellar/data/enlarger/stock-160c.npz": "45d60f7827d74abc9160a748edd5bc6f3b8c4804c831dc7210b4fa035e27164d",
+    "silvercellar/data/enlarger/stock-160s.npz": "407dc2bce50d2441fc7c97a4a5d67419d2bc6e741f5250658c39a7da3352f8ab",
+    "silvercellar/data/enlarger/stock-400d.npz": "e284264d81106bee5579bc3e01b8a53d5a76bd5d5c9cd47760c69041fc9720bf",
+    "silvercellar/data/enlarger/stock-400h.npz": "2721b574b0a6d031c09ca14d99dd51f96c953150904088611ba78d89c48a1566",
+    "silvercellar/data/enlarger/stock-50d.npz": "29aa9018e3769e5154e4dee2599988b3317bfb4d3e5a121e18e9a9c26ee15920",
+    "silvercellar/data/enlarger/stock-5206.npz": "350ad3e2b3c30a8f0a71a51711c1d6a63fd99028eb28ae312a0e7c36e60a2734",
+    "silvercellar/data/enlarger/stock-5207.npz": "30f63d4d1d9ff9ad7fd6282839970158bee6fc72a568fe3ecbb6885756dcb27e",
+    "silvercellar/data/enlarger/stock-5213.npz": "84c528bce67e64d94bf8184832cd623847e2ab1e4bb4b9b882b1da222fc76b84",
+    "silvercellar/data/enlarger/stock-5247.npz": "3aec27b6cda4c012c4c8972244c874a4e57eda0f6b3e647c54cc850f5636d6f8",
+    "silvercellar/data/enlarger/stock-5247ii.npz": "e7f77edef89616d7f68bda73c13b4b3f998124d535767d49d37292140648a730",
+    "silvercellar/data/enlarger/stock-5248.npz": "73d26dba8263306a6357524414a273d075c9314598cd719a3360a07397772bdf",
+    "silvercellar/data/enlarger/stock-5250.npz": "cccd955a0e09ea851f75954c6d0b3e6c62a813fa5d62bb6a4099ef104ffac80c",
+    "silvercellar/data/enlarger/stock-5277.npz": "e625ba353935825764f724bb60401332bfc0f0bbd7cf47871f0a6ddeb896513d",
+    "silvercellar/data/enlarger/stock-5293.npz": "df2be172aa114a4059e270c08860656e53d38189dc6bd2c472a301c6c6eb874f",
+    "silvercellar/data/enlarger/stock-800t.npz": "b5fe1fd6022f19f141e5b4f73ff208b2c532e22a7fc216583bb11e8e1fb193a0",
+    "silvercellar/data/enlarger/stock-aero.npz": "6a094536e2bbe6f04fcc9749e87ea30a2866b3699d51ce78dc8a2d8ce0462e6d",
+    "silvercellar/data/enlarger/stock-c200.npz": "b34bae3fdfd98a8d89220e8e27a2f3040153ee58371c81baaf8de1846dd2365e",
+    "silvercellar/data/enlarger/stock-ektar.npz": "6dfad92a6835747222da1b393d6187b9bd32ef94fc70a8388835af08abe08c7e",
+    "silvercellar/data/enlarger/stock-eterna.npz": "ff9e9684211af68339f1719225b41cac0b76e52a47464e6a3aeae4792368e74d",
+    "silvercellar/data/enlarger/stock-exr.npz": "6b74c76442d699cf18d1c3bd6afd77689b4afc4c761cae4c6089076ee51b4cd7",
+    "silvercellar/data/enlarger/stock-gold.npz": "8e84d26539cadccf9c81d0fef0d73864fc987cc47c284a38894933be1213be6f",
+    "silvercellar/data/enlarger/stock-natura.npz": "c3c542b687f316a747468d53b389284b0f81e6d692d587c10d0533798b641b60",
+    "silvercellar/data/enlarger/stock-portra160.npz": "629f4b485ea9b20f492c451f5860b15dc442cf72db3fe8743f41a8bb2d6c7ec2",
+    "silvercellar/data/enlarger/stock-portra800.npz": "47dfd88548806a77858d524f9f227df16c83da5b9d92eb87af06ec1caf98b96b",
+    "silvercellar/data/enlarger/stock-purple.npz": "ebebc6bc9d6725bbca5f8778e383df1c1e66b7d8ea2bf0bab47465e27f220988",
+    "silvercellar/data/enlarger/stock-reala.npz": "29e1a7b5114cf56f7384693ed14b186e23f2d835615e748eb32521fd1bff9688",
+    "silvercellar/data/enlarger/stock-ultra.npz": "1961a1521ca220ebba0da108d266f9c0a9f82b2896574812e81b48f9e1eb2789",
+    "silvercellar/data/enlarger/stock-vericolor.npz": "5a324f5011e8a2abf7a99622e14c0bf14c9c4bf36dd09d5aa6e73325210ed2a4",
+    "silvercellar/data/enlarger/stock-vista.npz": "2ba211c01627fb8032c8923ff4662acace8b5cb64c4f2299c093cde727d198c7",
+    "silvercellar/data/enlarger/stock-vivid.npz": "b7996cf97107ad0a0c2b7c07042f8424e4e305a1d2c81476ac4d90137a66f356",
+    "silvercellar/data/enlarger/stock-xtra.npz": "aa1e0de23d7f2501b17ef6efd64d368cf83935e8a183f5e0a715ab9b387635e2",
+    "silvercellar/data/profiles/5203.npz": "ac421ed73b690b275a0f5e2d0c081b9431301ba67823aec2eb77f15dc925b69e",
+    "silvercellar/data/profiles/5219.npz": "4e6750a01abe4f1eeb3d3b2b54ac8373bcf3ffdd487f9e84753428284b8064cf",
+    "silvercellar/data/profiles/hp5.npz": "fba4f52052907733f6a17c0597017dc4bdbf9c75db00c4182cfbc25bdc5c033c",
+    "silvercellar/data/profiles/portra.npz": "018b336144cc2b651d0676724bba33027eed0c2c668457a1c305913fbdc48fec",
+    "silvercellar/data/profiles/stock-100d.npz": "8bbd1b6df194eaf66dcd74273a041e739bb6e62614ca8336098e29cef75b74b1",
+    "silvercellar/data/profiles/stock-160c.npz": "322b5558be09e712b2b63f509054054184ab2cc8cca381b72f4ee60fc2f72559",
+    "silvercellar/data/profiles/stock-160s.npz": "59930ed44339fd1dc037cb525f8b402917b73cd2e8894bbb3331ffe1a2d8ba5e",
+    "silvercellar/data/profiles/stock-400d.npz": "99d67ecfef8eaf200525d2512afb2992744118433cbd5f593a86663dad6a1203",
+    "silvercellar/data/profiles/stock-400h.npz": "c99ceb5be94c554d4d2f3607b157c692d0c35e717bd00d3b1adf223f794372b1",
+    "silvercellar/data/profiles/stock-50d.npz": "55908a4241e43602d3f60d9c67b06a9faf596a05e4a6166d647f0fc11878151f",
+    "silvercellar/data/profiles/stock-5206.npz": "7c39e43494b50236423413ead3b33c43f82e5143d6a350592850cf8512c37a5e",
+    "silvercellar/data/profiles/stock-5207.npz": "a3aae97bf3ee3b465b8d7301e83d3dcd0a5f5ee24db861e275871e5d5aec9992",
+    "silvercellar/data/profiles/stock-5213.npz": "0517189ec61015c9f2227f530ae2aa840cbce080150095eb0f91dd4192fcd9ee",
+    "silvercellar/data/profiles/stock-5222.npz": "e768deec25b79ef3b733380f3f6980467dbed45d9f2c3cc7989d4a4de18e8a33",
+    "silvercellar/data/profiles/stock-5247.npz": "57efb904990b7f9100b6b32d5741be854c3b19223d88d4c1d6e5c7320ea63921",
+    "silvercellar/data/profiles/stock-5247ii.npz": "e518cdc8cf2e88c8c44979d9f123af0d2bb84fcd656d456ac36ff6e6767ef9dc",
+    "silvercellar/data/profiles/stock-5248.npz": "b59d1c626f5274ed8d6f78429a03aad984751739b2eb135e181fd0e2e4e7936c",
+    "silvercellar/data/profiles/stock-5250.npz": "2dad47ad71613305acc09cb7581463362f5cf36ea33571b32b266f55a3868348",
+    "silvercellar/data/profiles/stock-5277.npz": "1383c5318efbbc4b4d6058f618fa4038366b19adee99feb117511fdabfd04503",
+    "silvercellar/data/profiles/stock-5293.npz": "6154e7af49f57bfaa806ae0f3cc86ef0afb6f92ff92a379dd6af1fac8b4a8803",
+    "silvercellar/data/profiles/stock-800t.npz": "8b85d0782324554978203cd1119b7162ebc38566e716058b7fcef8fb024d44b3",
+    "silvercellar/data/profiles/stock-aero.npz": "a93362a15f84fb5ed24767a143c64db5903386351582f5138b4c6f9acedbb669",
+    "silvercellar/data/profiles/stock-c200.npz": "964c3eef84d55511a21bf81034a611a780491c699cf2c7731fa6654bd7f15eba",
+    "silvercellar/data/profiles/stock-delta100.npz": "68d05fc261aabe9d82fe20410d277cb2218ac6d133c623c03e64d80e64e69890",
+    "silvercellar/data/profiles/stock-delta400.npz": "894ffb055ed97c42bc44894ea2a5ca9aa54022f157a6f6359e305caa5196cbb8",
+    "silvercellar/data/profiles/stock-e100.npz": "40b4fb09ccc30f7609072e229124ca5752121bff1b3a8e1e223936635132aba7",
+    "silvercellar/data/profiles/stock-ektar.npz": "8e795748b143227c479da638eef138e415d7b469286a830d38a93ea3d11fa29a",
+    "silvercellar/data/profiles/stock-eterna.npz": "fd3c63e77fa4206f22e0cc9a6d00b73c1468aa32877cc755945c36e99a4c37c5",
+    "silvercellar/data/profiles/stock-exr.npz": "885edcc9bf761f4ff13a2262e48b88c56b08c4e9e9d2cc0ee212d2e2d2c0b1a8",
+    "silvercellar/data/profiles/stock-fp100.npz": "950d48be24722fbe6d321b289600eb0fa2262e590803f5888fb28ac140ec17dd",
+    "silvercellar/data/profiles/stock-fp4.npz": "c2ee814653d3382aed74b602e9fc2f810416421f8cf4706ca0262c518a927106",
+    "silvercellar/data/profiles/stock-gold.npz": "a7fe139f0a95f00bee696944bd3a3ac7f0544d75f6a2e1b44ad472022608fd44",
+    "silvercellar/data/profiles/stock-infrared.npz": "daa16ec7e41c9482c06833c9159a16151e6f27a3e873b55903add1c5b11f96e7",
+    "silvercellar/data/profiles/stock-instax.npz": "5eca29f080dab1fadb7c6b43a47671e5f4df5095e8825225457f2f78157391a8",
+    "silvercellar/data/profiles/stock-k64.npz": "7724e196f6fc0415e398b5e14db13bf810300ca1fcd19a5349276a67d9de5f6e",
+    "silvercellar/data/profiles/stock-natura.npz": "26b105c98f58d1cb2a646d50091cc581834df24726e41286772fe2da42c750eb",
+    "silvercellar/data/profiles/stock-panf.npz": "538b1af9b83a920c978e481139cf4f1a01166ead7c0d3139a5d8612c700f7a2b",
+    "silvercellar/data/profiles/stock-portra160.npz": "9fac9ff6099f694dd02e8c6f9218dec04bc4f09a7176d9a3ce4f4d7d0fbe3d00",
+    "silvercellar/data/profiles/stock-portra800.npz": "9468a1c31ef98c1cd36be0d2de8c1e8e87b64e3bd1d9604ec9fe683663eece13",
+    "silvercellar/data/profiles/stock-provia.npz": "412465b48c9f0da6ca0399206f096b1fee149e69fb86c4f36ccf4a58962f4f58",
+    "silvercellar/data/profiles/stock-purple.npz": "8997a39f01e27c84862ca53fb1149b7258c07a41fe3384975c7015c76ec4a9cf",
+    "silvercellar/data/profiles/stock-reala.npz": "7a67deb5e4b9612226e9e7742b4e7077e6b6a0cfffe64d0887e1e052dd860542",
+    "silvercellar/data/profiles/stock-spectra.npz": "58026837e335b3371169c8ee3166f8a2c47c84b26f01a032914b929e1f301199",
+    "silvercellar/data/profiles/stock-trix.npz": "ee174f2886c0442b2f246c177fa6dec1a512ac31418ef19d799282dc39132bb2",
+    "silvercellar/data/profiles/stock-ultra.npz": "5535694de9970f30f40e775ca317a52a6e14980d9e878b18515344f66c1fa379",
+    "silvercellar/data/profiles/stock-velvia100.npz": "30639bed7f9bed565b7972e629f8299ae0fc535af23d6913715e311092bdeede",
+    "silvercellar/data/profiles/stock-velvia50.npz": "d0d5079031d50dbbe35dcc85f567dfed29fc5d40fab41a19b08444bd912b29af",
+    "silvercellar/data/profiles/stock-vericolor.npz": "63b325cf047d2680e3b12d8e615429f21fab2e05a3b4c782e7b11b64b8ad0dfa",
+    "silvercellar/data/profiles/stock-vista.npz": "a490b0e5ef1c1516470319c7c815f149965bbfdc5d3730488a60ba857a67fb9d",
+    "silvercellar/data/profiles/stock-vivid.npz": "15d28333750c714adc79a8adc2f9dae81f83377fafc09d54434f20c8097bbd01",
+    "silvercellar/data/profiles/stock-xtra.npz": "7bc73835936b22a5f788a8c79279d7fa2e664d406f375e5c250527c5e100b09b",
+    "silvercellar/engine.py": "10547b8268453fbaab5e197f644da47568d2a61d37bf32d21045abe162894981",
+    "silvercellar/masks.py": "e09b7484ab945cfafcbd248ca835b30f3d605454fdf15f56a6ee59f5e2ca72e2",
+    "silvercellar/model.py": "937136734ffe1ae7c1248c52f3c24168051407742eb1fd485eb604da6956abef",
+    "silvercellar/opencl.py": "4fd99b74cd05c3f05db3423f81bdea87ac38a424a52602350de283918036da96",
+    "silvercellar/opencl_kernels.py": "09fa24e563d990b08626e5862a91711499019eb0f2f523c3b7ba52bfe9d5b429",
+    "silvercellar/optics.py": "c8308e4cf2300859e93066895a52606c4674963edca23fe459adf47b9d62fac7",
+    "silvercellar/physical/renderer.cu": "e82befe84abdf0ed331c23e0b55679fa27ac61ab5c90a7e902e1b48b76fc2a25",
+    "silvercellar/scan.py": "798ee0fce3d4dba0c35137c4b47f1b327b770a17612ba7f0a23035e68eced1af",
+    "silvercellar/stocks.py": "158dc0d1fab492f7c1a933f4f1519cfafbf9f2419a3f6dfaa84d61698eb7ce8b",
+    "silvercellar/workers.py": "024a7a2583b578ab9ea8a4483a601555263c45527edfe84926be13a99175866b",
+    "silvercellar/imaging.py": "44261d4dd4865920a07fc9855e5ccfa412588ff361f6de845a94eb01c9a0a939",
+    "silvercellar/catalog.py": "e90dba4dc791d94d549a3217868048f05bf05dbc6940870a17e9650679f03151",
+    "silvercellar/data/demos/Hansaplatz.jpg": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+    "silvercellar/window.py": "9d39009eb589cd2806c85fa7070ffd8e0de754a7697f37010f850cfa3ae1122f",
+    "silvercellar/viewer.py": "4b7f09914ce3cdd4420a7a29330767c883d881fa0b9882622f20de706e50ab13"
+  },
+  "runs": {
+    "12": {
+      "open_ms": 177.81,
+      "preview": [
+        1600,
+        1067
+      ],
+      "events_ms": [
+        [
+          25.089,
+          27.267
+        ],
+        [
+          25.631,
+          28.444
+        ],
+        [
+          24.611,
+          27.29
+        ],
+        [
+          25.962,
+          28.497
+        ],
+        [
+          24.49,
+          27.2
+        ],
+        [
+          25.236,
+          28.011
+        ],
+        [
+          34.529,
+          37.447
+        ],
+        [
+          23.143,
+          26.158
+        ],
+        [
+          23.589,
+          25.729
+        ],
+        [
+          25.429,
+          29.2
+        ],
+        [
+          24.006,
+          26.682
+        ],
+        [
+          24.04,
+          27.577
+        ],
+        [
+          23.335,
+          25.709
+        ],
+        [
+          22.658,
+          25.177
+        ],
+        [
+          22.67,
+          25.288
+        ],
+        [
+          22.224,
+          24.87
+        ]
+      ],
+      "median_develop_paint": [
+        24.265,
+        27.234
+      ],
+      "p95_develop_paint": [
+        28.104,
+        31.262
+      ],
+      "input_px": [
+        4242,
+        2828
+      ],
+      "sha256": "d7b075baec66ff7c7c991de09253b91af5a6a11c5bf78c90a5d52c22b089e32b"
+    },
+    "24": {
+      "open_ms": 144.25,
+      "preview": [
+        1600,
+        1067
+      ],
+      "events_ms": [
+        [
+          23.077,
+          25.422
+        ],
+        [
+          21.146,
+          23.406
+        ],
+        [
+          21.221,
+          23.498
+        ],
+        [
+          26.308,
+          28.878
+        ],
+        [
+          22.074,
+          24.433
+        ],
+        [
+          21.621,
+          23.821
+        ],
+        [
+          28.589,
+          30.939
+        ],
+        [
+          22.229,
+          24.567
+        ],
+        [
+          20.98,
+          23.195
+        ],
+        [
+          21.402,
+          24.125
+        ],
+        [
+          21.641,
+          24.191
+        ],
+        [
+          22.884,
+          25.299
+        ],
+        [
+          20.867,
+          23.3
+        ],
+        [
+          21.083,
+          23.672
+        ],
+        [
+          22.585,
+          24.988
+        ],
+        [
+          22.32,
+          24.608
+        ]
+      ],
+      "median_develop_paint": [
+        21.858,
+        24.312
+      ],
+      "p95_develop_paint": [
+        26.878,
+        29.393
+      ],
+      "input_px": [
+        6000,
+        4000
+      ],
+      "sha256": "10f56c503696bf3d1cb1cec5d545a310de42b62a94b1eeddf3cbd962efe441dd"
+    },
+    "48": {
+      "open_ms": 202.91,
+      "preview": [
+        1600,
+        1067
+      ],
+      "events_ms": [
+        [
+          23.679,
+          25.859
+        ],
+        [
+          21.491,
+          23.665
+        ],
+        [
+          22.362,
+          24.681
+        ],
+        [
+          22.35,
+          24.873
+        ],
+        [
+          21.824,
+          24.552
+        ],
+        [
+          21.521,
+          23.956
+        ],
+        [
+          32.286,
+          34.944
+        ],
+        [
+          21.767,
+          24.094
+        ],
+        [
+          22.407,
+          24.652
+        ],
+        [
+          21.558,
+          24.085
+        ],
+        [
+          22.168,
+          24.387
+        ],
+        [
+          20.265,
+          22.536
+        ],
+        [
+          21.59,
+          23.727
+        ],
+        [
+          21.46,
+          24.16
+        ],
+        [
+          21.463,
+          23.526
+        ],
+        [
+          20.676,
+          22.994
+        ]
+      ],
+      "median_develop_paint": [
+        21.678,
+        24.127
+      ],
+      "p95_develop_paint": [
+        25.831,
+        28.13
+      ],
+      "input_px": [
+        8484,
+        5656
+      ],
+      "sha256": "65b4363fae0787a471c626a56f3ca5cad8c73c8816527c36b8087462e32a30e9"
+    }
+  }
+}

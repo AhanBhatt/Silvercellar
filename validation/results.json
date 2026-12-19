@@ -3,6 +3,7 @@
   "numpy": "2.5.5",
   "files": {
     "scripts/bake_engine.py": "b0c850e5aa852e3b2a92841f9229d799153ecf65d9290b19c8036cecd999da2b",
+    "silvercellar/darkroom.py": "a546398868065de2c8b7377d76fc9dd09353cb8982bb01edbe979de2eb052fe0",
     "silvercellar/data/curves/5203.csv": "e83ca7e4cea2549dee6bd63f9f7b41c99022ee419ceef22a4f2372e1886b6361",
     "silvercellar/data/curves/5203_mtf.csv": "79e3a51379ed1e670451c9508cf2dca72058232f1cf38f16e2948930aee1bb50",
     "silvercellar/data/curves/5203_rms.csv": "92b56f36c9724a9718a40844d192af234b195fc6a3004dcc821cc84cc045c3b2",
@@ -13,13 +14,100 @@
     "silvercellar/data/curves/hp5_sensitivity.csv": "f06ff05ee10b4fbd60e0265c020d0ebc3473db10e16ee71e70d654949a6aeb38",
     "silvercellar/data/curves/portra.csv": "86ae7ca2fdccf0a4603bdc533b492343905c745cd5949356fd63ee1d5c770e68",
     "silvercellar/data/curves/portra_mtf.csv": "b4a81180f985f8b33a73e9cf19dfad84a5c641af1b5997e17e43605d06c9561a",
+    "silvercellar/data/enlarger/5203.npz": "c21c38c1f1d1bc698d899805d2c04cb82e128758db0ea17d2af3cc00cde83f72",
+    "silvercellar/data/enlarger/5219.npz": "cdfac98b398edc452512c35c6a0fa2abda3a676326eef7a5a105995b2d25a01d",
+    "silvercellar/data/enlarger/portra.npz": "280b2ccff0592bf93b16b859c89052d00a6d764193679681c73dff4fb8c5350c",
+    "silvercellar/data/enlarger/stock-160c.npz": "45d60f7827d74abc9160a748edd5bc6f3b8c4804c831dc7210b4fa035e27164d",
+    "silvercellar/data/enlarger/stock-160s.npz": "407dc2bce50d2441fc7c97a4a5d67419d2bc6e741f5250658c39a7da3352f8ab",
+    "silvercellar/data/enlarger/stock-400d.npz": "e284264d81106bee5579bc3e01b8a53d5a76bd5d5c9cd47760c69041fc9720bf",
+    "silvercellar/data/enlarger/stock-400h.npz": "2721b574b0a6d031c09ca14d99dd51f96c953150904088611ba78d89c48a1566",
+    "silvercellar/data/enlarger/stock-50d.npz": "29aa9018e3769e5154e4dee2599988b3317bfb4d3e5a121e18e9a9c26ee15920",
+    "silvercellar/data/enlarger/stock-5206.npz": "350ad3e2b3c30a8f0a71a51711c1d6a63fd99028eb28ae312a0e7c36e60a2734",
+    "silvercellar/data/enlarger/stock-5207.npz": "30f63d4d1d9ff9ad7fd6282839970158bee6fc72a568fe3ecbb6885756dcb27e",
+    "silvercellar/data/enlarger/stock-5213.npz": "84c528bce67e64d94bf8184832cd623847e2ab1e4bb4b9b882b1da222fc76b84",
+    "silvercellar/data/enlarger/stock-5247.npz": "3aec27b6cda4c012c4c8972244c874a4e57eda0f6b3e647c54cc850f5636d6f8",
+    "silvercellar/data/enlarger/stock-5247ii.npz": "e7f77edef89616d7f68bda73c13b4b3f998124d535767d49d37292140648a730",
+    "silvercellar/data/enlarger/stock-5248.npz": "73d26dba8263306a6357524414a273d075c9314598cd719a3360a07397772bdf",
+    "silvercellar/data/enlarger/stock-5250.npz": "cccd955a0e09ea851f75954c6d0b3e6c62a813fa5d62bb6a4099ef104ffac80c",
+    "silvercellar/data/enlarger/stock-5277.npz": "e625ba353935825764f724bb60401332bfc0f0bbd7cf47871f0a6ddeb896513d",
+    "silvercellar/data/enlarger/stock-5293.npz": "df2be172aa114a4059e270c08860656e53d38189dc6bd2c472a301c6c6eb874f",
+    "silvercellar/data/enlarger/stock-800t.npz": "b5fe1fd6022f19f141e5b4f73ff208b2c532e22a7fc216583bb11e8e1fb193a0",
+    "silvercellar/data/enlarger/stock-aero.npz": "6a094536e2bbe6f04fcc9749e87ea30a2866b3699d51ce78dc8a2d8ce0462e6d",
+    "silvercellar/data/enlarger/stock-c200.npz": "b34bae3fdfd98a8d89220e8e27a2f3040153ee58371c81baaf8de1846dd2365e",
+    "silvercellar/data/enlarger/stock-ektar.npz": "6dfad92a6835747222da1b393d6187b9bd32ef94fc70a8388835af08abe08c7e",
+    "silvercellar/data/enlarger/stock-eterna.npz": "ff9e9684211af68339f1719225b41cac0b76e52a47464e6a3aeae4792368e74d",
+    "silvercellar/data/enlarger/stock-exr.npz": "6b74c76442d699cf18d1c3bd6afd77689b4afc4c761cae4c6089076ee51b4cd7",
+    "silvercellar/data/enlarger/stock-gold.npz": "8e84d26539cadccf9c81d0fef0d73864fc987cc47c284a38894933be1213be6f",
+    "silvercellar/data/enlarger/stock-natura.npz": "c3c542b687f316a747468d53b389284b0f81e6d692d587c10d0533798b641b60",
+    "silvercellar/data/enlarger/stock-portra160.npz": "629f4b485ea9b20f492c451f5860b15dc442cf72db3fe8743f41a8bb2d6c7ec2",
+    "silvercellar/data/enlarger/stock-portra800.npz": "47dfd88548806a77858d524f9f227df16c83da5b9d92eb87af06ec1caf98b96b",
+    "silvercellar/data/enlarger/stock-purple.npz": "ebebc6bc9d6725bbca5f8778e383df1c1e66b7d8ea2bf0bab47465e27f220988",
+    "silvercellar/data/enlarger/stock-reala.npz": "29e1a7b5114cf56f7384693ed14b186e23f2d835615e748eb32521fd1bff9688",
+    "silvercellar/data/enlarger/stock-ultra.npz": "1961a1521ca220ebba0da108d266f9c0a9f82b2896574812e81b48f9e1eb2789",
+    "silvercellar/data/enlarger/stock-vericolor.npz": "5a324f5011e8a2abf7a99622e14c0bf14c9c4bf36dd09d5aa6e73325210ed2a4",
+    "silvercellar/data/enlarger/stock-vista.npz": "2ba211c01627fb8032c8923ff4662acace8b5cb64c4f2299c093cde727d198c7",
+    "silvercellar/data/enlarger/stock-vivid.npz": "b7996cf97107ad0a0c2b7c07042f8424e4e305a1d2c81476ac4d90137a66f356",
+    "silvercellar/data/enlarger/stock-xtra.npz": "aa1e0de23d7f2501b17ef6efd64d368cf83935e8a183f5e0a715ab9b387635e2",
     "silvercellar/data/profiles/5203.npz": "ac421ed73b690b275a0f5e2d0c081b9431301ba67823aec2eb77f15dc925b69e",
     "silvercellar/data/profiles/5219.npz": "4e6750a01abe4f1eeb3d3b2b54ac8373bcf3ffdd487f9e84753428284b8064cf",
     "silvercellar/data/profiles/hp5.npz": "fba4f52052907733f6a17c0597017dc4bdbf9c75db00c4182cfbc25bdc5c033c",
     "silvercellar/data/profiles/portra.npz": "018b336144cc2b651d0676724bba33027eed0c2c668457a1c305913fbdc48fec",
-    "silvercellar/engine.py": "334b50a126492eaf58532685e7bf9951ed9bfc1620992897afff5a5d21444768",
-    "silvercellar/model.py": "d890051027616a1aae896e7c29075cd5c14fbf064ad0e9bb439286114efbff66",
-    "silvercellar/physical/renderer.cu": "759580f2d2d8a59d3ca4b946789ab527e8e31d08d1682247e75348434b53b19f",
+    "silvercellar/data/profiles/stock-100d.npz": "8bbd1b6df194eaf66dcd74273a041e739bb6e62614ca8336098e29cef75b74b1",
+    "silvercellar/data/profiles/stock-160c.npz": "322b5558be09e712b2b63f509054054184ab2cc8cca381b72f4ee60fc2f72559",
+    "silvercellar/data/profiles/stock-160s.npz": "59930ed44339fd1dc037cb525f8b402917b73cd2e8894bbb3331ffe1a2d8ba5e",
+    "silvercellar/data/profiles/stock-400d.npz": "99d67ecfef8eaf200525d2512afb2992744118433cbd5f593a86663dad6a1203",
+    "silvercellar/data/profiles/stock-400h.npz": "c99ceb5be94c554d4d2f3607b157c692d0c35e717bd00d3b1adf223f794372b1",
+    "silvercellar/data/profiles/stock-50d.npz": "55908a4241e43602d3f60d9c67b06a9faf596a05e4a6166d647f0fc11878151f",
+    "silvercellar/data/profiles/stock-5206.npz": "7c39e43494b50236423413ead3b33c43f82e5143d6a350592850cf8512c37a5e",
+    "silvercellar/data/profiles/stock-5207.npz": "a3aae97bf3ee3b465b8d7301e83d3dcd0a5f5ee24db861e275871e5d5aec9992",
+    "silvercellar/data/profiles/stock-5213.npz": "0517189ec61015c9f2227f530ae2aa840cbce080150095eb0f91dd4192fcd9ee",
+    "silvercellar/data/profiles/stock-5222.npz": "e768deec25b79ef3b733380f3f6980467dbed45d9f2c3cc7989d4a4de18e8a33",
+    "silvercellar/data/profiles/stock-5247.npz": "57efb904990b7f9100b6b32d5741be854c3b19223d88d4c1d6e5c7320ea63921",
+    "silvercellar/data/profiles/stock-5247ii.npz": "e518cdc8cf2e88c8c44979d9f123af0d2bb84fcd656d456ac36ff6e6767ef9dc",
+    "silvercellar/data/profiles/stock-5248.npz": "b59d1c626f5274ed8d6f78429a03aad984751739b2eb135e181fd0e2e4e7936c",
+    "silvercellar/data/profiles/stock-5250.npz": "2dad47ad71613305acc09cb7581463362f5cf36ea33571b32b266f55a3868348",
+    "silvercellar/data/profiles/stock-5277.npz": "1383c5318efbbc4b4d6058f618fa4038366b19adee99feb117511fdabfd04503",
+    "silvercellar/data/profiles/stock-5293.npz": "6154e7af49f57bfaa806ae0f3cc86ef0afb6f92ff92a379dd6af1fac8b4a8803",
+    "silvercellar/data/profiles/stock-800t.npz": "8b85d0782324554978203cd1119b7162ebc38566e716058b7fcef8fb024d44b3",
+    "silvercellar/data/profiles/stock-aero.npz": "a93362a15f84fb5ed24767a143c64db5903386351582f5138b4c6f9acedbb669",
+    "silvercellar/data/profiles/stock-c200.npz": "964c3eef84d55511a21bf81034a611a780491c699cf2c7731fa6654bd7f15eba",
+    "silvercellar/data/profiles/stock-delta100.npz": "68d05fc261aabe9d82fe20410d277cb2218ac6d133c623c03e64d80e64e69890",
+    "silvercellar/data/profiles/stock-delta400.npz": "894ffb055ed97c42bc44894ea2a5ca9aa54022f157a6f6359e305caa5196cbb8",
+    "silvercellar/data/profiles/stock-e100.npz": "40b4fb09ccc30f7609072e229124ca5752121bff1b3a8e1e223936635132aba7",
+    "silvercellar/data/profiles/stock-ektar.npz": "8e795748b143227c479da638eef138e415d7b469286a830d38a93ea3d11fa29a",
+    "silvercellar/data/profiles/stock-eterna.npz": "fd3c63e77fa4206f22e0cc9a6d00b73c1468aa32877cc755945c36e99a4c37c5",
+    "silvercellar/data/profiles/stock-exr.npz": "885edcc9bf761f4ff13a2262e48b88c56b08c4e9e9d2cc0ee212d2e2d2c0b1a8",
+    "silvercellar/data/profiles/stock-fp100.npz": "950d48be24722fbe6d321b289600eb0fa2262e590803f5888fb28ac140ec17dd",
+    "silvercellar/data/profiles/stock-fp4.npz": "c2ee814653d3382aed74b602e9fc2f810416421f8cf4706ca0262c518a927106",
+    "silvercellar/data/profiles/stock-gold.npz": "a7fe139f0a95f00bee696944bd3a3ac7f0544d75f6a2e1b44ad472022608fd44",
+    "silvercellar/data/profiles/stock-infrared.npz": "daa16ec7e41c9482c06833c9159a16151e6f27a3e873b55903add1c5b11f96e7",
+    "silvercellar/data/profiles/stock-instax.npz": "5eca29f080dab1fadb7c6b43a47671e5f4df5095e8825225457f2f78157391a8",
+    "silvercellar/data/profiles/stock-k64.npz": "7724e196f6fc0415e398b5e14db13bf810300ca1fcd19a5349276a67d9de5f6e",
+    "silvercellar/data/profiles/stock-natura.npz": "26b105c98f58d1cb2a646d50091cc581834df24726e41286772fe2da42c750eb",
+    "silvercellar/data/profiles/stock-panf.npz": "538b1af9b83a920c978e481139cf4f1a01166ead7c0d3139a5d8612c700f7a2b",
+    "silvercellar/data/profiles/stock-portra160.npz": "9fac9ff6099f694dd02e8c6f9218dec04bc4f09a7176d9a3ce4f4d7d0fbe3d00",
+    "silvercellar/data/profiles/stock-portra800.npz": "9468a1c31ef98c1cd36be0d2de8c1e8e87b64e3bd1d9604ec9fe683663eece13",
+    "silvercellar/data/profiles/stock-provia.npz": "412465b48c9f0da6ca0399206f096b1fee149e69fb86c4f36ccf4a58962f4f58",
+    "silvercellar/data/profiles/stock-purple.npz": "8997a39f01e27c84862ca53fb1149b7258c07a41fe3384975c7015c76ec4a9cf",
+    "silvercellar/data/profiles/stock-reala.npz": "7a67deb5e4b9612226e9e7742b4e7077e6b6a0cfffe64d0887e1e052dd860542",
+    "silvercellar/data/profiles/stock-spectra.npz": "58026837e335b3371169c8ee3166f8a2c47c84b26f01a032914b929e1f301199",
+    "silvercellar/data/profiles/stock-trix.npz": "ee174f2886c0442b2f246c177fa6dec1a512ac31418ef19d799282dc39132bb2",
+    "silvercellar/data/profiles/stock-ultra.npz": "5535694de9970f30f40e775ca317a52a6e14980d9e878b18515344f66c1fa379",
+    "silvercellar/data/profiles/stock-velvia100.npz": "30639bed7f9bed565b7972e629f8299ae0fc535af23d6913715e311092bdeede",
+    "silvercellar/data/profiles/stock-velvia50.npz": "d0d5079031d50dbbe35dcc85f567dfed29fc5d40fab41a19b08444bd912b29af",
+    "silvercellar/data/profiles/stock-vericolor.npz": "63b325cf047d2680e3b12d8e615429f21fab2e05a3b4c782e7b11b64b8ad0dfa",
+    "silvercellar/data/profiles/stock-vista.npz": "a490b0e5ef1c1516470319c7c815f149965bbfdc5d3730488a60ba857a67fb9d",
+    "silvercellar/data/profiles/stock-vivid.npz": "15d28333750c714adc79a8adc2f9dae81f83377fafc09d54434f20c8097bbd01",
+    "silvercellar/data/profiles/stock-xtra.npz": "7bc73835936b22a5f788a8c79279d7fa2e664d406f375e5c250527c5e100b09b",
+    "silvercellar/engine.py": "10547b8268453fbaab5e197f644da47568d2a61d37bf32d21045abe162894981",
+    "silvercellar/masks.py": "e09b7484ab945cfafcbd248ca835b30f3d605454fdf15f56a6ee59f5e2ca72e2",
+    "silvercellar/model.py": "937136734ffe1ae7c1248c52f3c24168051407742eb1fd485eb604da6956abef",
+    "silvercellar/opencl.py": "4fd99b74cd05c3f05db3423f81bdea87ac38a424a52602350de283918036da96",
+    "silvercellar/opencl_kernels.py": "09fa24e563d990b08626e5862a91711499019eb0f2f523c3b7ba52bfe9d5b429",
+    "silvercellar/optics.py": "c8308e4cf2300859e93066895a52606c4674963edca23fe459adf47b9d62fac7",
+    "silvercellar/physical/renderer.cu": "e82befe84abdf0ed331c23e0b55679fa27ac61ab5c90a7e902e1b48b76fc2a25",
+    "silvercellar/scan.py": "798ee0fce3d4dba0c35137c4b47f1b327b770a17612ba7f0a23035e68eced1af",
+    "silvercellar/stocks.py": "158dc0d1fab492f7c1a933f4f1519cfafbf9f2419a3f6dfaa84d61698eb7ce8b",
     "validation/checks/5203.csv": "8d8ee1e587df0cac635a63a96386a28c56ff4c2c4c2a71c89e4cb226fb9fe6d0",
     "validation/checks/5203_mtf.csv": "69a0c94125716225f86a0d79f53a74792e646126a1a6b678ed3197310fee2841",
     "validation/checks/5203_rms.csv": "a93f198b4ee337fc73ae073608eb2a0c50bfa31bdf61908a8388b1f72d4a42cb",
@@ -31,7 +119,7 @@
     "validation/checks/portra_mtf.csv": "eef7ec41f18f2d02c3f941c5e90048e5d403a759d5b3196e0d1388c680ef7d42",
     "validation/datasheets.json": "b7c7f298eb08e1dda17a67a6d213fa305412d46b0022142ec969cb0014254aa0",
     "validation/digitize.py": "d304764c85a508c147fe48452f87d595645e900b2a6402d41e23ba7a1c589e80",
-    "validation/measure.py": "61db22b3822698369308dbef74e744b67a140372c3526861d003bad5779d0cdc",
+    "validation/measure.py": "84b4cb94cdaa74b24cff20120ea9e8c4af0b16586cb6964eae4a44aa6e9da5b5",
     "validation/targets.py": "afe7c9fa5bee2bd91be496e7d817dda66555c56f59ab2daf3d7b64449a4d4859"
   },
   "density": {
@@ -1644,6 +1732,241 @@
       0.008873607,
       0.008873607,
       0.008873607
+    ],
+    "Portra 160": [
+      0.004523558,
+      0.001681822,
+      -0.000140319
+    ],
+    "Portra 800": [
+      0.004163764,
+      0.00254899,
+      -6.4664e-05
+    ],
+    "Gold 200": [
+      0.006180636,
+      0.002467597,
+      -0.00010935
+    ],
+    "Ektar 100": [
+      0.005895573,
+      0.002340193,
+      -0.000192951
+    ],
+    "UltraMax 400": [
+      0.009854563,
+      0.003606073,
+      -0.000317555
+    ],
+    "VISION3 200T": [
+      0.018973219,
+      0.006615783,
+      -0.00072155
+    ],
+    "VISION3 250D": [
+      0.015844963,
+      0.005766763,
+      -0.000495669
+    ],
+    "Verita 200D": [
+      0.006395325,
+      0.001309759,
+      -5.021e-05
+    ],
+    "C200": [
+      0.015823244,
+      0.005849808,
+      -0.000805279
+    ],
+    "Pro 400H": [
+      0.002583868,
+      0.000279158,
+      -1.6588e-05
+    ],
+    "Superia X-TRA 400": [
+      0.011869668,
+      0.003863872,
+      -0.000294356
+    ],
+    "Provia 100F": [
+      -0.040547452,
+      -0.015066473,
+      0.001304738
+    ],
+    "Velvia 100": [
+      -0.032490168,
+      -0.016568814,
+      0.000407434
+    ],
+    "Ektachrome E100": [
+      -0.061721734,
+      -0.02026746,
+      0.002611038
+    ],
+    "Kodachrome 64": [
+      -0.041196498,
+      -0.012761855,
+      0.001549253
+    ],
+    "Tri-X 400": [
+      0.014714418,
+      0.014714418,
+      0.014714418
+    ],
+    "Double-X 5222": [
+      0.018972228,
+      0.018972228,
+      0.018972228
+    ],
+    "Vista 100": [
+      0.012563701,
+      0.005082711,
+      -0.000707632
+    ],
+    "Eterna 500": [
+      0.005251264,
+      0.002510545,
+      -0.000141339
+    ],
+    "Eterna Vivid 500": [
+      0.005652815,
+      0.002712705,
+      -9.0666e-05
+    ],
+    "Natura 1600": [
+      0.003861575,
+      0.001695496,
+      -2.0974e-05
+    ],
+    "Pro 160C": [
+      0.007756041,
+      0.004165131,
+      -0.00037416
+    ],
+    "Pro 160S": [
+      0.010049559,
+      0.004261198,
+      -0.000295205
+    ],
+    "Superia Reala 100": [
+      0.010621307,
+      0.00501095,
+      -0.000558069
+    ],
+    "Eastman 5247": [
+      0.00839153,
+      0.006812252,
+      -0.001772771
+    ],
+    "Eastman 5247 II": [
+      0.0227457,
+      0.007694388,
+      -0.00097598
+    ],
+    "Eastman 5248": [
+      0.013310609,
+      0.004273347,
+      -0.000618455
+    ],
+    "Eastman 5250": [
+      0.013477142,
+      0.005364746,
+      -0.000502681
+    ],
+    "Vision 320T": [
+      0.01679842,
+      0.006179951,
+      -0.000705479
+    ],
+    "Eastman 5293": [
+      0.024149964,
+      0.008260125,
+      -0.001211647
+    ],
+    "EXR 100T 5248": [
+      0.025293703,
+      0.008992722,
+      -0.001463145
+    ],
+    "Aerocolor IV 2460": [
+      0.015781902,
+      0.00636219,
+      -0.001143065
+    ],
+    "Vericolor III": [
+      0.004767189,
+      0.002126395,
+      -0.000113366
+    ],
+    "FP-100C": [
+      -0.000525608,
+      -0.000163246,
+      -5.056e-06
+    ],
+    "Instax Color": [
+      -0.003672812,
+      -0.001386638,
+      -4.96e-07
+    ],
+    "Velvia 50": [
+      -0.02107065,
+      -0.015889091,
+      0.000697553
+    ],
+    "Aerochrome III": [
+      -0.006751895,
+      -0.007204826,
+      0.00020111
+    ],
+    "Ektachrome 100D": [
+      -0.022495803,
+      -0.011989105,
+      0.00081381
+    ],
+    "Spectra 640": [
+      -0.001083441,
+      -0.000659373,
+      0.0
+    ],
+    "FP4 Plus": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "800T": [
+      0.14925801,
+      0.052254435,
+      -0.035330099
+    ],
+    "50D": [
+      0.142620731,
+      0.038920092,
+      -0.039452424
+    ],
+    "400D": [
+      0.103231939,
+      0.041256299,
+      -0.00230747
+    ],
+    "LomoChrome Purple": [
+      0.028713276,
+      0.01088245,
+      -0.001550622
+    ],
+    "Delta 100": [
+      0.002295525,
+      0.002295525,
+      0.002295525
+    ],
+    "Delta 400": [
+      0.008704758,
+      0.008704758,
+      0.008704758
+    ],
+    "Pan F Plus": [
+      0.0,
+      0.0,
+      0.0
     ]
   },
   "cuda": {
@@ -1718,6 +2041,570 @@
       "p95": 2.935995234972101e-06,
       "max": 1.3908541752150498e-05,
       "mean": 5.001206828531425e-07
+    },
+    "Portra 160 / scan": {
+      "count": 512,
+      "p95": 9.026486499426004e-06,
+      "max": 6.653844567986171e-05,
+      "mean": 1.392864763011726e-06
+    },
+    "Portra 160 / paper": {
+      "count": 431,
+      "p95": 6.987797160416188e-06,
+      "max": 1.8033262349600996e-05,
+      "mean": 1.0309129732803009e-06
+    },
+    "Portra 800 / scan": {
+      "count": 512,
+      "p95": 1.064079604994648e-05,
+      "max": 3.586426606765638e-05,
+      "mean": 1.5752717527404931e-06
+    },
+    "Portra 800 / paper": {
+      "count": 439,
+      "p95": 6.349591036377935e-06,
+      "max": 1.8980094155824845e-05,
+      "mean": 1.1785881219845318e-06
+    },
+    "Gold 200 / scan": {
+      "count": 512,
+      "p95": 9.77210776034042e-06,
+      "max": 4.338216544122974e-05,
+      "mean": 1.2951021363678425e-06
+    },
+    "Gold 200 / paper": {
+      "count": 451,
+      "p95": 6.048162737370331e-06,
+      "max": 1.035663256173316e-05,
+      "mean": 9.872350741370601e-07
+    },
+    "Ektar 100 / scan": {
+      "count": 512,
+      "p95": 1.2017344217758088e-05,
+      "max": 3.572817757258417e-05,
+      "mean": 1.6690057519032855e-06
+    },
+    "Ektar 100 / paper": {
+      "count": 413,
+      "p95": 7.0583904035328134e-06,
+      "max": 1.8343504573573e-05,
+      "mean": 1.04686199296969e-06
+    },
+    "UltraMax 400 / scan": {
+      "count": 512,
+      "p95": 7.028016044676381e-06,
+      "max": 2.9424666728892637e-05,
+      "mean": 1.1622175191057857e-06
+    },
+    "UltraMax 400 / paper": {
+      "count": 450,
+      "p95": 7.312863546533073e-06,
+      "max": 1.5824213581513142e-05,
+      "mean": 1.1996271583079356e-06
+    },
+    "VISION3 200T / scan": {
+      "count": 512,
+      "p95": 1.1969205144341295e-05,
+      "max": 5.9454926869366045e-05,
+      "mean": 1.8257282050133864e-06
+    },
+    "VISION3 200T / paper": {
+      "count": 336,
+      "p95": 7.088702941505938e-06,
+      "max": 1.612682243468734e-05,
+      "mean": 1.030846664968883e-06
+    },
+    "VISION3 250D / scan": {
+      "count": 512,
+      "p95": 1.0630867232627499e-05,
+      "max": 2.9761508126722558e-05,
+      "mean": 1.279997671372362e-06
+    },
+    "VISION3 250D / paper": {
+      "count": 369,
+      "p95": 5.899477733279396e-06,
+      "max": 1.4136896163011187e-05,
+      "mean": 9.217523625465036e-07
+    },
+    "Verita 200D / scan": {
+      "count": 512,
+      "p95": 7.814924943290286e-06,
+      "max": 3.4995860449301355e-05,
+      "mean": 1.1073687816767958e-06
+    },
+    "Verita 200D / paper": {
+      "count": 354,
+      "p95": 5.956496975597961e-06,
+      "max": 2.415520222241745e-05,
+      "mean": 1.1409868398235464e-06
+    },
+    "C200 / scan": {
+      "count": 512,
+      "p95": 9.432544530538418e-06,
+      "max": 3.7650051430537137e-05,
+      "mean": 1.4293265136379494e-06
+    },
+    "C200 / paper": {
+      "count": 409,
+      "p95": 6.418799923432658e-06,
+      "max": 2.149645995801235e-05,
+      "mean": 1.1470019995823895e-06
+    },
+    "Pro 400H / scan": {
+      "count": 512,
+      "p95": 8.109049873106795e-06,
+      "max": 2.7376712858829603e-05,
+      "mean": 1.2746704769298765e-06
+    },
+    "Pro 400H / paper": {
+      "count": 410,
+      "p95": 5.928730232536436e-06,
+      "max": 1.4906256575010088e-05,
+      "mean": 9.857497826300569e-07
+    },
+    "Superia X-TRA 400 / scan": {
+      "count": 512,
+      "p95": 7.299239635895711e-06,
+      "max": 2.846984828723621e-05,
+      "mean": 1.1458566423854906e-06
+    },
+    "Superia X-TRA 400 / paper": {
+      "count": 402,
+      "p95": 6.090141475607195e-06,
+      "max": 1.6140500355389775e-05,
+      "mean": 1.013978088349333e-06
+    },
+    "Provia 100F / scan": {
+      "count": 512,
+      "p95": 5.825219526235861e-06,
+      "max": 3.127557696503641e-05,
+      "mean": 7.315581189336967e-07
+    },
+    "Provia 100F / paper": {
+      "count": 512,
+      "p95": 4.592609412427004e-06,
+      "max": 1.679906070267405e-05,
+      "mean": 8.940286175814303e-07
+    },
+    "Velvia 100 / scan": {
+      "count": 512,
+      "p95": 7.45491573753077e-06,
+      "max": 4.2145594205273693e-05,
+      "mean": 9.209360874413013e-07
+    },
+    "Velvia 100 / paper": {
+      "count": 512,
+      "p95": 4.524619027451736e-06,
+      "max": 9.29592683086993e-06,
+      "mean": 6.906049474299994e-07
+    },
+    "Ektachrome E100 / scan": {
+      "count": 512,
+      "p95": 6.13861691541488e-06,
+      "max": 5.7529011051907854e-05,
+      "mean": 9.415558286436513e-07
+    },
+    "Ektachrome E100 / paper": {
+      "count": 512,
+      "p95": 4.904678723295961e-06,
+      "max": 1.649606700138167e-05,
+      "mean": 8.710525709281837e-07
+    },
+    "Kodachrome 64 / scan": {
+      "count": 512,
+      "p95": 7.012946552112184e-06,
+      "max": 3.1097773664913733e-05,
+      "mean": 8.53052654481254e-07
+    },
+    "Kodachrome 64 / paper": {
+      "count": 512,
+      "p95": 4.397757496602784e-06,
+      "max": 1.6582814234170493e-05,
+      "mean": 9.481727930811061e-07
+    },
+    "Tri-X 400 / scan": {
+      "count": 512,
+      "p95": 1.511288206249904e-06,
+      "max": 1.7074555850241858e-05,
+      "mean": 2.39684568965053e-07
+    },
+    "Tri-X 400 / paper": {
+      "count": 512,
+      "p95": 1.4807090874788172e-06,
+      "max": 1.45406162257512e-05,
+      "mean": 3.1300521623323077e-07
+    },
+    "Double-X 5222 / scan": {
+      "count": 512,
+      "p95": 4.697388940983214e-07,
+      "max": 1.6186707953967216e-05,
+      "mean": 1.9149945440674196e-07
+    },
+    "Double-X 5222 / paper": {
+      "count": 512,
+      "p95": 2.019357326069304e-06,
+      "max": 1.2685259331436625e-05,
+      "mean": 2.82066037096054e-07
+    },
+    "Vista 100 / scan": {
+      "count": 512,
+      "p95": 1.0668395438597229e-05,
+      "max": 3.275760584270804e-05,
+      "mean": 1.2987937841012485e-06
+    },
+    "Vista 100 / paper": {
+      "count": 390,
+      "p95": 7.4527822687098285e-06,
+      "max": 1.9551749202622568e-05,
+      "mean": 1.2225641712724906e-06
+    },
+    "Eterna 500 / scan": {
+      "count": 512,
+      "p95": 6.2479308007988315e-06,
+      "max": 3.420447345127881e-05,
+      "mean": 1.0289898530513498e-06
+    },
+    "Eterna 500 / paper": {
+      "count": 321,
+      "p95": 6.982468858893458e-06,
+      "max": 2.467093244036967e-05,
+      "mean": 1.266395247545622e-06
+    },
+    "Eterna Vivid 500 / scan": {
+      "count": 512,
+      "p95": 9.257168481641744e-06,
+      "max": 3.659362919418438e-05,
+      "mean": 1.2129585096040849e-06
+    },
+    "Eterna Vivid 500 / paper": {
+      "count": 279,
+      "p95": 8.868791737867345e-06,
+      "max": 3.576829144533728e-05,
+      "mean": 1.505354894861108e-06
+    },
+    "Natura 1600 / scan": {
+      "count": 512,
+      "p95": 7.64207687083874e-06,
+      "max": 4.5278284604732647e-05,
+      "mean": 1.2583890339822654e-06
+    },
+    "Natura 1600 / paper": {
+      "count": 418,
+      "p95": 5.881551158250591e-06,
+      "max": 1.3181789659493747e-05,
+      "mean": 1.0626641359095624e-06
+    },
+    "Pro 160C / scan": {
+      "count": 512,
+      "p95": 1.0748348679739471e-05,
+      "max": 4.1687209191809894e-05,
+      "mean": 1.468164832158345e-06
+    },
+    "Pro 160C / paper": {
+      "count": 405,
+      "p95": 7.072485215800015e-06,
+      "max": 1.439013857640738e-05,
+      "mean": 1.0879551547850455e-06
+    },
+    "Pro 160S / scan": {
+      "count": 512,
+      "p95": 1.050405298175387e-05,
+      "max": 5.036319556901929e-05,
+      "mean": 1.5716613054472218e-06
+    },
+    "Pro 160S / paper": {
+      "count": 432,
+      "p95": 6.2011843677194196e-06,
+      "max": 1.4924480167990262e-05,
+      "mean": 9.890655163564493e-07
+    },
+    "Superia Reala 100 / scan": {
+      "count": 512,
+      "p95": 9.721354266121168e-06,
+      "max": 2.9231975868728106e-05,
+      "mean": 1.4135942877830915e-06
+    },
+    "Superia Reala 100 / paper": {
+      "count": 407,
+      "p95": 6.886065538362223e-06,
+      "max": 2.056164660307997e-05,
+      "mean": 1.1923215527529774e-06
+    },
+    "Eastman 5247 / scan": {
+      "count": 512,
+      "p95": 6.342305281324958e-06,
+      "max": 4.52259727356299e-05,
+      "mean": 1.2422284468358341e-06
+    },
+    "Eastman 5247 / paper": {
+      "count": 180,
+      "p95": 6.809342851843746e-06,
+      "max": 1.3508522306047252e-05,
+      "mean": 8.845583863681718e-07
+    },
+    "Eastman 5247 II / scan": {
+      "count": 512,
+      "p95": 1.16903017579047e-05,
+      "max": 4.128971068289486e-05,
+      "mean": 1.5706003759294861e-06
+    },
+    "Eastman 5247 II / paper": {
+      "count": 330,
+      "p95": 7.792554864653045e-06,
+      "max": 1.9470306407781717e-05,
+      "mean": 1.0778019171218033e-06
+    },
+    "Eastman 5248 / scan": {
+      "count": 512,
+      "p95": 5.696242257846968e-06,
+      "max": 3.981066919181503e-05,
+      "mean": 1.0644899016478138e-06
+    },
+    "Eastman 5248 / paper": {
+      "count": 224,
+      "p95": 6.2357925776251376e-06,
+      "max": 1.8887193194276187e-05,
+      "mean": 9.377702232842879e-07
+    },
+    "Eastman 5250 / scan": {
+      "count": 512,
+      "p95": 1.0170442495918641e-05,
+      "max": 4.086991604172622e-05,
+      "mean": 1.4627215674278672e-06
+    },
+    "Eastman 5250 / paper": {
+      "count": 254,
+      "p95": 8.721715286981387e-06,
+      "max": 1.681626960918574e-05,
+      "mean": 1.663374161343941e-06
+    },
+    "Vision 320T / scan": {
+      "count": 512,
+      "p95": 9.804196045366962e-06,
+      "max": 4.375336215174151e-05,
+      "mean": 1.470105875262902e-06
+    },
+    "Vision 320T / paper": {
+      "count": 396,
+      "p95": 7.684446311548579e-06,
+      "max": 1.7390872536126417e-05,
+      "mean": 1.226016614776222e-06
+    },
+    "Eastman 5293 / scan": {
+      "count": 512,
+      "p95": 8.429839332702258e-06,
+      "max": 3.225763576156317e-05,
+      "mean": 1.1973001829940181e-06
+    },
+    "Eastman 5293 / paper": {
+      "count": 322,
+      "p95": 6.056045565242182e-06,
+      "max": 2.303342881924413e-05,
+      "mean": 8.060148042470895e-07
+    },
+    "EXR 100T 5248 / scan": {
+      "count": 512,
+      "p95": 9.997117143634304e-06,
+      "max": 2.8381789957305263e-05,
+      "mean": 1.2314977517003006e-06
+    },
+    "EXR 100T 5248 / paper": {
+      "count": 301,
+      "p95": 6.897075389795813e-06,
+      "max": 1.9137987865381016e-05,
+      "mean": 1.0693512459136124e-06
+    },
+    "Aerocolor IV 2460 / scan": {
+      "count": 512,
+      "p95": 9.994125161544946e-06,
+      "max": 5.306618503152794e-05,
+      "mean": 1.5265682070790916e-06
+    },
+    "Aerocolor IV 2460 / paper": {
+      "count": 381,
+      "p95": 6.0228489249392505e-06,
+      "max": 2.1673889522832665e-05,
+      "mean": 9.683277076970426e-07
+    },
+    "Vericolor III / scan": {
+      "count": 512,
+      "p95": 9.307342925656144e-06,
+      "max": 3.774390735684201e-05,
+      "mean": 1.181703969436777e-06
+    },
+    "Vericolor III / paper": {
+      "count": 410,
+      "p95": 5.260074415349302e-06,
+      "max": 1.609747869554274e-05,
+      "mean": 9.344995089207952e-07
+    },
+    "FP-100C / scan": {
+      "count": 512,
+      "p95": 6.8794197358925625e-06,
+      "max": 2.8482134386490847e-05,
+      "mean": 9.892765058483099e-07
+    },
+    "FP-100C / paper": {
+      "count": 512,
+      "p95": 4.218339265670036e-06,
+      "max": 2.1610502578817208e-05,
+      "mean": 7.478536090923124e-07
+    },
+    "Instax Color / scan": {
+      "count": 512,
+      "p95": 2.9252032355383093e-06,
+      "max": 1.9421120974122364e-05,
+      "mean": 5.012969381532342e-07
+    },
+    "Instax Color / paper": {
+      "count": 512,
+      "p95": 3.245809758847696e-06,
+      "max": 8.29058384928296e-06,
+      "mean": 5.725161884724645e-07
+    },
+    "Velvia 50 / scan": {
+      "count": 510,
+      "p95": 9.56799133250935e-06,
+      "max": 7.555406140182515e-05,
+      "mean": 1.2437506267540373e-06
+    },
+    "Velvia 50 / paper": {
+      "count": 512,
+      "p95": 5.06868023189022e-06,
+      "max": 1.5533432658059765e-05,
+      "mean": 1.006315839354462e-06
+    },
+    "Aerochrome III / scan": {
+      "count": 512,
+      "p95": 3.4669138667644565e-06,
+      "max": 3.085567819313414e-05,
+      "mean": 7.221393672406908e-07
+    },
+    "Aerochrome III / paper": {
+      "count": 512,
+      "p95": 3.883833026178956e-06,
+      "max": 2.3286495836590377e-05,
+      "mean": 7.646948627442032e-07
+    },
+    "Ektachrome 100D / scan": {
+      "count": 511,
+      "p95": 7.990973162643954e-06,
+      "max": 2.4464733226418846e-05,
+      "mean": 8.639143300381509e-07
+    },
+    "Ektachrome 100D / paper": {
+      "count": 512,
+      "p95": 5.421877366812053e-06,
+      "max": 1.7293425103809205e-05,
+      "mean": 1.045102315245003e-06
+    },
+    "Spectra 640 / scan": {
+      "count": 512,
+      "p95": 5.361294312282935e-06,
+      "max": 4.044958963641723e-05,
+      "mean": 7.488730190791745e-07
+    },
+    "Spectra 640 / paper": {
+      "count": 512,
+      "p95": 3.7846002779781166e-06,
+      "max": 1.4626462554087587e-05,
+      "mean": 6.554980913985544e-07
+    },
+    "FP4 Plus / scan": {
+      "count": 512,
+      "p95": 1.995521610914776e-06,
+      "max": 1.8833825344488494e-05,
+      "mean": 3.593896418839939e-07
+    },
+    "FP4 Plus / paper": {
+      "count": 512,
+      "p95": 2.9751978569602992e-06,
+      "max": 1.2543549678710831e-05,
+      "mean": 4.809523566362027e-07
+    },
+    "800T / scan": {
+      "count": 512,
+      "p95": 9.521772454970792e-06,
+      "max": 5.799602526668685e-05,
+      "mean": 1.6472494522519007e-06
+    },
+    "800T / paper": {
+      "count": 512,
+      "p95": 7.78233512619838e-06,
+      "max": 3.1578967281084035e-05,
+      "mean": 1.4245280846997325e-06
+    },
+    "50D / scan": {
+      "count": 487,
+      "p95": 1.071457813219175e-05,
+      "max": 5.5864712108231194e-05,
+      "mean": 1.7325156783808307e-06
+    },
+    "50D / paper": {
+      "count": 512,
+      "p95": 8.36640982942532e-06,
+      "max": 2.0325942679088482e-05,
+      "mean": 1.5781563328727205e-06
+    },
+    "400D / scan": {
+      "count": 512,
+      "p95": 7.987279247006959e-06,
+      "max": 4.0381084595781537e-05,
+      "mean": 1.3689393803949755e-06
+    },
+    "400D / paper": {
+      "count": 323,
+      "p95": 7.946323299641847e-06,
+      "max": 1.923964295320799e-05,
+      "mean": 1.407179768020197e-06
+    },
+    "LomoChrome Purple / scan": {
+      "count": 512,
+      "p95": 1.0739310042001423e-05,
+      "max": 5.8567301340009115e-05,
+      "mean": 1.7402963958408952e-06
+    },
+    "LomoChrome Purple / paper": {
+      "count": 451,
+      "p95": 6.990074929405732e-06,
+      "max": 2.4554869292966026e-05,
+      "mean": 1.2687881130767187e-06
+    },
+    "Delta 100 / scan": {
+      "count": 512,
+      "p95": 2.016287382064071e-06,
+      "max": 1.9537252921939275e-05,
+      "mean": 4.525713413890434e-07
+    },
+    "Delta 100 / paper": {
+      "count": 512,
+      "p95": 3.980700191167793e-06,
+      "max": 1.3277414282814961e-05,
+      "mean": 4.6212504400369406e-07
+    },
+    "Delta 400 / scan": {
+      "count": 512,
+      "p95": 2.726051314939914e-07,
+      "max": 1.7293249707104534e-05,
+      "mean": 2.9007271508870574e-07
+    },
+    "Delta 400 / paper": {
+      "count": 512,
+      "p95": 1.8804774175415318e-06,
+      "max": 1.7469867069868837e-05,
+      "mean": 3.4941240840003334e-07
+    },
+    "Pan F Plus / scan": {
+      "count": 512,
+      "p95": 2.0364387695002467e-06,
+      "max": 1.802964067439116e-05,
+      "mean": 4.12907915829178e-07
+    },
+    "Pan F Plus / paper": {
+      "count": 512,
+      "p95": 3.3394056800896957e-06,
+      "max": 1.0473265579121785e-05,
+      "mean": 3.854653897283783e-07
     }
   }
 }

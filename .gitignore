@@ -32,6 +32,8 @@ __pycache__/
 *.jpg
 !silvercellar/data/demos/*.jpg
 !docs/screens/*.png
+!docs/gallery/*.png
+!docs/gallery/*.jpg
 !.github/**/*.png
 *.zip
 *.bak
