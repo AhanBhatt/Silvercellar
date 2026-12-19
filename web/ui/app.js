@@ -96,6 +96,17 @@ function histogram(img){
 }
 function photoReady(v){
   if(!v.id){
+    if(current.readLight){
+      current.readLight=false;
+      if(v.info.lamplight){
+        remember();
+        current.settings={...v.info.lamplight};
+        v.settings={...current.settings};
+        current.b.format=current.settings.format;
+        sync();
+        notice('Lamplight · 16 mm night print. Undo for the standard print.');
+      }
+    }
     $('dimensions').textContent=v.info.sourceWidth+' × '+v.info.sourceHeight;
     $('device').textContent=v.renderer.backend;
     $('export').disabled=false;
@@ -155,7 +166,29 @@ function range(parent,key,title,min,max,step=0.01,unit='',micro=false){
   };
   const reset=()=>{input.value=initial;set();};
   const valueBox=action('',reset,'');valueBox.title='Restore default';
-  input.oninput=set;input.ondblclick=reset;
+  // Touch browsers can emit an input on contact before identifying a vertical
+  // page scroll. Defer that first value until a tap or horizontal drag wins.
+  let finger=null;
+  const commit=()=>{
+    const pending=finger;finger=null;
+    if(pending?.value!==undefined){input.value=pending.value;set();}
+  };
+  input.onpointerdown=e=>{
+    if(e.pointerType==='touch')finger={x:e.clientX,y:e.clientY,initial:input.value};
+  };
+  input.onpointermove=e=>{
+    if(finger){
+      const x=Math.abs(e.clientX-finger.x);
+      if(x>8&&x>Math.abs(e.clientY-finger.y))commit();
+    }
+  };
+  input.onpointercancel=()=>{finger=null;};
+  input.onpointerup=commit;
+  input.oninput=()=>{
+    if(finger){finger.value=input.value;input.value=finger.initial;}
+    else set();
+  };
+  input.ondblclick=reset;
   line.append(title,valueBox);group.append(line,input);$(parent).append(group);
   controls.push(()=>{const v=target()[key];initial??=micro?v:library.defaults[key];input.value=v;update();});
 }
@@ -233,7 +266,18 @@ function sync(){
   const b=$('stock');
   b.querySelector('.can').replaceWith(can(f));b.querySelector('strong').textContent=f.name;
   b.querySelector('small').textContent=describe(f);b.title=f.description+' · '+f.evidence;
-  $('side').hidden=!work.pair;$('side').textContent='AB'[work.active];
+  b.hidden=work.pair;$('sides').hidden=!work.pair;
+  if(work.pair){
+    for(const [index,label] of ['A','B'].entries()){
+      const original=index&&current.bOriginal;
+      const film=library.stocks[(index?current.b:current.settings).stock];
+      const button=$('stock'+label);
+      button.querySelector('strong').textContent=original?'Original':film.name;
+      button.title='Choose film for '+label+' · '+(original?'Original':film.name);
+      press($('side'+label),work.active===index);
+    }
+    $('sideB').setAttribute('aria-label',current.bOriginal?'Choose a film to edit B':'Edit B');
+  }
   $('undo').disabled=!current.undo.length;$('redo').disabled=!current.redo.length;
   $('filename').textContent=current.name;$('count').textContent=(frames.indexOf(current)+1)+' / '+frames.length;
   press($('compare'),work.pair);press($('scientific'),work.cam.scientific);
@@ -241,8 +285,9 @@ function sync(){
   for(const fn of controls)fn();
   if(work.views[work.active].info)histogram(work.views[work.active].info);
 }
-function snapshot(){return {settings:{...current.settings},b:{...current.b},masks:current.masks,negativeScan:current.negativeScan,depthMap:current.depthMap};}
+function snapshot(){return {settings:{...current.settings},b:{...current.b},bOriginal:current.bOriginal,active:work.active,masks:current.masks,negativeScan:current.negativeScan,depthMap:current.depthMap};}
 function remember(key){
+  current.readLight=false;
   if(!key||current.lastKey!==key||Date.now()-current.lastChange>550){
     current.undo.push(snapshot());if(current.undo.length>60)current.undo.shift();
     current.redo=[];$('redo').disabled=true;$('undo').disabled=false;
@@ -252,12 +297,16 @@ function remember(key){
 function history(from,to){
   if(!current?.[from].length)return;
   current[to].push(snapshot());
-  Object.assign(current,current[from].pop());current.lastKey=null;
+  const {active,...state}=current[from].pop();
+  Object.assign(current,state);current.lastKey=null;
+  work.active=work.pair&&!current.bOriginal?active:0;
   work.clearSelection();work.render();sync();
 }
-function apply(s){
+function apply(s,index=work.active){
   if(!current)return;
   remember();
+  work.active=index;
+  if(index)current.bOriginal=false;
   const gate=settings().format!==s.format;
   current[choices()]={...s,seed:current.settings.seed};
   if(gate){current.b.format=current.settings.format=s.format;work.fit();work.clearSelection();}
@@ -272,14 +321,16 @@ function switchFrame(f){
   }
   current=f;work.active=0;
   for(const frame of frames)press(frame.button,frame===f);
-  f.button.scrollIntoView({block:'nearest',inline:'nearest'});
+  // Scroll only the horizontal strip, without pulling a phone user down the page.
+  const strip=$('frames'),bounds=strip.getBoundingClientRect(),thumb=f.button.getBoundingClientRect();
+  strip.scrollLeft+=Math.min(0,thumb.left-bounds.left)+Math.max(0,thumb.right-bounds.right);
   $('export').disabled=true;work.resetFrame(f);
   if(f.pair!==undefined&&f.pair!==work.pair)work.compare(f.pair);
   work.active=work.pair?(f.active??0):0;
   sync();
 }
 function add(blob,name,s=defaults(),thumbURL,masks=[],negativeScan=null,depthMap=null){
-  const f={name,blob,masks,negativeScan,depthMap,settings:{...s},b:{...s,stock:s.stock===5?4:5},undo:[],redo:[],id:++id};
+  const f={name,blob,masks,negativeScan,depthMap,settings:{...s},b:{...s},bOriginal:true,split:.5,undo:[],redo:[],id:++id};
   const b=action('',()=>switchFrame(f),'thumb');
   f.thumb=el('img');f.thumb.alt='';f.caption=el('span',name);
   b.title=name;b.setAttribute('aria-label',name);f.button=b;
@@ -298,7 +349,7 @@ function accept(files){
       for(const file of projects)decoded.push(await unpack(file,parseRecipe));
       const list=decoded.map(d=>{
         const f=add(d.blob,d.name,d.a,undefined,d.masks,d.negativeScan,d.depthMap);
-        f.b=d.b;f.camera=d.camera;f.pair=d.pair;f.active=d.active;return f;
+        f.b=d.b;f.bOriginal=d.bOriginal;f.split=d.split;f.camera=d.camera;f.pair=d.pair;f.active=d.active;return f;
       });
       switchFrame(list[0]);
       if(work.cam.mode!=='photo'&&work.cam.pitch)mode('Strata');
@@ -309,14 +360,30 @@ function accept(files){
   const images=[...files].filter(f=>isRaw(f)||f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic)$/i.test(f.name));
   if(!images.length){notice('Choose an image your browser can decode.');return;}
   const first=frames.length;
-  for(const f of images)add(f,f.name);
+  for(const f of images)add(f,f.name).readLight=true;
   switchFrame(frames[first]);
 }
 
-function librarySheet(){
-  const body=show('Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
+function editSide(index){
+  if(index&&current.bOriginal)return librarySheet(1);
+  work.active=index;sync();
+}
+function librarySheet(index=work.active){
+  const base=index?current.b:current.settings;
+  const body=show(work.pair?'Choose film for '+'AB'[index]:'Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
   query.type='search';query.id='search';query.placeholder='Search film, brand or process';
   for(const tag of new Set(['All films',...library.stocks.map(s=>s.category)]))category.add(new Option(tag,tag));
+  if(index){
+    const source=action('Original photo',()=>{
+      if(!current.bOriginal){
+        remember();current.bOriginal=true;work.active=0;
+        work.render(1);sync();
+      }
+      close();
+    },'originalChoice rim');
+    source.append(el('small','No film or edits'));press(source,current.bOriginal);
+    body.append(source);
+  }
   filters.append(query,category);
   const grid=el('div',undefined,'grid'),note=el('small');
   function update(){
@@ -324,11 +391,11 @@ function librarySheet(){
     library.stocks.forEach((f,i)=>{
       if(category.value!=='All films'&&f.category!==category.value)return;
       if(![f.name,f.brand,f.description,f.process,f.iso].join(' ').toLowerCase().includes(query.value.toLowerCase()))return;
-      const b=action('',()=>{apply({...settings(),stock:i});close();},'stock');
+      const b=action('',()=>{apply({...base,stock:i},index);close();},'stock');
       const t=el('span');t.append(el('strong',f.name),el('small',f.brand+' · '+f.process));
-      b.append(can(f),t);b.title=f.description+' · '+f.evidence;press(b,settings().stock===i);grid.append(b);n++;
+      b.append(can(f),t);b.title=f.description+' · '+f.evidence;press(b,!(index&&current.bOriginal)&&base.stock===i);grid.append(b);n++;
     });
-    note.textContent=n+' films · '+library.stocks[settings().stock].description;
+    note.textContent=n+' films · '+(index&&current.bOriginal?'Choose any film to develop B.':library.stocks[base.stock].description);
   }
   category.onchange=query.oninput=update;
   body.append(filters,note,grid);update();
@@ -382,8 +449,8 @@ function parseRecipe(raw){
 async function exportPhoto(){
   const v=work.views[work.active],s=settings(),f=library.stocks[s.stock];
   const body=show('Export photograph'),size=v.info;
-  if(!size)return;
-  body.append(el('p',f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
+  if(!size){body.append(el('p','Wait until the development is ready.'));return;}
+  body.append(el('p',(work.pair?'AB'[work.active]+' · ':'')+f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
   const format=el('select');
   for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp'],['16-bit PNG · sRGB','png16'],['32-bit TIFF · linear','tiff32'],['OpenEXR · linear float','exr']])format.add(new Option(title,value));
   const side=el('select');
@@ -491,6 +558,7 @@ async function menu(){
   }
   body.append(options,el('h3','Explore the film'),
     el('p','Scroll or pinch to zoom into any point. At grain scale, drag to orbit, Shift-drag or use two fingers to pan. Tap a grain for its development record.'),
+    el('p','Compare starts with the untouched original on B. Tap either film name to change it. Tap A or B to edit and export that side. On a phone, drag the divider to see more of either view.'),
     el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
     el('h3','Silvercellar for the web · Preview'),
     el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached. A saved .silverframe includes the original file and its metadata. Share an exported photograph or recipe to keep the original private.'),
@@ -514,7 +582,8 @@ function controlsInit(){
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
     fit:()=>work.fit(),home:()=>work.home(),strata:()=>work.microscope(),one:()=>work.native(),
     in:()=>work.zoom(1.8),out:()=>work.zoom(1/1.8),wide:()=>document.body.classList.toggle('wide'),
-    compare:()=>{work.compare(!work.pair);sync();},side:()=>{work.active=1-work.active;sync();},
+    compare:()=>{work.compare(!work.pair);sync();},
+    sideA:()=>editSide(0),sideB:()=>editSide(1),stockA:()=>librarySheet(0),stockB:()=>librarySheet(1),
     negative:()=>{work.negative=!work.negative;work.render();work.schedule();},
     optical:()=>{work.cam.scientific=false;sync();work.schedule();},
     scientific:()=>{work.cam.scientific=true;sync();work.schedule();},pan:()=>{work.cam.pan=!work.cam.pan;sync();},

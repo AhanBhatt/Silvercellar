@@ -6,7 +6,7 @@ const mobile=process.argv.includes('--cpu');
 const output=path.resolve('.cache/browser-record',mobile?'phone':'desktop');
 fs.mkdirSync(output,{recursive:true});
 
-// Compare center patches of *each* recorded pane to a browser screenshot.
+// Compare interior patches of *each* recorded pane to a browser screenshot.
 // This catches stale or cleared WebGL backbuffers and reversed stacking.
 async function inspectStill(page,png){
   const expected=await page.locator('#views').screenshot();
@@ -21,7 +21,22 @@ async function inspectStill(page,png){
     const stage=document.querySelector('#views').getBoundingClientRect();
     const panes=Array.from(document.querySelectorAll('.pane:not([hidden])')).map(pane=>{
       const p=pane.getBoundingClientRect();
-      const cx=(p.x+p.width/2-stage.x)/stage.width,cy=(p.y+p.height/2-stage.y)/stage.height;
+      const wipe=document.getElementById('divider').offsetWidth>0;
+      let cx=(p.x+p.width/2-stage.x)/stage.width,cy=(p.y+p.height/2-stage.y)/stage.height;
+      // In the phone wipe the middle of a pane can fall entirely between
+      // grains. Pick a textured patch from the expected screenshot alone.
+      if(wipe){
+        const expected=images[1],{width,height}=expected.canvas;
+        let best=-1;
+        for(const left of [.12,.25,.38])for(const y of [.2,.35,.5,.65,.8]){
+          const x=pane.id==='a'?left:1-left;
+          const patch=expected.getImageData(Math.round(x*width)-40,Math.round(y*height)-40,80,80).data;
+          let sum=0,sum2=0;
+          for(let i=1;i<patch.length;i+=4){sum+=patch[i];sum2+=patch[i]**2;}
+          const value=sum2-sum**2/6400;
+          if(value>best){best=value;cx=x;cy=y;}
+        }
+      }
       // Playwright rounds screenshot bounds outwards. Align by up to one
       // CSS pixel before comparing the pixels of a high-DPI screenshot.
       const data=images.map(ctx=>ctx.getImageData(Math.round(cx*ctx.canvas.width)-42,Math.round(cy*ctx.canvas.height)-42,84,84).data);
@@ -113,6 +128,9 @@ async function playback(page,bytes,mime){
     await still('photo');
     await page.locator('#compare').click();
     await page.waitForFunction(()=>document.querySelector('#progress').hidden&&!document.querySelector('#b').hidden);
+    await still('original-pair');
+    await page.click('#stockB');await page.locator('#content button.stock').nth(5).click();
+    await page.waitForFunction(()=>document.querySelector('#progress').hidden);
     await menu('Record view');
     const stop=page.locator('#stopRecording');
     await stop.waitFor({state:'visible'});
@@ -122,7 +140,7 @@ async function playback(page,bytes,mime){
       Array.from(document.querySelectorAll('.volume')).every(v=>+v.style.opacity>.999),null,{timeout:80000});
     await still('grains');
     const pane=await page.locator('#a').boundingBox();
-    await page.mouse.move(pane.x+pane.width/2,pane.y+pane.height/2);
+    await page.mouse.move(pane.x+pane.width*.34,pane.y+pane.height/2);
     await page.mouse.down();
     await page.mouse.move(pane.x+pane.width*.63,pane.y+pane.height*.63,{steps:16});
     await page.mouse.up();

@@ -20,15 +20,16 @@ function surface(rect,movie){
   return ctx;
 }
 
-function overlays(ctx,v,w,h){
+function overlays(ctx,v,w,h,right){
   const compact=w<410,pad=compact?8:16,tall=compact?24:30;
   const inset=compact?8:12,space=w-2*pad;
   ctx.textBaseline='middle';
   ctx.lineWidth=1;
+  const left=width=>right?w-pad-width:pad;
   const box=(top,width)=>{
     ctx.beginPath();
-    if(ctx.roundRect)ctx.roundRect(pad,top,width,tall,6);
-    else ctx.rect(pad,top,width,tall);
+    if(ctx.roundRect)ctx.roundRect(left(width),top,width,tall,6);
+    else ctx.rect(left(width),top,width,tall);
     ctx.fillStyle='#131416db';ctx.fill();
     ctx.strokeStyle='#ffffff22';ctx.stroke();
     ctx.fillStyle='#e9e8e6';
@@ -37,8 +38,9 @@ function overlays(ctx,v,w,h){
   if(!v.badge.hidden&&space>2*inset+10){
     const text=v.badge.textContent;
     ctx.font='500 '+(compact?10:12)+'px system-ui, sans-serif';
-    const mid=box(pad,Math.min(space,2*inset+ctx.measureText(text).width));
-    ctx.fillText(text,pad+inset,mid,space-2*inset);
+    const width=Math.min(space,2*inset+ctx.measureText(text).width);
+    const mid=box(pad,width);
+    ctx.fillText(text,left(width)+inset,mid,space-2*inset);
   }
   if(!v.scale.hidden){
     // Use the workspace's own physical length and unit, including µm to mm.
@@ -47,7 +49,7 @@ function overlays(ctx,v,w,h){
     ctx.font=(compact?10:12)+'px monospace';
     const width=2*inset+length+10+ctx.measureText(text).width;
     if(length>0&&width<=space){
-      const x=pad+inset,y=box(h-pad-tall,width);
+      const x=left(width)+inset,y=box(h-pad-tall,width);
       ctx.fillText(text,x+length+10,y);
       ctx.strokeStyle=gold;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+length,y);
       for(const edge of [x,x+length]){ctx.moveTo(edge,y-4);ctx.lineTo(edge,y+4);}
@@ -60,9 +62,9 @@ function overlays(ctx,v,w,h){
   }
 }
 
-function compose(ctx,rect,views){
+function compose(ctx,rect,views,split){
   // A video keeps the initial encoder size even if the phone rotates or
-  // Compare switches to a stacked layout. Fit the new area without cropping.
+  // Compare switches to a wipe. Fit the new area without cropping.
   const {width:W,height:H}=ctx.canvas;
   const scale=Math.min(W/rect.width,H/rect.height);
   ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
@@ -77,15 +79,21 @@ function compose(ctx,rect,views){
       ctx.save();
       try{
         ctx.translate(p.left-rect.left,p.top-rect.top);ctx.scale(p.width/w,p.height/h);
-        ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+        ctx.beginPath();
+        if(split===null)ctx.rect(0,0,w,h);
+        else ctx.rect(v.id?w*split:0,0,w*(v.id?1-split:split),h);
+        ctx.clip();
         ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
         if(!v.info)continue;
         if(v.alpha<1)ctx.drawImage(v.photo,0,0,w,h);
         if(v.alpha>0){
           ctx.globalAlpha=v.alpha;ctx.drawImage(v.volume,0,0,w,h);ctx.globalAlpha=1;
         }
-        overlays(ctx,v,w,h);
+        overlays(ctx,v,w,h,split!==null&&v.id);
       }finally{ctx.restore();}
+    }
+    if(split!==null){
+      ctx.fillStyle='#fffb';ctx.fillRect(rect.width*split-1,0,2,rect.height);
     }
   }finally{ctx.restore();}
 }
@@ -169,10 +177,11 @@ export function recording({work,save,notice,onChange=()=>{}}){
       const rect=stage.getBoundingClientRect();
       if(!rect.width||!rect.height)return;
       const views=work.visible();
+      const split=work.pair&&document.getElementById('divider').offsetWidth?work.frame.split:null;
       if(pending){
         pending=false;
         const ctx=surface(rect,false);
-        compose(ctx,rect,views);
+        compose(ctx,rect,views,split);
         ctx.canvas.toBlob(blob=>{
           if(blob)save(blob,'Silvercellar-Strata-'+stamp()+'.png');
           else notice('Could not save a still image.');
@@ -183,7 +192,7 @@ export function recording({work,save,notice,onChange=()=>{}}){
         const now=performance.now(),remain=live.painted+31-now;
         clearTimeout(live.tail);
         if(live.painted&&remain>0){live.tail=setTimeout(()=>work.schedule(),remain);return;}
-        compose(live.ctx,rect,views);
+        compose(live.ctx,rect,views,split);
         live.painted=now;
       }
     }catch(e){

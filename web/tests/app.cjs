@@ -72,7 +72,10 @@ async function test(b,mobile){
     await p.waitForTimeout(300);await scope();await ready();
     const moved=await place();
     assert.ok(parseFloat(moved)<12,moved);
-    await click('#compare');await scope('b');await ready();await shot('pair');
+    await click('#compare');await ready();
+    assert.equal(await p.innerText('#stockB strong'),'Original');
+    await click('#stockB');await p.locator('#content button.stock').nth(5).click();
+    await scope('b');await ready();await shot('pair');
     await click('#compare');await click('#fit');
     await click('#one');await ready();await click('#fit');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

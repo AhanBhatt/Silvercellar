@@ -1,5 +1,7 @@
 // One immutable source and one engine per viewport. Only local blobs cross this boundary.
 import {isRaw,decodeRaw} from '../raw/index.js';
+import {lighting,lamplight} from './lamplight.js';
+import {catalog,profile} from '../engine/profile.js';
 import {signature,applyLens} from '../optics/index.js';
 import {createEngine,meter} from '../engine/index.js';
 import {createCPU} from '../cpu/index.js';
@@ -49,11 +51,33 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
     }
     image=prepared;maskedBy=edits;lastSettings=null;optics=null;
   }
+  let initial=null;
+  if(type==='preview'&&opts.autoLight&&!edits&&!opts.negative&&opts.layer===-1){
+    const light=lighting(source);
+    if(light?.auto){
+      const recipe=lamplight(await catalog(),settings,light);
+      if(recipe){
+        try{
+          // On a partially cached offline install the normal film may be
+          // available even when the optional tungsten table isn't.
+          await profile(recipe.stock);
+          initial=settings;settings=recipe;
+        }catch(error){console.warn('Lamplight film unavailable',error.message);}
+      }
+    }
+  }
   const preset=signature(settings,depthMap);
   if(preset&&optics?.key!==preset){
     optics=null;
-    const data=await applyLens(image,settings,depthMap,engine.device,cancel);
-    optics={data,key:preset};
+    try{
+      const data=await applyLens(image,settings,depthMap,engine.device,cancel);
+      optics={data,key:preset};
+    }catch(error){
+      if(!initial||error.name==='AbortError')throw error;
+      // Never let an automatic lens choice prevent opening a large frame.
+      settings=initial;initial=null;
+      console.warn('Using the standard development',error.message);
+    }
     lastSettings=null;
   }
   if(!preset)optics=null;
@@ -83,6 +107,7 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
     result=await compute();
   }
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');
+  if(initial)result.lamplight=settings;
   const backend=engine.backend;
   if(type==='precision'){
     const {encodePrecision}=await import('./precision.js');

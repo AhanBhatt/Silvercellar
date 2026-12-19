@@ -137,10 +137,11 @@ fs.mkdirSync(dest,{recursive:true});
     await page.waitForTimeout(600);
     assert.equal(await page.evaluate(()=>window.jobs.length),count);
     assert.deepEqual(await page.evaluate(()=>window.recipe),source);
-    // The second comparison pane starts on the single-record silver stock.
+    // Select the single-record silver stock on B.
     await page.locator('#compare').click();
+    await page.click('#stockB');await page.locator('#content button.stock').nth(5).click();
     await page.waitForFunction(()=>window.recipe.stock===5&&document.getElementById('progress').hidden);
-    await page.locator('#side').click();
+    assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
     const other=await page.evaluate(()=>window.initial={...window.recipe});
     await launch();
     assert.deepEqual(await view.locator('option').allTextContents(),
@@ -153,7 +154,7 @@ fs.mkdirSync(dest,{recursive:true});
     await click('Apply step');
     await page.waitForFunction(()=>window.recipe.push===-1.5);
     assert.deepEqual(await page.evaluate(()=>window.recipe),{...other,push:-1.5});
-    await page.locator('#side').click();
+    await page.locator('#sideA').click();
     assert.equal(+await page.locator('#track-push').inputValue(),source.push);
     assert.deepEqual(errors,[]);
     console.log('Playback, pause, real renders, rapid scrubbing, split view, apply, undo and cancellation passed.');

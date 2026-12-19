@@ -20,20 +20,22 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   await page.setInputFiles('#file','build/site/demos/day.jpg');await idle();
   await menu('Local adjustments');await page.getByRole('button',{name:'Apply',exact:true}).click();
   await idle();await page.click('#compare');await idle();
+  await page.click('#stockB');await page.locator('#content button.stock').nth(5).click();await idle();
+  await page.click('#sideA');
   // Edit the same control on both panes in one event-loop turn. Slider
   // coalescing must not group the two panes into one undo entry.
   await page.evaluate(()=>{
     const input=document.getElementById('track-exposure');
     const change=value=>{input.value=value;input.dispatchEvent(new Event('input'));};
     change(.35);
-    document.getElementById('side').click();
+    document.getElementById('sideB').click();
     change(-.55);
   });
   await page.click('#undo');await idle();
-  assert.equal(await page.innerText('#side'),'B');
+  assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
   assert.equal(Number(await page.inputValue('#track-exposure')),0);
-  await page.click('#side');assert.equal(Number(await page.inputValue('#track-exposure')),.35);
-  await page.click('#side');await page.click('#redo');await idle();
+  await page.click('#sideA');assert.equal(Number(await page.inputValue('#track-exposure')),.35);
+  await page.click('#sideB');await page.click('#redo');await idle();
   assert.equal(Number(await page.inputValue('#track-exposure')),-.55);
   await page.click('#strata');await grain();
   const map=await page.locator('#navmap').boundingBox();
@@ -50,7 +52,7 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   await (await download(()=>menu('Save frame with original'))).saveAs(solo);
   await page.reload();await idle();await page.setInputFiles('#file',name);
   const second=await check();
-  assert.equal(await page.innerText('#side'),'B');
+  assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
   assert.equal(Number(await page.inputValue('#track-exposure')),-.55);
   assert.equal(first.coords,second.coords);
   if(!first.image.equals(second.image)){
@@ -62,22 +64,22 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   await page.reload();await idle();await page.setInputFiles('#file',[solo,name]);
   await page.waitForFunction(()=>document.querySelectorAll('#frames button').length===4);
   await idle();
-  assert.equal(await page.isVisible('#side'),false);
+  assert.equal(await page.isVisible('#sides'),false);
   await page.locator('#frames button').nth(3).click();await idle();await grain();
-  assert.equal(await page.innerText('#side'),'B');
+  assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
   assert.equal(Number(await page.inputValue('#track-exposure')),-.55);
   await page.locator('#frames button').nth(2).click();await idle();
-  assert.equal(await page.isVisible('#side'),false);
+  assert.equal(await page.isVisible('#sides'),false);
   assert.equal(Number(await page.inputValue('#track-exposure')),.35);
   // A project written before the new field must still restore both recipes.
-  const legacy={...json};delete legacy.active;
+  const legacy={...json};delete legacy.active;delete legacy.bOriginal;delete legacy.split;
   const header=Buffer.from(JSON.stringify(legacy)),prefix=Buffer.from(bytes.subarray(0,16));
   prefix.writeUInt32BE(header.length,12);
   await page.setInputFiles('#file',{name:'legacy.silverframe',mimeType:'application/octet-stream',
     buffer:Buffer.concat([prefix,header,source])});
   await page.waitForFunction(()=>document.querySelectorAll('#frames button').length===5);
   await idle();await grain();
-  assert.equal(await page.innerText('#side'),'A');
+  assert.equal(await page.getAttribute('#sideA','aria-pressed'),'true');
   await page.setInputFiles('#file',{name:'bad.silverframe',mimeType:'application/octet-stream',buffer:bytes.subarray(0,400)});
   await page.getByText('Invalid or unsupported Silverframe file.').waitFor();
   console.log('PASS',first.coords,'same source, paired grain views, per-pane undo, active pane and legacy archives');

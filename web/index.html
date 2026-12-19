@@ -31,7 +31,7 @@
   <nav>
     <button id="strata" data-icon="scope" title="Follow this point into the emulsion (M)">Strata</button>
     <button id="negative" data-icon="negative" title="View the negative (N)">Negative</button>
-    <button id="compare" data-icon="split" title="Compare two developments (C)">Compare</button>
+    <button id="compare" data-icon="split" title="Compare A and B (C)">Compare</button>
     <button id="original" data-icon="eye" title="Hold for original (Space)"></button>
     <div class="end">
       <button id="out" data-icon="minus" title="Zoom out"></button><button id="fit" title="Fit photograph (0)">Fit</button>
@@ -43,6 +43,9 @@
   <div class="stage">
    <div id="views" tabindex="0" aria-label="Developed photograph. Scroll or pinch to zoom through the film, drag to pan.">
     <div class="pane" id="a"></div><div class="pane" id="b" hidden></div>
+    <div id="divider" role="slider" aria-orientation="horizontal" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <span aria-hidden="true"><svg width="24" height="20" viewBox="0 0 24 20"><path d="M8 6l-4 4 4 4m8-8 4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>
+    </div>
    </div>
    <button id="stopRecording" hidden>Stop recording</button>
    <div id="notice" role="status" hidden></div>
@@ -57,7 +60,16 @@
  </div>
  <aside id="rail">
   <div id="stockRow">
-    <button id="side" hidden title="Edit other side">A</button>
+    <div id="sides" hidden>
+      <div class="side">
+        <button id="sideA" aria-label="Edit A">A</button>
+        <button id="stockA" data-icon="chevron" title="Choose film for A"><strong></strong></button>
+      </div>
+      <div class="side">
+        <button id="sideB" aria-label="Edit B">B</button>
+        <button id="stockB" data-icon="chevron" title="Choose film for B"><strong></strong></button>
+      </div>
+    </div>
     <button id="stock" class="stock" title="Choose a film stock">
       <span class="can"></span><span><strong></strong><small></small></span><i data-icon="chevron"></i>
     </button>

@@ -32,8 +32,9 @@ export class Workspace{
       const v={el,photo:el.querySelector('.photo'),volume:el.querySelector('.volume'),
         badge:el.querySelector('.badge'),scale:el.querySelector('.scale'),target:el.querySelector('.target'),
         revision:0,id:this.views.length};
-      this.views.push(v);this.gestures(v);
+      this.views.push(v);
     }
+    this.gestures();
     new ResizeObserver(()=>this.schedule()).observe($('views'));
     const nav=$('navmap');
     const move=e=>{
@@ -49,11 +50,18 @@ export class Workspace{
     this.stop();this.clearSelection();this.original=false;this.negative=false;
     this.cam={...start(),...frame.camera};this.back=null;this.pose=null;this.wasMicro=false;
     for(const v of this.views){
-      this.cancel(v);v.info=v.image=v.input=v.details=v.batch=null;
+      this.cancel(v);v.info=v.image=v.input=v.details=v.batch=v.source=null;
       v.photo.width=1;v.volume.style.opacity=0;v.volume.hidden=true;v.scale.hidden=v.badge.hidden=true;
       v.renderer?.invalidate();
     }
-    this.frame=frame;this.render();
+    this.frame=frame;this.splitAt(frame.split);this.render();
+  }
+  splitAt(value){
+    this.frame.split=clamp(value);
+    const percent=this.frame.split*100;
+    $('views').style.setProperty('--split',percent+'%');
+    $('divider').setAttribute('aria-valuenow',String(Math.round(percent)));
+    this.schedule();
   }
   compare(on){
     this.pair=on;
@@ -63,11 +71,36 @@ export class Workspace{
     if(on)this.render(1);
     else{
       this.cancel(b);b.renderer?.close();b.renderer=null;
-      b.scope?.dispose();b.scope=null;b.batch=b.image=b.info=b.input=null;
+      b.scope?.dispose();b.scope=null;b.batch=b.image=b.info=b.input=b.source=null;
+      if(!this.original)this.views[0].input=null;
       this.active=0;
       if(this.selection?.v===b)this.clearSelection();
     }
-    this.schedule();
+    this.progress();this.schedule();
+  }
+  // A's worker already owns the decoded, orientation-correct source. Share
+  // it with both views, without developing a second emulsion for Original.
+  async input(){
+    const a=this.views[0];
+    if(a.input)return a.input;
+    const rev=a.revision;
+    const image=await a.renderer.run(this.frame,a.settings,{},'original');
+    if(rev!==a.revision)throw new DOMException('Canceled','AbortError');
+    return a.input??=surface(image);
+  }
+  async previewOriginal(){
+    const [a,b]=this.views;
+    if(!this.pair||!this.frame.bOriginal||!a.info)return;
+    const rev=b.revision;
+    b.busy=true;this.progress();
+    try{
+      const source=await this.input();
+      if(rev!==b.revision)return;
+      b.input=source;b.info=a.info;
+      if(this.selection)this.measure();
+      this.schedule();
+    }catch(error){if(rev===b.revision)this.failed(error);}
+    finally{if(rev===b.revision){b.busy=false;this.progress();}}
   }
   cancel(v){
     clearTimeout(v.timer);clearTimeout(v.regionTimer);
@@ -90,12 +123,21 @@ export class Workspace{
       this.cancel(v);
       const rev=v.revision;
       v.settings={...(v.id?this.frame.b:this.frame.settings)};
+      const source=!!(v.id&&this.frame.bOriginal);
+      if(source!==!!v.source){
+        if(this.selection?.v===v)this.clearSelection();
+        v.scope?.dispose();v.scope=null;v.renderer?.close();v.renderer=null;
+        v.info=v.image=v.input=v.details=v.batch=null;
+        v.photo.width=1;v.volume.hidden=v.badge.hidden=v.scale.hidden=true;
+        v.volume.style.opacity=0;v.alpha=0;v.failed=false;v.source=source;
+      }
+      if(source){this.previewOriginal();continue;}
       v.renderer??=new Renderer();
       v.busy=true;
       v.timer=setTimeout(async()=>{
         try{
           const maxSize=mobile()?940:1500;
-          const info=await v.renderer.run(this.frame,v.settings,{maxSize,...this.options(v)},'preview');
+          const info=await v.renderer.run(this.frame,v.settings,{maxSize,...this.options(v),autoLight:!v.id&&!!this.frame.readLight},'preview');
           if(rev!==v.revision)return;
           v.info=info;v.image=surface(info);v.imageNegative=this.negative;v.details=v.batch=null;
           v.reveal=0;v.failed=false;v.lastRegion=null;
@@ -104,6 +146,7 @@ export class Workspace{
           if(this.selection) this.measure();
           $('empty').hidden=true;
           this.hooks.done(v);
+          if(!v.id)this.previewOriginal();
           this.schedule();
         }catch(e){
           if(rev===v.revision){
@@ -212,57 +255,89 @@ export class Workspace{
     c.depth=clamp(c.depth-(dx*r[2]+dy*r[5])*p/(6*a.layers));
     this.schedule();
   }
-  gestures(v){
-    const el=v.el,points=new Map();
-    let down=null,pinch=false;
-    const local=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2];};
+  gestures(){
+    // Capture both fingers at the stage. A pinch can start on one side and
+    // finish on the other, including when a finger starts on the handle.
+    const el=$('views'),handle=$('divider'),points=new Map();
+    let down=null,dragging=false;
+    const pane=e=>this.views[+(e.target.closest('.pane')?.id==='b')];
+    const local=(e,v)=>{
+      const r=v.el.getBoundingClientRect();
+      return [e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2];
+    };
+    const divide=e=>{
+      const box=el.getBoundingClientRect();
+      this.splitAt((e.clientX-box.x)/box.width);
+    };
+    handle.onkeydown=e=>{
+      const x=this.frame.split,step=e.shiftKey?.1:.01;
+      const move={ArrowLeft:x-step,ArrowRight:x+step,ArrowDown:x-step,ArrowUp:x+step,Home:0,End:1};
+      if(Object.hasOwn(move,e.key)){
+        e.preventDefault();e.stopPropagation();this.splitAt(move[e.key]);
+      }
+    };
     el.onwheel=e=>{
       e.preventDefault();
-      const d=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?el.clientHeight:1);
-      this.zoom(Math.exp(clamp(-d*(e.ctrlKey?.012:.003),-1.3,1.3)),...local(e),110);
+      const v=pane(e),d=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?v.el.clientHeight:1);
+      this.zoom(Math.exp(clamp(-d*(e.ctrlKey?.012:.003),-1.3,1.3)),...local(e,v),110);
     };
     el.oncontextmenu=e=>e.preventDefault();
-    el.ondblclick=e=>{e.preventDefault();this.zoom(this.blend>.7?2:5,...local(e),280);};
+    el.ondblclick=e=>{
+      e.preventDefault();
+      if(handle.contains(e.target))this.splitAt(.5);
+      else this.zoom(this.blend>.7?2:5,...local(e,pane(e)),280);
+    };
+    // Native touch scrolling remains available over a fitted photo. Once a
+    // second finger arrives the camera owns this gesture in either direction.
+    el.addEventListener('touchstart',e=>{
+      if(e.touches.length===2&&e.cancelable)e.preventDefault();
+    },{passive:false});
     el.onpointerdown=e=>{
-      if(!v.info)return;
-      this.stop();el.setPointerCapture(e.pointerId);points.set(e.pointerId,local(e));
-      if(points.size===1){down=local(e);pinch=false;}else pinch=true;
+      const v=pane(e);
+      if(!this.views[0].info)return;
+      this.stop();
+      el.setPointerCapture(e.pointerId);
+      const start=local(e,v);
+      points.set(e.pointerId,{v,pt:start});
+      dragging=points.size===1&&handle.contains(e.target);
+      down=points.size===1&&!dragging?start:null;
     };
     el.onpointermove=e=>{
-      const last=points.get(e.pointerId);
-      if(!last)return;
-      const next=local(e),dx=next[0]-last[0],dy=next[1]-last[1];
+      const point=points.get(e.pointerId);
+      if(!point)return;
+      if(dragging){divide(e);return;}
+      const last=point.pt,next=local(e,point.v),dx=next[0]-last[0],dy=next[1]-last[1];
       if(points.size===2){
-        const other=[...points.values()].find(pt=>pt!==last);
+        const other=[...points.values()].find(p=>p!==point).pt;
         const dist=p=>Math.max(4,Math.hypot(other[0]-p[0],other[1]-p[1]));
         this.zoom(dist(next)/dist(last),(other[0]+last[0])/2,(other[1]+last[1])/2,0);
         this.pan(dx/2,dy/2);
       }else if(points.size===1){
         if(down&&Math.hypot(next[0]-down[0],next[1]-down[1])<4)return;
         down=null;
+        if(e.pointerType==='touch'&&!this.cam.pitch&&!this.cam.native)return;
         if(this.blend>.5&&!this.cam.pan&&!e.shiftKey&&e.buttons===1)
           this.cam.rotation=orbit(this.cam.rotation,dx,dy,e.altKey);
         else this.pan(dx,dy);
         this.schedule();
       }
-      points.set(e.pointerId,next);
+      point.pt=next;
     };
-    el.onpointercancel=el.onlostpointercapture=e=>{points.delete(e.pointerId);down=null;};
+    el.onpointercancel=el.onlostpointercapture=e=>{
+      if(points.delete(e.pointerId)){down=null;dragging=false;}
+    };
     el.onpointerup=e=>{
-      const pt=points.get(e.pointerId);points.delete(e.pointerId);
-      if(!pt||pinch||!down||e.button!==0)return;
-      this.inspect(v,...pt);
+      const point=points.get(e.pointerId);
+      points.delete(e.pointerId);
+      if(dragging){divide(e);dragging=false;return;}
+      if(point&&down&&e.button===0)this.inspect(point.v,...point.pt);
+      down=null;
     };
   }
   async reveal(held){
     this.original=held;this.schedule();
-    if(held) for(const v of this.visible()){
-      if(!v.info||v.input)continue;
-      const rev=v.revision;
-      try{
-        const img=await v.renderer.run(this.frame,v.settings,{},'original');
-        if(rev===v.revision){v.input=surface(img);this.schedule();}
-      }catch(e){this.failed(e);}
+    if(held&&this.views[0].info){
+      try{await this.input();this.schedule();}catch(e){this.failed(e);}
     }
   }
   clearSelection(){this.selection=null;this.probe=(this.probe||0)+1;$('reading').hidden=true;}
@@ -301,6 +376,13 @@ export class Workspace{
     try{
       const values=await Promise.all(this.visible().map(async v=>{
         if(!v.info||v.busy)return '';
+        if(v.source){
+          const ox=Math.floor((v.input.width-a.sourceWidth)/2);
+          const oy=Math.floor((v.input.height-a.sourceHeight)/2);
+          const rgb=v.input.getContext('2d').getImageData(ox+i,oy+j,1,1).data;
+          const linear=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
+          return 'B RGB  '+[...rgb.slice(0,3)].map(n=>linear(n/255).toFixed(4)).join('  ');
+        }
         const img=await v.renderer.run(this.frame,v.settings,{region,linear:true,negative:this.negative});
         return 'AB'[v.id]+' RGB  '+Array.from(img.data.slice(0,3),n=>n.toFixed(4)).join('  ');
       }));
@@ -387,6 +469,7 @@ export class Workspace{
 
   draw(now){
     const c=this.cam,pitch=this.pitch,alpha=this.blend;
+    $('views').classList.toggle('fitted',!c.pitch&&!c.native);
     if(!this.views[0].info)return;
     for(const v of this.visible()){
       const a=v.info;
@@ -401,8 +484,8 @@ export class Workspace{
       setSize(v.photo,ratio());
       const left=w/2-x/pitch,top=h/2-y/pitch,fw=a.frameWidth/pitch,fh=a.frameHeight/pitch;
       const need=reach(w,h,pitch,a.cell);
-      const lightLimit=c.mode==='light'&&(2*(need+2*a.cell)*1.2/a.cell+6)**2*a.layers>(mobile()?116000:225000);
-      if(alpha>0&&!lightLimit)this.requestSites(v,x,y,pitch,w,h);
+      const lightLimit=!v.source&&c.mode==='light'&&(2*(need+2*a.cell)*1.2/a.cell+6)**2*a.layers>(mobile()?116000:225000);
+      if(alpha>0&&!v.source&&!lightLimit)this.requestSites(v,x,y,pitch,w,h);
       v.alpha=0;
       if(alpha>0&&!lightLimit&&v.batch&&!v.failed&&v.batch.radius>=need+Math.max(Math.abs(v.batch.x-x),Math.abs(v.batch.y-y))
         &&(c.mode!=='light'||v.batch.stride===1)){
@@ -425,7 +508,7 @@ export class Workspace{
         ctx.save();
         const l=c.native?Math.round(left*r):left*r,b=c.native?Math.round(top*r):top*r;
         ctx.beginPath();ctx.rect(l,b,fw*r,fh*r);ctx.clip();
-        const orig=this.original&&v.input;
+        const orig=(this.original||v.source)&&this.views[0].input;
         if(orig){
           const d=orig.width-a.sourceWidth,e=orig.height-a.sourceHeight;
           ctx.drawImage(orig,Math.floor(d/2),Math.floor(e/2),a.sourceWidth,a.sourceHeight,l,b,fw*r,fh*r);
@@ -441,7 +524,7 @@ export class Workspace{
           }
         }
         ctx.restore();
-        this.requestDetail(v,x,y,pitch,w,h);
+        if(!v.source)this.requestDetail(v,x,y,pitch,w,h);
       }else{clearTimeout(v.regionTimer);}
       const target=v.target,sel=this.selection;
       target.hidden=!sel||v.alpha>.4||this.original;
@@ -451,8 +534,8 @@ export class Workspace{
       }
       const micro=v.alpha>.25;
       v.badge.hidden=!(this.pair||micro||this.original||c.native||this.negative||lightLimit||v.failed);
-      const tag=this.pair?'AB'[v.id]+'   ·   '+this.catalog.stocks[v.settings.stock].name:'';
-      const caption=this.original?'Original':this.negative?'Negative':v.failed?'Photo only':lightLimit?'Zoom in for transmission':
+      const tag=this.pair?'AB'[v.id]+(this.original||v.source?'':'   ·   '+this.catalog.stocks[v.settings.stock].name):'';
+      const caption=this.original||v.source?'Original':this.negative?'Negative':v.failed?'Photo only':lightLimit?'Zoom in for transmission':
         c.native?(v.pending?'1:1 · Resolving':'1:1'):micro?((c.mode==='light'?(c.scientific?'Absorption':'Transmission'):
           c.mode==='section'?'Cross-section':'Strata')+(v.batch.stride>1?' · '+v.batch.stride+'× subsample':'')):'';
       v.badge.textContent=[tag,caption].filter(Boolean).join('   ·   ');
