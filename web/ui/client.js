@@ -52,7 +52,7 @@ export class Renderer {
     this.last=source;
     return new Promise((resolve,reject)=>{
       this.pending.set(id,{resolve,reject,rev,progress});
-      const msg={id,rev,type,input,settings,opts,masks:frame.masks,cpu:new URLSearchParams(location.search).has('cpu')};
+      const msg={id,rev,type,input,settings,opts,masks:frame.masks,negativeScan:frame.negativeScan,depthMap:frame.depthMap,cpu:new URLSearchParams(location.search).has('cpu')};
       if(typeof OffscreenCanvas==='function')this.worker.postMessage(msg);
       else {
         // Don't let a subsequent edit overtake an asynchronous decode.

@@ -22,7 +22,7 @@ function skin(d,i){
 
 // Average onto a bounded grid before classifying regions. Iterate only over
 // the original frame when reducing, never over a full-resolution graph.
-function thumbnail({width,height,data},longEdge){
+export function thumbnail({width,height,data},longEdge){
   const scale=Math.min(1,longEdge/Math.max(width,height));
   const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
   const rgb=new Uint8ClampedArray(3*w*h);
@@ -89,7 +89,7 @@ function soften(values,w,h,passes){
 // Seeded foreground estimate. A color histogram from a region around the pin
 // competes with a border histogram. Edge-weighted diffusion reduces speckle
 // without crossing strong boundaries. A pin can be moved to an off-center subject.
-function subject({rgb,w,h},[cx,cy],radius){
+export function subject({rgb,w,h},[cx,cy],radius){
   const n=w*h,fg=new Float32Array(4096),bg=fg.slice(),bins=new Uint16Array(n);
   const d=new Float32Array(n),scale=Math.max(.04,radius)*Math.min(w,h);
   let area=0,border=0;
@@ -303,6 +303,7 @@ export async function masks({show,close,frame,apply}){
   }finally{bmp?.close();}
   const w=canvas.width,h=canvas.height;
   const source=ctx.getImageData(0,0,w,h),preview=ctx.createImageData(w,h),cache={};
+  if(frame.negativeScan)(await import('./invert.js')).invert(source,frame.negativeScan);
   const draft=structuredClone(frame.masks||[]);
   if(!draft.length)draft.push(fresh('Gradient'));
   let index=draft.length-1,overlay=false,original=false,erase=false,raf=0,gesture=null;

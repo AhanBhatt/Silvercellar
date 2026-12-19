@@ -1,6 +1,6 @@
 // A frame archive must retain source bytes, recipe, local edits, camera and seed.
 const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require('node:assert/strict');
-const name='.cache/reopened.silverframe',site=process.env.SITE||'http://127.0.0.1:7142/';
+const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=process.env.SITE||'http://127.0.0.1:7142/';
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
  try{
@@ -19,7 +19,23 @@ const name='.cache/reopened.silverframe',site=process.env.SITE||'http://127.0.0.
   await page.goto(site+'?nosw');await idle();
   await page.setInputFiles('#file','build/site/demos/day.jpg');await idle();
   await menu('Local adjustments');await page.getByRole('button',{name:'Apply',exact:true}).click();
-  await idle();await page.click('#compare');await idle();await page.click('#strata');await grain();
+  await idle();await page.click('#compare');await idle();
+  // Edit the same control on both panes in one event-loop turn. Slider
+  // coalescing must not group the two panes into one undo entry.
+  await page.evaluate(()=>{
+    const input=document.getElementById('track-exposure');
+    const change=value=>{input.value=value;input.dispatchEvent(new Event('input'));};
+    change(.35);
+    document.getElementById('side').click();
+    change(-.55);
+  });
+  await page.click('#undo');await idle();
+  assert.equal(await page.innerText('#side'),'B');
+  assert.equal(Number(await page.inputValue('#track-exposure')),0);
+  await page.click('#side');assert.equal(Number(await page.inputValue('#track-exposure')),.35);
+  await page.click('#side');await page.click('#redo');await idle();
+  assert.equal(Number(await page.inputValue('#track-exposure')),-.55);
+  await page.click('#strata');await grain();
   const map=await page.locator('#navmap').boundingBox();
   await page.mouse.click(map.x+.44*map.width,map.y+.49*map.height);
   await page.click('#scientific');
@@ -29,16 +45,41 @@ const name='.cache/reopened.silverframe',site=process.env.SITE||'http://127.0.0.
   assert.ok(bytes.subarray(-source.length).equals(source));
   const json=JSON.parse(bytes.subarray(16,bytes.length-source.length));
   assert.equal(json.masks.length,1);assert.equal(json.a.settings.seed,json.b.settings.seed);
+  assert.equal(json.pair,true);assert.equal(json.active,1);
+  await page.click('#close');await page.click('#compare');await idle();
+  await (await download(()=>menu('Save frame with original'))).saveAs(solo);
   await page.reload();await idle();await page.setInputFiles('#file',name);
   const second=await check();
+  assert.equal(await page.innerText('#side'),'B');
+  assert.equal(Number(await page.inputValue('#track-exposure')),-.55);
   assert.equal(first.coords,second.coords);
   if(!first.image.equals(second.image)){
     fs.writeFileSync('.cache/frame-start.png',first.image);
     fs.writeFileSync('.cache/frame-end.png',second.image);
     throw new Error('Reopened viewport differs from saved view.');
   }
+  // Open two projects with different pane states in a single file selection.
+  await page.reload();await idle();await page.setInputFiles('#file',[solo,name]);
+  await page.waitForFunction(()=>document.querySelectorAll('#frames button').length===4);
+  await idle();
+  assert.equal(await page.isVisible('#side'),false);
+  await page.locator('#frames button').nth(3).click();await idle();await grain();
+  assert.equal(await page.innerText('#side'),'B');
+  assert.equal(Number(await page.inputValue('#track-exposure')),-.55);
+  await page.locator('#frames button').nth(2).click();await idle();
+  assert.equal(await page.isVisible('#side'),false);
+  assert.equal(Number(await page.inputValue('#track-exposure')),.35);
+  // A project written before the new field must still restore both recipes.
+  const legacy={...json};delete legacy.active;
+  const header=Buffer.from(JSON.stringify(legacy)),prefix=Buffer.from(bytes.subarray(0,16));
+  prefix.writeUInt32BE(header.length,12);
+  await page.setInputFiles('#file',{name:'legacy.silverframe',mimeType:'application/octet-stream',
+    buffer:Buffer.concat([prefix,header,source])});
+  await page.waitForFunction(()=>document.querySelectorAll('#frames button').length===5);
+  await idle();await grain();
+  assert.equal(await page.innerText('#side'),'A');
   await page.setInputFiles('#file',{name:'bad.silverframe',mimeType:'application/octet-stream',buffer:bytes.subarray(0,400)});
   await page.getByText('Invalid or unsupported Silverframe file.').waitFor();
-  console.log('PASS',first.coords,'same print source and paired grain views');
+  console.log('PASS',first.coords,'same source, paired grain views, per-pane undo, active pane and legacy archives');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

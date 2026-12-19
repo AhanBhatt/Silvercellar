@@ -119,3 +119,4 @@ dialog p,dialog label{font-size:13px;color:#ceced1}
 @media(max-height:570px) and (min-width:591px){:root{--rail:241px}main{grid-template-rows:minmax(0,1fr)}.roll{display:none}header{min-height:40px;padding-block:3px}nav{padding-block:2px}#stockRow{padding:4px 9px}#tabs{margin-inline:7px}.switches button{padding-inline:4px;font-size:11px}#panel{padding:8px 14px}.info{display:none}#negative,#compare{font-size:0;gap:0}}
 @media(prefers-reduced-motion:reduce){#progress:after{animation:none;background:var(--gold);width:100%}}
 #stopRecording{position:absolute;z-index:6;right:12px;bottom:12px;color:#ffe4d9;background:#702e24;border:1px solid #ff9472;padding:8px 13px}
+#lensControls{border-block:1px solid var(--line);margin-block:12px;padding:10px 0}#lensControls summary{cursor:pointer;font-size:13px}#lensControls small{display:block;margin:12px 0;line-height:1.48}

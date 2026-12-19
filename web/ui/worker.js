@@ -1,9 +1,10 @@
 // One immutable source and one engine per viewport. Only local blobs cross this boundary.
 import {isRaw,decodeRaw} from '../raw/index.js';
-import {createEngine} from '../engine/index.js';
+import {signature,applyLens} from '../optics/index.js';
+import {createEngine,meter} from '../engine/index.js';
 import {createCPU} from '../cpu/index.js';
 
-let image,maskedBy,engine,latest=0,lastSettings,source,queue=Promise.resolve();
+let image,maskedBy,optics,engine,latest=0,lastSettings,source,queue=Promise.resolve();
 async function decode(blob){
   if(blob.data instanceof Uint8ClampedArray) return blob;
   if(isRaw(blob))return decodeRaw(blob);
@@ -21,7 +22,7 @@ async function decode(blob){
   return {width,height,data};
 }
 const notify=(id,update)=>postMessage({id,...update});
-async function handle({id,rev,type,input,settings,opts={},masks,cpu}){
+async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,depthMap,cpu}){
   const cancel=()=>latest>rev;
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');
   if(!engine){
@@ -38,28 +39,38 @@ async function handle({id,rev,type,input,settings,opts={},masks,cpu}){
     postMessage({id,result:{width,height,data:copy}},[copy.buffer]);
     return;
   }
-  const edits=masks?.length?JSON.stringify(masks):'';
+  const edits=negativeScan||masks?.length?JSON.stringify([negativeScan,masks]):'';
   if(!image||maskedBy!==edits){
     let prepared=source;
     if(edits){
-      const {adjust}=await import('./masks.js');
       prepared={...source,data:source.data.slice()};
-      adjust(prepared,masks);
+      if(negativeScan)(await import('./invert.js')).invert(prepared,negativeScan);
+      if(masks?.length)(await import('./masks.js')).adjust(prepared,masks);
     }
-    image=prepared;maskedBy=edits;lastSettings=null;
+    image=prepared;maskedBy=edits;lastSettings=null;optics=null;
   }
+  const preset=signature(settings,depthMap);
+  if(preset&&optics?.key!==preset){
+    optics=null;
+    const data=await applyLens(image,settings,depthMap,engine.device,cancel);
+    optics={data,key:preset};
+    lastSettings=null;
+  }
+  if(!preset)optics=null;
+  const camera=optics?.data??image;
+  const meterEV=opts.meterEV??meter(image);
   async function compute(){
-    const key=JSON.stringify(settings);
+    const key=JSON.stringify([settings,meterEV]);
     if(type==='sites'){
       if(key!==lastSettings){
-        await engine.develop(image,settings,{maxSize:128,cancel});
+        await engine.develop(camera,settings,{maxSize:128,cancel,meterEV});
         lastSettings=key;
       }
       return engine.sites(opts);
     }
-    const o={...opts,cancel,progress:value=>notify(id,{progress:value})};
+    const o={...opts,cancel,meterEV,progress:value=>notify(id,{progress:type==='precision'?value*.8:value})};
     if(engine.backend==='WebAssembly' && o.maxSize && type==='preview') o.maxSize=Math.min(o.maxSize,560);
-    const result=await engine.develop(image,settings,o);
+    const result=await engine.develop(camera,settings,o);
     lastSettings=key;
     return result;
   }
@@ -73,6 +84,11 @@ async function handle({id,rev,type,input,settings,opts={},masks,cpu}){
   }
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');
   const backend=engine.backend;
+  if(type==='precision'){
+    const {encodePrecision}=await import('./precision.js');
+    const file=await encodePrecision(result,opts.precision,{cancel,progress:value=>notify(id,{progress:.8+.2*value})});
+    postMessage({id,backend,result:file});return;
+  }
   if(type==='encode'){
     const {width,height,data}=result;
     const canvas=new OffscreenCanvas(width,height);

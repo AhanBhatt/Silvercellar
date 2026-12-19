@@ -18,7 +18,7 @@ function validate(camera,masks){
   }
   check(Array.isArray(masks)&&masks.length<=128);
   for(const m of masks){
-    check(['Gradient','Radial','Brush','Luminosity','Subject','Sky','Skin'].includes(m.kind));
+    check(['Frame','Gradient','Radial','Brush','Luminosity','Subject','Sky','Skin'].includes(m.kind));
     check(brush(m)&&point(m.a)&&point(m.b)&&number(m.tone)&&number(m.protect)&&number(m.opacity));
     check(typeof m.enabled==='boolean'&&typeof m.invert==='boolean');
     check(number(m.ev,-4,4)&&number(m.warmth,-1)&&number(m.saturation,-1));
@@ -32,7 +32,8 @@ export function pack(frame,work,library){
   const {blob,name,masks}=frame;
   validate(work.cam,masks);
   const meta={name,original:blob.name||name+'.jpg',mime:blob.type,bytes:blob.size,a:preset(frame.settings),
-    b:preset(frame.b),camera:work.cam,pair:work.pair,masks};
+    b:preset(frame.b),camera:work.cam,pair:work.pair,active:work.pair?work.active:0,masks,
+    negativeScan:frame.negativeScan,depthMap:frame.depthMap?{w:frame.depthMap.w,h:frame.depthMap.h,data:Array.from(frame.depthMap.data)}:null};
   const bytes=new TextEncoder().encode(JSON.stringify(meta));
   if(bytes.length>limit)throw new Error('The mask paths exceed the 8 MiB project header limit.');
   const header=new DataView(new ArrayBuffer(4));
@@ -46,11 +47,22 @@ export async function unpack(file,parseRecipe){
   const m=JSON.parse(await file.slice(16,16+len).text());
   check(m.bytes===file.size-16-len&&typeof m.name==='string'&&typeof m.original==='string');
   check(typeof m.mime==='string'&&m.mime.length<160&&typeof m.pair==='boolean');
+  // Archives saved before the active pane was recorded reopen on side A.
+  const active=m.active===undefined?0:m.active;
+  check(active===0||(m.pair&&active===1));
   validate(m.camera,m.masks);
+  if(m.negativeScan!=null)check((await import('./invert.js')).validInversion(m.negativeScan));
+  let depthMap=null;
+  if(m.depthMap){
+    const {w,h,data}=m.depthMap;
+    check(Number.isInteger(w)&&w>0&&w<=768&&Number.isInteger(h)&&h>0&&h<=768);
+    check(Array.isArray(data)&&data.length===w*h&&data.every(n=>Number.isInteger(n)&&n>=0&&n<256));
+    depthMap={w,h,data:new Uint8Array(data),id:crypto.randomUUID()};
+  }
   const seed=m.a.settings.seed;
   check(Number.isInteger(seed)&&number(seed,0,0x7fffffff));
   const a={...parseRecipe(m.a),seed},b={...parseRecipe(m.b),seed};
   check(a.format===b.format);
   const blob=new File([file.slice(16+len)],m.original,{type:m.mime});
-  return {blob,a,b,name:m.name,masks:m.masks,camera:m.camera,pair:m.pair};
+  return {blob,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,pair:m.pair,active};
 }

@@ -103,6 +103,7 @@ async function sample(frame,max){
     ctx.fillStyle='#000'; ctx.fillRect(0,0,width,height);
     ctx.drawImage(bitmap,0,0,width,height);
     const image={width,height,data:ctx.getImageData(0,0,width,height).data};
+    if(frame.negativeScan)(await import('./invert.js')).invert(image,frame.negativeScan);
     if(frame.masks?.length)(await import('./masks.js')).adjust(image,frame.masks);
     return image;
   } finally {bitmap.close(); c.width=1;}
@@ -361,7 +362,10 @@ async function match(api,reference,locked,deep,check,status,preview){
     [...new Set([s.stock,4,8,3,2,5,18,scene.night?0:15,scene.portrait?6:9])];
   const papers=locked.has('paper')?[s.paper]:[false,true];
   const cache=new Map();
-  let detail=false, input=reduce(source,112), goal=target, skipped=0;
+  // Local edits and scan conversion are already baked into the sample.
+  // Retain the frame's depth plane for the worker's optical pass.
+  const inputAt=size=>({...reduce(source,size),depthMap:api.current.depthMap});
+  let detail=false, input=inputAt(112), goal=target, skipped=0;
   const render=async recipe=>{
     check();
     const key=JSON.stringify(recipe);
@@ -447,7 +451,7 @@ async function match(api,reference,locked,deep,check,status,preview){
     preview(top(refined,1)[0]);
   }
   detail=true; cache.clear();
-  input=reduce(source,deep?384:256);
+  input=inputAt(deep?384:256);
   goal=descriptor(reduce(reference,deep?384:256));
   const complete=[];
   for(const [j,{recipe}] of refined.entries()){
@@ -837,3 +841,5 @@ export function tools(api){
     {name:'Develop the roll',run:()=>batch(api)}
   ];
 }
+
+export {sample,el,row,button,panel,display};

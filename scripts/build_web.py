@@ -29,6 +29,11 @@ def main():
     SITE.mkdir(parents=True,exist_ok=True)
     if not opts.fast:
         compile_cpu()
+        (SITE/'optics').mkdir(exist_ok=True)
+        subprocess.run([str(compiler()),'-std=c++17','-O3','-ffp-contract=off','-fno-exceptions',
+            '-fno-rtti','-mexec-model=reactor',str(WEB/'optics/lens.cpp'),
+            '-Wl,--export=lens,--export=malloc,--export=free,--strip-all,--max-memory=805306368',
+            '-o',str(SITE/'optics/lens.wasm')],check=True)
         runpy.run_path(str(WEB/'raw/build.py'))['build'](SITE,compiler())
         profiles(SITE)
     for p in WEB.rglob('*'):

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {rawAccept,isRaw} from '../raw/index.js';
+import {lenses,controls as lensControls} from '../optics/index.js';
 import {catalog} from '../engine/profile.js';
 import {Workspace} from './view.js';
 import {Renderer,save} from './client.js';
@@ -148,7 +149,7 @@ function range(parent,key,title,min,max,step=0.01,unit='',micro=false){
       if(key==='near'||key==='far')sync();
       work.schedule();
     }else{
-      remember(key);target()[key]=v;
+      remember(choices()+'-'+key);target()[key]=v;
       work.edit(work.active);
     }
   };
@@ -173,6 +174,33 @@ function buildControls(){
     ['push','Push / pull',-2,2,.05],['contrast','Contrast',.5,1.5],['grain','Grain',0,2],['halation','Halation',0,2]])
     range('filmControls',...spec);
   choice('filmControls','format','Film gate',Object.keys(library.gates));
+  choice('process','lens','Lens',lenses);
+  const lens=el('details');lens.id='lensControls';
+  lens.append(el('summary','Focus and optics'),el('small','Lens coefficients are estimates. Defocus uses an estimated subject and ground plane. A grayscale depth map can override them. White is nearest, mid-gray at focus.'));
+  $('process').append(lens);
+  for(const spec of lensControls)range('lensControls',...spec);
+  const depth=el('input');depth.type='file';depth.accept='image/png,image/jpeg,image/webp';depth.hidden=true;depth.id='depthMap';
+  const load=action('Load depth map',()=>depth.click());
+  const remove=action('Clear',()=>{remember();current.depthMap=null;work.render();sync();});
+  const actions=el('div',undefined,'row');actions.append(load,remove,depth);
+  depth.onchange=async()=>{
+    const frame=current,file=depth.files[0];depth.value='';
+    if(!file)return;
+    let bmp;
+    try{
+      bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+      if(frame!==current)return;
+      const c=el('canvas'),factor=Math.min(1,768/Math.max(bmp.width,bmp.height));
+      const w=c.width=Math.max(1,Math.round(bmp.width*factor)),h=c.height=Math.max(1,Math.round(bmp.height*factor));
+      const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,w,h);
+      const rgba=ctx.getImageData(0,0,w,h).data,data=new Uint8Array(w*h);
+      for(let i=0;i<w*h;i++)data[i]=Math.round(.2126*rgba[4*i]+.7152*rgba[4*i+1]+.0722*rgba[4*i+2]);
+      remember();frame.depthMap={w,h,data,id:crypto.randomUUID()};work.render();sync();
+      notice('Depth map loaded. Raise Defocus to see its effect.');
+    }catch(e){failed(e);}finally{bmp?.close();}
+  };
+  lens.append(actions);
+  controls.push(()=>{remove.hidden=!current.depthMap;load.textContent=current.depthMap?'Replace depth map':'Load depth map';});
   $('process').append(el('h3','Exposure & optics'));
   for(const spec of [['diffusion','Diffusion',0,1],['flash','Pre-flash',0,1],['seconds','Exposure time',.01,7200,.01,' s'],
    ['age','Years expired',0,80,1],['storage_c','Storage',-20,45,1,' °C'],['temperature','Developer Δ',-10,10,.25,' °C'],
@@ -213,7 +241,7 @@ function sync(){
   for(const fn of controls)fn();
   if(work.views[work.active].info)histogram(work.views[work.active].info);
 }
-function snapshot(){return {settings:{...current.settings},b:{...current.b},masks:current.masks};}
+function snapshot(){return {settings:{...current.settings},b:{...current.b},masks:current.masks,negativeScan:current.negativeScan,depthMap:current.depthMap};}
 function remember(key){
   if(!key||current.lastKey!==key||Date.now()-current.lastChange>550){
     current.undo.push(snapshot());if(current.undo.length>60)current.undo.shift();
@@ -237,14 +265,21 @@ function apply(s){
 }
 function switchFrame(f){
   if(current===f)return;
-  if(current)current.camera={...work.cam};
+  if(current){
+    current.camera={...work.cam};
+    current.pair=work.pair;
+    current.active=work.active;
+  }
   current=f;work.active=0;
   for(const frame of frames)press(frame.button,frame===f);
   f.button.scrollIntoView({block:'nearest',inline:'nearest'});
-  $('export').disabled=true;work.resetFrame(f);sync();
+  $('export').disabled=true;work.resetFrame(f);
+  if(f.pair!==undefined&&f.pair!==work.pair)work.compare(f.pair);
+  work.active=work.pair?(f.active??0):0;
+  sync();
 }
-function add(blob,name,s=defaults(),thumbURL,masks=[]){
-  const f={name,blob,masks,settings:{...s},b:{...s,stock:s.stock===5?4:5},undo:[],redo:[],id:++id};
+function add(blob,name,s=defaults(),thumbURL,masks=[],negativeScan=null,depthMap=null){
+  const f={name,blob,masks,negativeScan,depthMap,settings:{...s},b:{...s,stock:s.stock===5?4:5},undo:[],redo:[],id:++id};
   const b=action('',()=>switchFrame(f),'thumb');
   f.thumb=el('img');f.thumb.alt='';f.caption=el('span',name);
   b.title=name;b.setAttribute('aria-label',name);f.button=b;
@@ -262,11 +297,10 @@ function accept(files){
       const decoded=[];
       for(const file of projects)decoded.push(await unpack(file,parseRecipe));
       const list=decoded.map(d=>{
-        const f=add(d.blob,d.name,d.a,undefined,d.masks);
-        f.b=d.b;f.camera=d.camera;return f;
+        const f=add(d.blob,d.name,d.a,undefined,d.masks,d.negativeScan,d.depthMap);
+        f.b=d.b;f.camera=d.camera;f.pair=d.pair;f.active=d.active;return f;
       });
       switchFrame(list[0]);
-      if(decoded[0].pair!==work.pair){work.compare(decoded[0].pair);sync();}
       if(work.cam.mode!=='photo'&&work.cam.pitch)mode('Strata');
       if(projects.length<files.length)notice('Opened the saved edits. Add the other images separately.');
     })().catch(failed);
@@ -334,7 +368,7 @@ function parseRecipe(raw){
   const stock=library.stocks.findIndex(f=>f.key===raw.film);
   if(raw.silvercellar!==2||stock<0||!raw.settings)throw new Error('Unknown recipe.');
   const values={...library.defaults,stock};
-  const strings={format:Object.keys(library.gates),scanner:library.scanners,print_mode:library.prints};
+  const strings={lens:lenses,format:Object.keys(library.gates),scanner:library.scanners,print_mode:library.prints};
   for(const [key,val] of Object.entries(raw.settings)){
     if(key==='stock'||key==='seed'||JSON.stringify(val)===JSON.stringify(values[key]))continue;
     const input=$('track-'+key);
@@ -351,7 +385,7 @@ async function exportPhoto(){
   if(!size)return;
   body.append(el('p',f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
   const format=el('select');
-  for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp']])format.add(new Option(title,value));
+  for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp'],['16-bit PNG · sRGB','png16'],['32-bit TIFF · linear','tiff32'],['OpenEXR · linear float','exr']])format.add(new Option(title,value));
   const side=el('select');
   for(const option of [['Developed print','print'],['Negative','negative']])side.add(new Option(...option));
   const controls=el('div',undefined,'row');controls.append(format,side);
@@ -361,10 +395,12 @@ async function exportPhoto(){
     const rev=dialogVersion,name=stem()+'-'+f.key;
     try{
       aux??=new Renderer();
-      const blob=await aux.run(current,s,{negative:side.value==='negative',mime:'image/'+format.value},
-        'encode',n=>status.textContent=n===1?'Encoding…':Math.round(n*100)+'% developed');
+      const kind=format.value,ext={png16:'png',tiff32:'tif',exr:'exr'}[kind];
+      const blob=await aux.run(current,s,{negative:side.value==='negative',mime:'image/'+kind,
+        precision:ext?kind:undefined,linear:!!ext},ext?'precision':'encode',
+        n=>status.textContent=n===1?'Encoding…':Math.round(n*100)+'% developed');
       if(rev!==dialogVersion)return;
-      const filename=name+'.'+(blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1]);
+      const filename=name+'.'+(ext||(blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1]));
       save(blob,filename);status.textContent=filename+' · '+(blob.size/1048576).toFixed(2)+' MB';
       download.hidden=true;
       body.append(action('Save again',()=>save(blob,filename)));
@@ -373,7 +409,10 @@ async function exportPhoto(){
       }
     }finally{download.disabled=false;}
   },'primary');
-  body.append(controls,status,download,action('Save .silver recipe',recipe));
+  const note=el('small','High-precision files preserve the computed film response. Source images enter the web engine as 8-bit sRGB. Linear files use sRGB primaries.');
+  const toggle=()=>note.hidden=!['png16','tiff32','exr'].includes(format.value);
+  format.onchange=toggle;toggle();
+  body.append(controls,note,status,download,action('Save .silver recipe',recipe));
 }
 async function offline(){
   const body=show('Offline library'),rev=dialogVersion;
@@ -405,6 +444,16 @@ async function menu(){
     options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)));
     for(const t of tools({show,close,frames,current,render,apply,save,catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev}))
       options.append(action(t.name,t.run));
+    options.append(action('Invert a negative',async()=>{
+      const frame=current,{inversion}=await import('./invert.js');
+      await inversion({show,close,notice,save,frame,apply:value=>{
+        if(frame!==current)return;
+        remember();frame.negativeScan=value;work.render();sync();
+      }});
+    }),action('Calibrate a profile',async()=>{
+      const {calibrate}=await import('./calibrate.js');
+      await calibrate({show,close,frame:current,settings:settings(),apply,render,notice,catalog:library,save});
+    }));
     options.append(action('Development sweep',async()=>{
       const {development}=await import('./development.js');
       await development({show,close,render,frame:current,settings:settings(),apply,notice});
@@ -445,7 +494,7 @@ async function menu(){
     el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
     el('h3','Silvercellar for the web · Preview'),
     el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached. A saved .silverframe includes the original file and its metadata. Share an exported photograph or recipe to keep the original private.'),
-    el('small','Use Silvercellar for Windows for high-bit-depth workflows, motion and editor integrations. Browser color is 8-bit sRGB, including camera RAW after development. Desktop and browser previews can differ.'));
+    el('small','Use Silvercellar for Windows for high-bit-depth input, motion and editor integrations. Browser input uses 8-bit sRGB, including camera RAW after development. PNG16, float TIFF and OpenEXR keep more of the computed film response. Desktop and browser previews can differ.'));
   const nav=el('div',undefined,'row');
   for(const [title,url] of [['Download Windows','https://github.com/AhanBhatt/Silvercellar/releases/latest'],
     ['Source code','https://github.com/AhanBhatt/Silvercellar/tree/__RELEASE_REF__'],['Runtime licences','licences/WASM-NOTICES.txt'],['RAW decoder','licences/RAW.txt'],['Profile credits','licences/STOCKS.txt'],['GPL v3','licences/GPL-3.0.txt']]){
@@ -461,7 +510,7 @@ function controlsInit(){
   const actions={
     stopRecording:()=>recorder?.toggle(),open:()=>$('file').click(),add:()=>$('file').click(),stock:librarySheet,
     undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
-    copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks)),
+    copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks,current.negativeScan,current.depthMap)),
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
     fit:()=>work.fit(),home:()=>work.home(),strata:()=>work.microscope(),one:()=>work.native(),
     in:()=>work.zoom(1.8),out:()=>work.zoom(1/1.8),wide:()=>document.body.classList.toggle('wide'),
