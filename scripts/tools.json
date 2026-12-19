@@ -1,0 +1,5 @@
+{
+ "lucide.tgz":{"url":"https://registry.npmjs.org/lucide-static/-/lucide-static-1.94.0.tgz","version":"1.94.0","license":"ISC + MIT","sha256":"87657154b89374c1d11842cfe2e86f128d5a0991ef28324e6442d8b1ec8fe124"},
+ "inno.zip":{"url":"https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.7.3/tools.innosetup.6.7.3.nupkg","version":"6.7.3","license":"Inno Setup License (build tool)","sha256":"f780898e402ff80612cc8d9fcb8c6e02932bd1cb4c900ffdaa31f9341cfb49f4"},
+ "gh.zip":{"url":"https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_windows_amd64.zip","version":"2.108.0","license":"MIT","sha256":"fbf16c540c4c167fd0b55da15e52cd62ee47a36bdb54e3092583699eff301ef7"}
+}

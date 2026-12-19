@@ -1,0 +1,29 @@
+{
+  "5203": {
+    "url": "https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-50D-5203-7203-technical-information.pdf",
+    "license": "Manufacturer copyright, technical reference only. PDF excluded from distribution.",
+    "version": "H-1-5203 March 2026",
+    "sha256": "b4613661abed641671329eff3bd7d5686b268eb26b954ef1c27ea68f363caca6"
+  },
+  "5219": {
+    "url": "https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-5219-7219-technical-information.pdf",
+    "license": "Manufacturer copyright, technical reference only. PDF excluded from distribution.",
+    "version": "H-1-5219 March 2026",
+    "sha256": "6d037d8090373ee50d10bedfff3df14777a575dd107c50edcafc7ec5862d0972"
+  },
+  "portra": {
+    "url": "https://kodakprofessional.com/sites/default/files/2025-07/e4050.pdf",
+    "license": "Manufacturer copyright, technical reference only. PDF excluded from distribution.",
+    "version": "E-4050 January 2025",
+    "sha256": "70b15171673c5d01505f58ace448995ad72acbe5e401d1966563a61ac0712838"
+  },
+  "hp5": {
+    "url": "https://www.ilfordphoto.com/amfile/file/download/file/1903/product/691/",
+    "license": "Manufacturer copyright, technical reference only. PDF excluded from distribution.",
+    "version": "HP5 Plus November 2018",
+    "sha256": "f06f383d714bc9d13033f9e30a6aedf29d9b9f4d25c4a353d69e6526cb2f037f",
+    "mirrors": [
+      "https://fotospeed.com/amfile/file/download/file/170/product/4391/"
+    ]
+  }
+}
