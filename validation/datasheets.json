@@ -1,4 +1,10 @@
 {
+  "status": {
+    "url": "https://law.resource.org/pub/us/cfr/ibr/001/aimm.it2.18.1996.pdf",
+    "license": "ANSI copyright, technical reference only. PDF excluded from distribution.",
+    "version": "ANSI/ISO 5-3:1995, ANSI/NAPM IT2.18-1996, Table 4",
+    "sha256": "6357992b5a498402a23e9ca60c65e02deb58848fb7bb84f24e5f5011972d2b39"
+  },
   "5203": {
     "url": "https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-50D-5203-7203-technical-information.pdf",
     "license": "Manufacturer copyright, technical reference only. PDF excluded from distribution.",

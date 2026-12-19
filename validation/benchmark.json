@@ -1,0 +1,115 @@
+{
+  "system": "Windows",
+  "release": "11",
+  "python": "3.13.2",
+  "threads": 16,
+  "ram_mib": 31866,
+  "preview_size": 1600,
+  "files": {
+    "silvercellar/data/curves/5203.csv": "e83ca7e4cea2549dee6bd63f9f7b41c99022ee419ceef22a4f2372e1886b6361",
+    "silvercellar/data/curves/5203_mtf.csv": "79e3a51379ed1e670451c9508cf2dca72058232f1cf38f16e2948930aee1bb50",
+    "silvercellar/data/curves/5203_rms.csv": "92b56f36c9724a9718a40844d192af234b195fc6a3004dcc821cc84cc045c3b2",
+    "silvercellar/data/curves/5219.csv": "00927bee7d729f358fb0fb582b3d5da9f522cc986b7265c48eda2c83b5d07723",
+    "silvercellar/data/curves/5219_mtf.csv": "f643492dd85cd7268edcde21d1e8750f0e94e1687fab09c2f3eaecd6fb60eba2",
+    "silvercellar/data/curves/5219_rms.csv": "aecf5002383162f2c6347f326c1ea4bb6402972e1601a04498b1a736c3f234ad",
+    "silvercellar/data/curves/hp5.csv": "7ae4c4abfc315f2133017e1d3f2c07f8cd2a1d6ad174beeb781331784834b473",
+    "silvercellar/data/curves/hp5_sensitivity.csv": "f06ff05ee10b4fbd60e0265c020d0ebc3473db10e16ee71e70d654949a6aeb38",
+    "silvercellar/data/curves/portra.csv": "86ae7ca2fdccf0a4603bdc533b492343905c745cd5949356fd63ee1d5c770e68",
+    "silvercellar/data/curves/portra_mtf.csv": "b4a81180f985f8b33a73e9cf19dfad84a5c641af1b5997e17e43605d06c9561a",
+    "silvercellar/data/profiles/5203.npz": "ac421ed73b690b275a0f5e2d0c081b9431301ba67823aec2eb77f15dc925b69e",
+    "silvercellar/data/profiles/5219.npz": "4e6750a01abe4f1eeb3d3b2b54ac8373bcf3ffdd487f9e84753428284b8064cf",
+    "silvercellar/data/profiles/hp5.npz": "fba4f52052907733f6a17c0597017dc4bdbf9c75db00c4182cfbc25bdc5c033c",
+    "silvercellar/data/profiles/portra.npz": "018b336144cc2b651d0676724bba33027eed0c2c668457a1c305913fbdc48fec",
+    "silvercellar/engine.py": "334b50a126492eaf58532685e7bf9951ed9bfc1620992897afff5a5d21444768",
+    "silvercellar/model.py": "d890051027616a1aae896e7c29075cd5c14fbf064ad0e9bb439286114efbff66",
+    "silvercellar/physical/renderer.cu": "759580f2d2d8a59d3ca4b946789ab527e8e31d08d1682247e75348434b53b19f",
+    "silvercellar/workers.py": "6e7dd6d59a9ca1d3b33a2a7944fd5dbd3f7e37975d563508b1507827264187c8",
+    "silvercellar/imaging.py": "60b8559c9f745c20932325f63d226da1106a5d74d09a3528174b2ba49c759f9d",
+    "silvercellar/catalog.py": "ade5e04cdea93c00ab597ac6894d68c96e7c0f94cd33147c4e4f2ce007548701",
+    "silvercellar/data/demos/Hansaplatz.jpg": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba"
+  },
+  "runs": {
+    "12": {
+      "input_px": [
+        4242,
+        2828
+      ],
+      "device": "cuda",
+      "original_s": 0.3005,
+      "open_s": 0.381,
+      "preview_px": [
+        1600,
+        1067
+      ],
+      "edit_s": 0.0651,
+      "export_s": 0.9687,
+      "output_px": [
+        4242,
+        2828
+      ],
+      "rss_base_mib": 83.2188,
+      "rss_peak_mib": 806.1211,
+      "vram_base_mib": 1829.6367,
+      "vram_peak_mib": 2129.4219,
+      "samples": 92,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "driver": "621.47"
+    },
+    "24": {
+      "input_px": [
+        6000,
+        4000
+      ],
+      "device": "cuda",
+      "original_s": 0.5299,
+      "open_s": 0.609,
+      "preview_px": [
+        1600,
+        1067
+      ],
+      "edit_s": 0.0628,
+      "export_s": 2.1358,
+      "output_px": [
+        6000,
+        4000
+      ],
+      "rss_base_mib": 83.2617,
+      "rss_peak_mib": 1220.6484,
+      "vram_base_mib": 1834.5742,
+      "vram_peak_mib": 2138.9844,
+      "samples": 175,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "driver": "621.47"
+    },
+    "48": {
+      "input_px": [
+        8484,
+        5656
+      ],
+      "device": "cuda",
+      "original_s": 1.1016,
+      "open_s": 1.1898,
+      "preview_px": [
+        1600,
+        1067
+      ],
+      "edit_s": 0.0703,
+      "export_s": 4.102,
+      "output_px": [
+        8484,
+        5656
+      ],
+      "rss_base_mib": 83.0156,
+      "rss_peak_mib": 2059.6758,
+      "vram_base_mib": 1835.0742,
+      "vram_peak_mib": 2150.8594,
+      "samples": 324,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "driver": "621.47"
+    }
+  },
+  "render_s": {
+    "cpu": 8.8314,
+    "cuda": 0.19885
+  }
+}

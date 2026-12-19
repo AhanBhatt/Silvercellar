@@ -20,7 +20,7 @@ def load(path):
 
 def test_reference_hashes():
     records = json.loads((ROOT / "validation/datasheets.json").read_text())
-    assert set(records) == {"5219", "5203", "portra", "hp5"}
+    assert set(records) == {"5219", "5203", "portra", "hp5", "status"}
     for name, item in records.items():
         assert item["license"] and item["version"]
         assert item["url"].startswith("https://")
