@@ -1,0 +1,74 @@
+{
+  "method": "Playwright headless browsers on Windows at 390 × 844 CSS pixels. Forced WebAssembly. Project-path loopback server refuses requests with 503 on reload. HTTP cache disabled. No physical phone or Safari coverage.",
+  "playwright": "1.66.1",
+  "results": [
+    {
+      "name": "firefox",
+      "version": "162.0.1",
+      "features": {
+        "webgl2": true,
+        "halfFloatColor": true,
+        "offscreenCanvas": true,
+        "serviceWorker": true
+      },
+      "demo": "WebAssembly",
+      "file": "street.png",
+      "exposureChangedHistogram": true,
+      "strata": [
+        "grains",
+        "section",
+        "light"
+      ],
+      "export": "PNG 192 × 128",
+      "reloadFromCache": true,
+      "offline": {
+        "file": "street.png",
+        "exposureChangedHistogram": true,
+        "strata": [
+          "grains",
+          "section",
+          "light"
+        ],
+        "export": "PNG 192 × 128"
+      },
+      "rejected": [
+        "/Silvercellar/sw.js"
+      ],
+      "nonGetRequests": 0
+    },
+    {
+      "name": "webkit",
+      "version": "27.2",
+      "features": {
+        "webgl2": true,
+        "halfFloatColor": true,
+        "offscreenCanvas": false,
+        "serviceWorker": true
+      },
+      "demo": "WebAssembly",
+      "file": "street.png",
+      "exposureChangedHistogram": true,
+      "strata": [
+        "grains",
+        "section",
+        "light"
+      ],
+      "export": "PNG 192 × 128",
+      "reloadFromCache": true,
+      "offline": {
+        "file": "street.png",
+        "exposureChangedHistogram": true,
+        "strata": [
+          "grains",
+          "section",
+          "light"
+        ],
+        "export": "PNG 192 × 128"
+      },
+      "rejected": [
+        "/Silvercellar/sw.js"
+      ],
+      "nonGetRequests": 0
+    }
+  ]
+}

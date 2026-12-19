@@ -136,14 +136,17 @@ export class Workspace{
     const c=this.cam,p=this.pitch,t=performance.now(),startX=c.x,startY=c.y;
     const {frameWidth:w,frameHeight:h}=this.views[0].info;
     c.native=false;
-    const end=clamp(dest,.0075,this.fitPitch()*1.025);
+    const fit=this.fitPitch(),end=clamp(dest,.0075,fit);
+    const wide=end===fit&&p<fit;
+    this.lastGesture=t;
     this.goal=end;
     const animate=now=>{
       const f=ms&&!reduced.matches?clamp((now-t)/ms):1;
       c.pitch=p*Math.pow(end/p,1-(1-f)**3);
-      c.x=clamp(startX+(p-c.pitch)*dx/w);
-      c.y=clamp(startY+(p-c.pitch)*dy/h);
-      if(f>=1){this.motion=this.goal=null;c.pitch=end;}
+      const mix=wide?(c.pitch-p)/(end-p):0;
+      c.x=clamp(startX+(wide?(.5-startX)*mix:(p-c.pitch)*dx/w));
+      c.y=clamp(startY+(wide?(.5-startY)*mix:(p-c.pitch)*dy/h));
+      if(f>=1){this.motion=this.goal=null;c.pitch=end===fit?0:end;}
       else this.motion=requestAnimationFrame(animate);
       this.schedule();
     };
@@ -185,7 +188,7 @@ export class Workspace{
   }
   get cell(){return Math.min(...this.visible().map(v=>v.info?.cell??3));}
   get blend(){
-    if(this.cam.native||this.original||this.negative||this.cam.mode==='photo')return 0;
+    if(this.cam.native||this.original||this.negative||this.cam.mode==='photo'||this.views[0].failed)return 0;
     return smooth(clamp((.135-this.pitch/this.cell)/.08));
   }
   pan(dx,dy){
@@ -331,11 +334,25 @@ export class Workspace{
   requestDetail(v,x,y,pitch,w,h){
     const a=v.info,sp=a.frameWidth/a.sourceWidth,c=this.cam;
     clearTimeout(v.regionTimer);
-    if(v.busy||this.original||this.motion||pitch>sp*1.55&&!c.native||v.pending||this.blend===1||v.failed)return;
+    if(v.busy||this.original||pitch>sp*1.55&&!c.native||v.pending||this.blend===1)return;
     const cpu=v.renderer.backend==='WebAssembly';
-    const sample=c.native?sp:Math.max(.001,pitch/Math.min(ratio(),(cpu?530:1600)/Math.max(w,h)));
-    const width=c.native?v.photo.width:Math.max(1,Math.round(w*pitch/sample));
-    const height=c.native?v.photo.height:Math.max(1,Math.round(h*pitch/sample));
+    // Fill the gap between the full print texture and individual 3D sites.
+    // One bounded aperture render can be in flight. Resolve again after motion.
+    const moving=!c.native&&(this.motion||performance.now()-this.lastGesture<95);
+    if(moving){
+      const prior=v.details;
+      if(cpu||pitch>sp*.65||this.blend>0||prior&&prior.pitch<=pitch*1.85&&
+        Math.abs(prior.x-x)+w*pitch*.47<prior.width*prior.pitch*.5&&
+        Math.abs(prior.y-y)+h*pitch*.47<prior.height*prior.pitch*.5){
+        if(!this.motion)v.regionTimer=setTimeout(()=>this.schedule(),100);
+        return;
+      }
+    }
+    const overscan=moving?1.14:1;
+    const budget=moving?(mobile()?500:820):cpu?530:1600;
+    const sample=c.native?sp:Math.max(.001,pitch/Math.min(ratio(),budget/Math.max(w,h)));
+    const width=c.native?v.photo.width:Math.max(1,Math.round(w*pitch*overscan/sample));
+    const height=c.native?v.photo.height:Math.max(1,Math.round(h*pitch*overscan/sample));
     if(c.native){x=(Math.round(x/sp-width/2)+width/2)*sp;y=(Math.round(y/sp-height/2)+height/2)*sp;}
     const region={x,y,width,height,pitch:sample};
     const key=JSON.stringify(region);
@@ -353,7 +370,7 @@ export class Workspace{
         if(rev===v.revision)v.pending=false;
         this.progress();this.schedule();
       }
-    },c.native?30:95);
+    },moving?0:c.native?30:95);
   }
 
   draw(now){
