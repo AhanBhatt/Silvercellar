@@ -1,7 +1,7 @@
 """Build the static offline-capable application. All paths are repository relative."""
 from pathlib import Path
 from hashlib import sha256
-import argparse, json, os, shutil, subprocess
+import argparse, json, os, runpy, shutil, subprocess
 from web_profiles import build as profiles, DATA, ROOT
 
 SITE=ROOT/"build/site"
@@ -29,6 +29,7 @@ def main():
     SITE.mkdir(parents=True,exist_ok=True)
     if not opts.fast:
         compile_cpu()
+        runpy.run_path(str(WEB/'raw/build.py'))['build'](SITE,compiler())
         profiles(SITE)
     for p in WEB.rglob('*'):
         rel=p.relative_to(WEB)

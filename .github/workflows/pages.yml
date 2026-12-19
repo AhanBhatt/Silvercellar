@@ -43,6 +43,7 @@ jobs:
           tar xzf "$RUNNER_TEMP/compiler.tar.gz" -C "$RUNNER_TEMP"
           export WASI_SDK_PATH="$RUNNER_TEMP/$sdk"
           python scripts/build_web.py
+          node -e "new WebAssembly.Module(require('fs').readFileSync('build/site/raw/decode.wasm'))"
           node --check build/site/sw.js
           node --check build/site/ui/app.js
           node -e "new WebAssembly.Module(require('fs').readFileSync('build/site/film.wasm'))"

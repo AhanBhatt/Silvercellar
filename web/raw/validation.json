@@ -1,0 +1,72 @@
+{
+  "browser": "159.0.4402.55",
+  "source": "scripts/photos.json",
+  "cases": [
+    {
+      "file": "804.NEF",
+      "camera": "Nikon D40X",
+      "sha256": "c3e4956f7e2d1f1b3f846b6ec9552678073db0bcaeb51132ec4c60bd2229d56e",
+      "width": 3900,
+      "height": 2613,
+      "samples": 198147,
+      "mean": 0.000010093516429721369,
+      "p99": 0,
+      "peak": 1,
+      "ms": 1065.5999999977648
+    },
+    {
+      "file": "2088.ARW",
+      "camera": "Sony DSLR-A500",
+      "sha256": "1407fb596a391df67c15b90026a1a76702a2e7386dbdff2f0815b903ea49cead",
+      "width": 4256,
+      "height": 2858,
+      "samples": 198147,
+      "mean": 0,
+      "p99": 0,
+      "peak": 0,
+      "ms": 1058.1000000014901
+    },
+    {
+      "file": "2599.DNG",
+      "camera": "XIAOYI YI 4K",
+      "sha256": "b588a612b4c8c4c8dc4199ea2c7e792dee69c1a5017fecf731a6ab19969412fc",
+      "width": 3840,
+      "height": 2160,
+      "samples": 198147,
+      "mean": 0,
+      "p99": 0,
+      "peak": 0,
+      "ms": 849.1000000014901
+    },
+    {
+      "file": "4264.DNG",
+      "camera": "Apple iPhone 12 Pro",
+      "sha256": "e91e77a4533ed7cce551d83330676ea5c47dd5e55fb38adda7819366afdbdfc2",
+      "width": 3024,
+      "height": 4032,
+      "samples": 198147,
+      "mean": 0,
+      "p99": 0,
+      "peak": 0,
+      "ms": 916
+    },
+    {
+      "file": "4696.CR3",
+      "camera": "Canon EOS R5",
+      "sha256": "a5f4935e0331cc16003c0b1ab6c657272739e82175557aaae576e78a8262511b",
+      "width": 5087,
+      "height": 3391,
+      "samples": 198147,
+      "mean": 0,
+      "p99": 0,
+      "peak": 0,
+      "ms": 1556.699999999255
+    }
+  ],
+  "errors": [
+    "Choose a nonempty camera RAW file.",
+    "This file is not a supported RAW or is damaged.",
+    "RAW files are limited to 128 MiB in this browser.",
+    "signal is aborted without reason"
+  ]
+}
