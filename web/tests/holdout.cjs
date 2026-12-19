@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{
   if(!fs.existsSync(name))return res.writeHead(404).end();
   if(file.endsWith('.js')) {
     res.writeHead(200,{'Content-Type':'text/javascript'});
-    const suffix=file==='ui/tools.js'?'\nexport {match,lockGroups,sample};\n':'';
+    const suffix=file==='ui/tools.js'?'\nexport {match,lockGroups};\n':'';
     res.end(fs.readFileSync(name,'utf8')+suffix);
   } else fs.createReadStream(name).pipe(res);
 });

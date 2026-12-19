@@ -2,6 +2,7 @@
 // Browser developments use the same renderer as the main viewport. The scene
 // and matching heuristics are adapted from silvercellar/advisor.py.
 import {meter} from '../engine/profile.js';
+import {lighting,lamplight} from './lamplight.js';
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const round=x=>Math.round(x*100)/100;
@@ -156,7 +157,7 @@ function analyze(image,hints={}){
     sharp,ev:meter(image)};
 }
 
-function directions(scene,settings){
+function directions(scene,settings,lamp){
   const wide=scene.span>8||scene.hdr;
   const high=scene.clipped>.01, fine=scene.sharp>.24||scene.processed;
   const ev=high?-.27:wide?-.12:scene.median<.11?.14:0;
@@ -173,7 +174,8 @@ function directions(scene,settings){
     bold:['Deep color','Add contrast and cooler shadows.',{stock:1,contrast:round(contrast+.08),push:.35,scanner:'Frontier',balance:-.09}],
     mono:['Silver print','Emphasize shape and local contrast.',{stock:5,contrast:round(contrast+.06),paper:true,push:scene.center>.4?.32:0}]
   };
-  const keys=[scene.night&&'light',scene.portrait&&'skin',wide&&'open',(fine||scene.phone)&&'soft',
+  if(lamp)suggestions.light=['Lamplight','Warm practical lights, a soft 16 mm image and a deep paper print.',lamp];
+  const keys=[(lamp||scene.night)&&'light',scene.portrait&&'skin',wide&&'open',(fine||scene.phone)&&'soft',
     scene.center>.4&&'mono','day','bold','mono','skin','light','open','soft'];
   return [...new Set(keys.filter(Boolean))].map(k=>{
     const [title,reason,values]=suggestions[k];
@@ -194,7 +196,8 @@ async function suggestions(api){
       scene.center>.4&&'central detail',scene.hdr&&'HDR metadata',
       scene.phone&&'phone metadata',scene.processed&&'processing cues'].filter(Boolean).join(' · ');
     let count=0,skipped=0;
-    for(const {title,reason,recipe} of directions(scene,api.settings)){
+    const lamp=lamplight(api.catalog,api.settings,lighting(source));
+    for(const {title,reason,recipe} of directions(scene,api.settings,lamp)){
       check();
       status.textContent='Developing '+(count+1)+' of 5…';
       try {
@@ -219,6 +222,11 @@ async function suggestions(api){
 function descriptor({data,width:w,height:h}){
   const n=w*h;
   const light=new Float32Array(n),red=new Float32Array(n);
+  // Smooth conditional color across fixed L* bands. Quantiles alone are
+  // dominated by near-black pixels on low-key prints and mix changes in the
+  // subject's position with changes in the emulsion.
+  // Rows contain mass, mean a*, mean b*, then mean linear R, G and B.
+  const tones=Array.from({length:11},()=>[0,0,0,0,0,0]);
   const pixels=Array.from({length:32*24},()=>[0,0,0,0]);
   const f=x=>x>.008856452?Math.cbrt(x):7.787037*x+16/116;
   for(let y=0,p=0;y<h;y++)for(let x=0;x<w;x++,p++){
@@ -227,8 +235,19 @@ function descriptor({data,width:w,height:h}){
     const lum=f(luma(r,g,b));
     light[p]=116*lum-16;
     red[p]=500*(f((.4124564*r+.3575761*g+.1804375*b)/.95047)-lum);
+    const yellow=200*(lum-f((.0193339*r+.119192*g+.9503041*b)/1.08883));
+    const band=clamp(.1*light[p],0,10),lo=Math.floor(band),fraction=band-lo;
+    for(let j=lo;j<=Math.ceil(band);j++){
+      const weight=j===lo?1-fraction:fraction,bin=tones[j];
+      bin[0]+=weight;bin[1]+=weight*red[p];bin[2]+=weight*yellow;
+      bin[3]+=weight*r;bin[4]+=weight*g;bin[5]+=weight*b;
+    }
     const grid=pixels[Math.floor(y*24/h)*32+Math.floor(x*32/w)];
     grid[0]+=r;grid[1]+=g;grid[2]+=b;grid[3]++;
+  }
+  for(const bin of tones) if(bin[0]){
+    for(let j=1;j<6;j++)bin[j]/=bin[0];
+    bin[0]/=n;
   }
   const rgb=pixels.map(([r,g,b,count],idx)=>{
     if(count) return [r/count,g/count,b/count];
@@ -256,7 +275,9 @@ function descriptor({data,width:w,height:h}){
   const spread=averages.map((avg,j)=>Math.sqrt(mean(spatial.map(v=>(v[j]-avg)**2))));
   const chroma=mean(spatial.map(v=>Math.hypot(v[1],v[2])));
   let edge=0,detail=0,ring=0,spill=0;
-  const flat=[];
+  // Estimate high-frequency texture separately in exposed tones. The
+  // all-pixel median of a nearly black frame can otherwise be zero.
+  const flat=[],mid=[];
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
     const i=y*w+x;
     const dx=light[i-1]-light[i+1],dy=light[i-w]-light[i+w];
@@ -264,14 +285,15 @@ function descriptor({data,width:w,height:h}){
     const diff=Math.abs(light[i]-.25*(light[i-1]+light[i+1]+light[i-w]+light[i+w]));
     detail+=diff;edge+=gradient;
     if(gradient<2) flat.push(diff);
+    if(gradient<4&&light[i]>15&&light[i]<80)mid.push(diff);
     if(light[i]<84 && Math.max(light[i-1],light[i+1],light[i-w],light[i+w])>=84){
       ring++; spill+=red[i];
     }
   }
-  flat.sort((a,b)=>a-b);
+  flat.sort((a,b)=>a-b);mid.sort((a,b)=>a-b);
   const texture=[flat.length?5*quantile(flat,.5):0,1.1*detail/n,.09*edge/n,
-    ring>10?.17*(spill/ring-mean(red)):0];
-  return {rgb,spatial,order,values,casts,averages,spread,chroma,texture};
+    ring>10?.17*(spill/ring-mean(red)):0,mid.length>64?5*quantile(mid,.50):0];
+  return {rgb,spatial,order,values,casts,averages,spread,chroma,texture,tones};
 }
 
 function correlation(a,b){
@@ -281,9 +303,35 @@ function correlation(a,b){
   return c/(total*Math.max(.01,a.spread[0]*b.spread[0]));
 }
 
+// Large dark areas can make even quite different crops look correlated.
+// Check both the lit region and the light sources before fitting pixels.
+function corresponding(a,b){
+  if(correlation(a,b)<.80)return false;
+  for(const [fraction,threshold] of [[.80,.67],[.95,.50]]){
+    const peak=v=>v.spatial[v.order[Math.floor(fraction*v.order.length)]][0];
+    const cutA=peak(a),cutB=peak(b);
+    let overlap=0,total=0;
+    for(let i=0;i<a.spatial.length;i++){
+      const x=a.spatial[i][0]>cutA,y=b.spatial[i][0]>cutB;
+      if(x||y)total++;
+      if(x&&y)overlap++;
+    }
+    // Ties at the clipping point can leave too few highlights to compare.
+    if(total<16){if(fraction<.90)return false;continue;}
+    if(overlap/total<threshold)return false;
+  }
+  return true;
+}
+
 function distance(a,b,detail,aligned){
   const mad=(x,y)=>mean(x.map((v,i)=>Math.abs(v-y[i])));
-  return mad(a.values,b.values)+.5*mad(a.casts,b.casts)+(detail?1.1:.14)*mad(a.texture,b.texture)+
+  let hue=0,weight=0;
+  for(const [i,x] of a.tones.entries()){
+    const y=b.tones[i],support=Math.sqrt(Math.min(.1,x[0],y[0]));
+    hue+=support*Math.hypot(x[1]-y[1],x[2]-y[2]);weight+=support;
+  }
+  return .33*hue/Math.max(.05,weight)+mad(a.values,b.values)+.5*mad(a.casts,b.casts)+
+    (detail?1.1:.14)*mad(a.texture,b.texture)+
     .32*Math.abs(a.chroma-b.chroma)+.63*mad(a.spread.slice(1),b.spread.slice(1))+
     (a.chroma<2&&b.chroma>5?4:0)+
     (aligned?.45*mean(a.spatial.map((v,i)=>mad(v,b.spatial[i]))):0);
@@ -314,9 +362,30 @@ function response(a,b,aligned){
   for(let i=0;i<a.order.length;i++){
     const k=a.order[i], [r,g,blue]=a.rgb[k], y=luma(r,g,blue);
     const terms=[1,r,g,blue,Math.sqrt(r*g),Math.sqrt(g*blue),Math.sqrt(blue*r),Math.sqrt(y),y*y,y*y*y];
-    const target=aligned?b.rgb[k].map((v,c)=>clamp(v-a.rgb[k][c],-.2,.2)):shifts[Math.floor(i/size)];
+    let target;
+    if(aligned)target=b.rgb[k].map((v,c)=>clamp(v-a.rgb[k][c],-.2,.2));
+    else{
+      const band=clamp(.1*a.spatial[k][0],0,10),m=Math.floor(band);
+      const shift=shifts[Math.floor(i/size)];
+      target=shift.map((delta,c)=>{
+        let tone=0;
+        for(let j=m;j<=Math.ceil(band);j++){
+          const sample=a.tones[j],goal=b.tones[j];
+          const correction=clamp(goal[c+3]-sample[c+3],-.14,.14);
+          const trust=Math.min(1,100*Math.min(sample[0],goal[0]));
+          tone+=(1-Math.abs(j-band))*trust*correction;
+        }
+        // A near-black part of the emulsion is sensitive to tiny
+        // linear offsets. Preserve its actual shadow floor when available.
+        if(a.spatial[k][0]<1.5 && b.spatial[b.order[i]][0]<3) return b.rgb[b.order[i]][c]-a.rgb[k][c];
+        return .93*tone+.24*delta;
+      });
+    }
     const v=terms.concat(target);
-    for(let j=0;j<10;j++)for(let t=0;t<13;t++) rows[j][t]+=terms[j]*v[t];
+    // Weight the linear error more heavily in dark samples. Cap the
+    // weight near black so the toe cannot dominate a poorly matched pair.
+    const weight=aligned?1:1/(.004+y);
+    for(let j=0;j<10;j++)for(let t=0;t<13;t++) rows[j][t]+=weight*terms[j]*v[t];
   }
   for(let i=0;i<10;i++) rows[i][i]+=.0009*a.order.length;
   for(let i=0;i<10;i++){
@@ -352,7 +421,7 @@ async function match(api,reference,locked,deep,check,status,preview){
   const {settings:s,catalog}=api;
   const source=await sample(api.current,448);
   const scene=analyze(source), target=descriptor(reduce(reference,112));
-  const aligned=correlation(descriptor(reduce(source,112)),target)>.75;
+  const aligned=corresponding(descriptor(reduce(source,112)),target);
   check();scene.ev=await activeMeter(api);
   const keep=Object.fromEntries([...locked].map(key=>[key,s[key]]));
   const base={...s,exposure:0,wb:0,push:0,balance:0,contrast:1,grain:1,halation:1,
@@ -413,6 +482,19 @@ async function match(api,reference,locked,deep,check,status,preview){
       for(const d of [-2,-1,1,2]) seeds.push(await render({...best,[field]:round(clamp(best[field]+d*step,lo,hi))}));
     }
   }
+  // Strong color casts may be a better starting point than neutral white
+  // for low-key references. Use chroma in the lit part, independent of crop.
+  const lowKey=target.averages[0]<35 && scene.night;
+  if(lowKey && !locked.has('wb')){
+    const lit=target.casts.slice(-3),gain=clamp((lit[2]+.4*lit[1])*.016,-.9,.9);
+    if(Math.abs(gain)>.24) for(const {recipe} of top(seeds,deep?10:films.length)){
+      const trial={...recipe,wb:round(gain)};
+      if(!locked.has('contrast'))trial.contrast=1.20;
+      if(!locked.has('diffusion'))trial.diffusion=.65;
+      if(!locked.has('halation'))trial.halation=1.4;
+      seeds.push(await render(trial));
+    }
+  }
   const finalists=[];
   for(const {recipe} of top(seeds,deep?6:3)){
     status.textContent='Testing print and scanner · '+catalog.stocks[recipe.stock].name;
@@ -456,12 +538,26 @@ async function match(api,reference,locked,deep,check,status,preview){
   const complete=[];
   for(const [j,{recipe}] of refined.entries()){
     status.textContent='Checking texture and highlights · '+(j+1)+' of 3';
-    const v=await refine(recipe,['grain','diffusion','halation','exposure','contrast'],deep?[1,.35]:[.8]);
+    const fields=['grain','diffusion','halation','exposure','contrast'];
+    if(lowKey)fields.push('wb','balance');
+    const scales=lowKey?(deep?[.8,.26]:[.60,.27]):(deep?[1,.35]:[.8]);
+    const v=await refine(recipe,fields,scales);
     complete.push(v);
     if(!locked.has('calibration')){
       const plain=await render({...v.recipe,calibration:[]});
       const calibration=response(descriptor(plain.image),goal,aligned);
-      complete.push(await render({...plain.recipe,calibration}));
+      let calibrated=await render({...plain.recipe,calibration});
+      if(!aligned && calibrated.score<v.score && calibration.length){
+        const second=response(descriptor(calibrated.image),goal,false);
+        if(second.length) {
+          // The output is nonlinear around clipping. Test a damped residual
+          // against the actual film before accepting a second correction.
+          const updated=calibration.map((v,i)=>clamp(v+.7*second[i],-16,16));
+          const next=await render({...plain.recipe,calibration:updated});
+          if(next.score<calibrated.score)calibrated=next;
+        }
+      }
+      complete.push(calibrated);
     }
     preview(top(complete,1)[0]);
   }
@@ -469,6 +565,15 @@ async function match(api,reference,locked,deep,check,status,preview){
   if(ranked.length<3){
     for(const candidate of starts) complete.push(await render(candidate.recipe));
     ranked=top(complete,3);
+  }
+  // Review the finalists at the largest search resolution. The 256 px
+  // preview can erase a narrow rim of scattered light or average grain away.
+  if(lowKey&&Math.max(source.width,source.height)>Math.max(input.width,input.height)){
+    status.textContent='Checking low-light proofs';
+    input=inputAt(448);goal=descriptor(reduce(reference,448));cache.clear();
+    const proofs=[];
+    for(const v of ranked) proofs.push(await render(v.recipe));
+    ranked=proofs.sort((a,b)=>a.score-b.score);
   }
   const evidence=Math.min(1,goal.spread[0]/14+.28);
   for(const v of ranked) v.confidence=clamp(Math.exp(-v.score/11)*(aligned?.97:.76)*evidence,.01,.97);

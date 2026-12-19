@@ -1,6 +1,6 @@
 # Does a reference match carry over to a different photograph?
 
-We tested Silvercellar’s browser matcher on three scenes photographed digitally and on one roll of Kodak Gold 200. A recipe learned from one scene lowered mean color error on both other scenes under the primary scan inversion. **Keeping just the recipe’s exposure offset did slightly better on average.** A change in how the negatives were inverted reversed two comparisons.
+We tested Silvercellar’s browser matcher on three scenes photographed digitally and on one roll of Kodak Gold 200. A recipe learned from one scene lowered mean color error on both other scenes under the primary scan inversion. **The full match beat the exposure-only adjustment in three of six transfers.** The difference between the means was just 0.08 ΔE₀₀. A change in how the negatives were inverted reversed two comparisons.
 
 These three scenes support a practical test. Try a matched recipe beside the stock with just its exposure adjustment, especially when the light or subject changes. They leave open how well the fitted color response travels between scenes.
 
@@ -10,17 +10,21 @@ Smaller mean CIEDE2000 (ΔE₀₀) values indicate closer agreement with the cho
 
 | Learn from | Apply to | Default Gold | Exposure only | Recipe without residual fit | Full recipe | Full recipe 95th percentile |
 |---|---|---:|---:|---:|---:|---:|
-| Sunflowers | Barn | 12.67 | 11.39 | 11.21 | 11.21 | 37.22 |
-| Gladiolus | Barn | 12.67 | 11.55 | 12.46 | 12.46 | 38.05 |
-| Barn | Sunflowers | 12.30 | 10.68 | 10.68 | 10.55 | 29.28 |
-| Gladiolus | Sunflowers | 12.30 | 10.68 | 11.52 | 11.52 | 30.78 |
-| Barn | Gladiolus | 16.21 | 13.81 | 13.81 | 12.95 | 41.40 |
-| Sunflowers | Gladiolus | 16.21 | 14.27 | 14.50 | 14.50 | 42.70 |
-| **Mean across transfers** | | **13.73** | **12.06** | **12.36** | **12.20** | |
+| Sunflowers | Barn | 12.67 | 11.39 | 11.62 | 11.62 | 36.86 |
+| Gladiolus | Barn | 12.67 | 11.55 | 12.42 | 11.49 | 39.15 |
+| Barn | Sunflowers | 12.30 | 10.68 | 10.19 | 9.82 | 28.60 |
+| Gladiolus | Sunflowers | 12.30 | 10.68 | 11.57 | 11.36 | 30.59 |
+| Barn | Gladiolus | 16.21 | 13.81 | 13.69 | 12.58 | 41.00 |
+| Sunflowers | Gladiolus | 16.21 | 14.27 | 15.04 | 15.04 | 42.52 |
+| **Mean across transfers** | | **13.73** | **12.06** | **12.42** | **11.98** | |
 
-The three fitted recipes all reduced exposure, by 0.39 to 0.65 EV. Only the barn recipe retained a fitted color residual. The other two used conventional controls. The exposure-only check retains the exact offset of the selected recipe. Removing the residual keeps its other adjustments. Neither control reruns the optimizer.
+The three fitted recipes all reduced exposure, by 0.39 to 0.65 EV. The barn and gladiolus recipes retained fitted color residuals. The sunflower recipe used conventional controls. The exposure-only check retains the exact offset of the selected recipe. Removing the residual keeps its other adjustments. Neither control reruns the optimizer.
 
-The full recipe’s mean error on the **training** scenes was 11.33. On the six transfers, its change from stock ranged from −3.26 to −0.21. Averaging over complete, non-overlapping 24 × 24 pixel blocks in linear light before scoring gave 11.93 for stock, 10.28 for exposure alone and 10.49 for the full match. This check reduces sensitivity to grain and small registration errors. Large residuals remain, particularly around depth changes and displaced petals.
+The full recipe’s mean error on the **training** scenes was 10.95. On the six transfers, its change from stock ranged from −3.63 to −0.94. Averaging over complete, non-overlapping 24 × 24 pixel blocks in linear light before scoring gave 11.93 for stock, 10.28 for exposure alone and 10.26 for the full match. This check reduces sensitivity to grain and small registration errors. Large residuals remain, particularly around depth changes and displaced petals.
+
+### Earlier run
+
+The [earlier report](https://github.com/AhanBhatt/Silvercellar/blob/c8485b5/docs/REAL_FILM.md) recorded a mean of 12.20 for the full match and 12.06 for exposure alone on the same transfers. The updated browser matcher checks for displaced highlights and compares color across lightness bands. It puts more weight on dark samples when fitting a residual between unaligned frames. [Earlier numerical results](https://github.com/AhanBhatt/Silvercellar/blob/c8485b5/web/tests/holdout.json) remain available. These repeated tests on three scenes provide limited evidence of a difference between methods.
 
 ## How the comparison works
 
@@ -41,14 +45,14 @@ After examining the initial results, we added the exposure-only control and repe
 
 | Reference → destination | Default Gold | Full recipe |
 |---|---:|---:|
-| Sunflowers → Barn | 16.84 | 12.96 |
-| Gladiolus → Barn | 14.45 | 11.79 |
-| Barn → Sunflowers | 11.09 | 13.57 |
-| Gladiolus → Sunflowers | 11.21 | 11.87 |
-| Barn → Gladiolus | 14.97 | 13.36 |
+| Sunflowers → Barn | 16.84 | 12.84 |
+| Gladiolus → Barn | 14.45 | 11.18 |
+| Barn → Sunflowers | 11.09 | 13.30 |
+| Gladiolus → Sunflowers | 11.21 | 12.19 |
+| Barn → Gladiolus | 14.97 | 13.50 |
 | Sunflowers → Gladiolus | — | Registration rejected |
 
-Three comparisons improved and two worsened. One failed the registration threshold and is excluded from both means. Among the five accepted comparisons, the stock mean was 13.71 and the full recipe mean was 12.71. Both transfers onto the sunflower scene worsened. The [earlier desktop calibration experiment](advisor.md#external-check) used a different split, inversion and metric.
+Three comparisons improved and two worsened. One failed the registration threshold and is excluded from both means. Among the five accepted comparisons, the stock mean was 13.71 and the full recipe mean was 12.60. Both transfers onto the sunflower scene worsened. The [earlier desktop calibration experiment](advisor.md#external-check) used a different split, inversion and metric.
 
 **Limits.** One photographer, roll, digital camera and scanning setup produced all three scenes. These six directed transfers reuse the same captures. They cannot support a population confidence interval or a claim of accuracy across stocks. The photographs were handheld. Parallax, depth of field, exposure, movement, LED spectra and our choice of inversion can all affect the error. The test addresses rendered scan appearance at a reduced size. It cannot isolate intrinsic film response, scanner accuracy or microscopic grain statistics. The Gold stock was supplied to the matcher, so this test says nothing about stock identification.
 
