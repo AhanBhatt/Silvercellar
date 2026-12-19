@@ -222,7 +222,20 @@ def _signature(rgb):
 def _cut(a, b):
     pixel = np.mean(np.abs(a[0] - b[0]))
     hist = np.sum(np.abs(a[1] - b[1])) / 2
-    return bool((pixel > 0.135 and hist > 0.45) or (pixel > 0.39 and hist > 0.24))
+    strong = (pixel > 0.135 and hist > 0.45) or (pixel > 0.39 and hist > 0.24)
+    if not strong and (pixel < 0.09 or hist < 0.30):
+        return False
+    # Contrast-normalized structure distinguishes a camera exposure change
+    # from a cut between scenes with much the same overall brightness.
+    left = a[0].mean(axis=2)
+    right = b[0].mean(axis=2)
+    left -= left.mean()
+    right -= right.mean()
+    power = np.sqrt(np.mean(left * left) * np.mean(right * right))
+    if power < 1e-5:
+        return bool(strong)  # flat fields contain little spatial evidence
+    correlation = np.mean(left * right) / power
+    return bool(correlation < (0.96 if strong else 0.60))
 
 
 @dataclass(frozen=True)

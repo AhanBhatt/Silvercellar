@@ -36,4 +36,4 @@ The script selects the CurrentUser store by default. Pass `-MachineStore` for Lo
 
 ## Verification scope
 
-`tests/test_updates.py` exercises isolated SQLite databases, the Qt controls, offline trust checks, fake private release metadata and binary content, authorization failure, cancellation, automatic handoff and tamper detection. Process launches and network requests are mocked. These checks do not install over a user's application, sign an actual release or test a live upgrade against GitHub.
+`tests/test_updates.py` exercises isolated SQLite databases, the Qt controls, offline trust checks, fake private release metadata and binary content, authorization failure, cancellation, automatic handoff and tamper detection. Process launches and network requests are mocked. These checks use isolated data. A separate live test used the CLI with the private repository. The app ignored the unreleased v2 draft, found the original stable installer and downloaded a byte-for-byte match to the checksum-pinned v1 build. Automatic installation on quit is tested through mocked handoffs. See [release QA](QA.md) for installer tests.

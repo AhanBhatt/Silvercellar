@@ -158,3 +158,21 @@ def test_mute_and_validate_hdr_choice(tmp_path):
     with pytest.raises(ValueError, match="10-bit"):
         video.export(clip, replace(line, output_curve=mc.PQ), target)
     assert inspect(video.export(clip, line, target))["audio"] is None
+
+
+def test_cut_structure_separates_similar_exposures_and_brightness_changes():
+    def signature(encoded):
+        rgb = np.broadcast_to(encoded[..., None], (*encoded.shape, 3)).astype("f")
+        return video._signature(mc.decode(rgb, mc.REC709))
+
+    # Two scenes with equal mean code values. Half of their histograms overlap.
+    # A block permutation (horizontal pan) should not change the meter.
+    y, x = np.indices((48, 96))
+    a = np.array([.18, .31, .51, .60])[x // 24]
+    b = np.array([.18, .39, .43, .60])[y // 12]
+    assert video._cut(signature(a), signature(b))
+    assert not video._cut(signature(a), signature(np.roll(a, 23, axis=1)))
+    assert not video._cut(signature(a), signature(.20 + a * .95))
+    assert not video._cut(signature(a), signature(a * .96))
+    assert not video._cut(signature(a), signature(a))
+
