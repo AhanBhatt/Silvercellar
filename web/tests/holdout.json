@@ -1,0 +1,1100 @@
+{
+  "method": "One training scene, frozen top recipe, two distinct test scenes",
+  "python_packages": {
+    "numpy": "2.5.5",
+    "colour": "0.4.7",
+    "cv2": "5.1.0",
+    "rawpy": "0.26.1",
+    "libraw": [
+      0,
+      22,
+      0
+    ]
+  },
+  "source_sha256": {
+    "holdout.py": "1cf6fcfe3c7bbb2039154ed49fef756cd82b4805a7554abc3cf0e7795acfc862",
+    "holdout.cjs": "fddd9197b04767847c54d1a42f16fe9ee656ea0e61126474845674b2053b1997",
+    "advisor_pairs.py": "8ba5f09b75415c5a9a87391cc313e4732f727010b6cef3b4056b82eddec9ebdf",
+    "silvercellar/advisor_profile.py": "d9b4fd7822dc57d3421df9b4442b3f09656e4afae2d3e5855c96550ae867cc1c",
+    "silvercellar/imaging.py": "44261d4dd4865920a07fc9855e5ccfa412588ff361f6de845a94eb01c9a0a939",
+    "build/site/ui/tools.js": "4683e80bf427f63e05c30a9c85e671a0a5c47f3bed1bcf6eacceda39bf6cf68f",
+    "build/site/ui/bitmap.js": "9a04a4803dbdf84380c190f453b3222e444defd58aad56ffd5ae1c46bcd20494",
+    "build/site/engine/film.js": "2eda0804ca41db54a1425377ac29c03a5b0ad5448238c2f599ba9205f0fdc443",
+    "build/site/engine/index.js": "b278b663c8403e3381ed585c27aec0c267f74eec534281efb8caa6f7f1b948f2",
+    "build/site/engine/profile.js": "ac80ef0705de7770e3502a046b8344968e4c13a2d80cd285c13637e00f080ca1",
+    "build/site/engine/tiles.js": "225071d5b70e4168b9119e55c50a0c2a8ade7428243a9a9b282d07ece4d7903c"
+  },
+  "inputs": {
+    "url": "https://github.com/DhaliwalX/gold200-dataset/releases/download/v1.0/gold200-dataset-2026-10-14.zip",
+    "sha256": "07b2ab7e81cb2e4397cde501cff4ec18652a67210829a24fa149d40e5b773684",
+    "source_sha256": {
+      "clear-base/clear-base-blue-UPS03949.ARW": "fc5330b63d49d73d27fdcfbf7e74f366fa90d1ba926f56afe35f5206f581574a",
+      "clear-base/clear-base-green-UPS03951.ARW": "7f9f03c857c9a13f663c27e811447cd3b2018eafa8a5a3d65b9aeb99bcc921c9",
+      "clear-base/clear-base-red-UPS03950.ARW": "2f65bf634872d0a4055c01780b94bf299c7d36d3b0d4d163daf6aba92bdfaba1",
+      "film-scans/frame18/frame18-blue-UPS03930.ARW": "6c57b2bebd98deb24b5c6263c5cf2bedda506366fb44bd155542a33d35226cc0",
+      "film-scans/frame18/frame18-red-UPS03928.ARW": "843dc6ca2b2faad399512b9ebc9951e3696e233fc2c3b33d1b73601f3aec4811",
+      "film-scans/frame18/frame18-green-UPS03929.ARW": "7caca610057674d868e01bbe1cbd739908ac03082f2bf76a62d9c382f8f6db93",
+      "film-scans/frame17/frame17-blue-UPS03926.ARW": "1ee67cf4b52bdfdba60a5a37c1f71c86d75e410cb6ae473cebb5a52b3c520b19",
+      "film-scans/frame17/frame17-red-UPS03927.ARW": "edfb2ea13c3d5e429077d31c615cac62d5c2be3b4a7204cd3ce75bad9b2839e1",
+      "film-scans/frame17/frame17-green-UPS03925.ARW": "a08994e8dcbe90f4aeed85f5b02fd861c4a51317b8a4d1e8e952ec8ea557713b",
+      "film-scans/frame13/frame13-red-UPS03914.ARW": "1c4a55099b5df9fc5f5788a26bdf376b146e4bcdc62d078f8b8940b59b45b56e",
+      "film-scans/frame13/frame13-green-UPS03915.ARW": "0ae91902d7c3d0f40e52e296e9fe7c0649e870ff18b110a8b77b705e25bc6f6d",
+      "film-scans/frame13/frame13-blue-UPS03913.ARW": "ddf4082699eaaf0d7b01bf43d1312094b436f3d55ea424cd6dfe39f4f8ce7f3f",
+      "digital/frame17-UPS02735.ARW": "a737d4d4fecc8031dbac2b544275adc982d077f62350aa807dae41802698cc9f",
+      "digital/frame13-UPS02715.ARW": "3a627e990bedb4a42793bab4ae95f0d2a0ee22af497ce24308c2a9bc7b0c09ab",
+      "digital/frame18-UPS02736.ARW": "18c2f1c358f052d03b20ffdd6a038e83d56c00a1e6724b6efbe22f6e1bdd4739"
+    },
+    "inversion": {
+      "13": {
+        "low_D": [
+          0.07867409288883209,
+          0.05022989958524704,
+          0.02904999814927578
+        ],
+        "high_D": [
+          0.9686192274093628,
+          1.2935935258865356,
+          1.4340696334838867
+        ],
+        "gain": 1.122277855873108,
+        "camera_sha256": "bb926794ff5212a2f22e57ab545496859ac69c955c3cf2aa4ba452c2927dc8cd",
+        "scan_sha256": "e2ae0bbce4aaa572e3bcbb3c91dedf1982b9e8039d79174534c28f07706b2ee4",
+        "anchors": {
+          "17": {
+            "gain": 2.5802087783813477,
+            "sha256": "a14170aa7da25b844441cb89b68712dd7da311c09f806b4846b1bbe762162de6"
+          },
+          "18": {
+            "gain": 0.9521262645721436,
+            "sha256": "7e4a0dbdceb3ab92d5bb755605c70fff702c665518f253ffe4f7fc96ed5898fc"
+          }
+        }
+      },
+      "17": {
+        "low_D": [
+          0.15460114181041718,
+          0.10071361064910889,
+          0.03524763882160187
+        ],
+        "high_D": [
+          0.8711471557617188,
+          1.1018478870391846,
+          1.1920822858810425
+        ],
+        "gain": 1.4294368028640747,
+        "camera_sha256": "b09a523af9d8fa3a512f9684631707aa05eb82073e566ff40ea34537528e7dd5",
+        "scan_sha256": "f54900408737e161a467ddc4e0cb757f9d1c7fe51890dd83493406afe11cbb96",
+        "anchors": {
+          "13": {
+            "gain": 0.501700758934021,
+            "sha256": "895637e756826cbc373dd69799b72836c3b03d13dab8902ee37a985692f3e677"
+          },
+          "18": {
+            "gain": 0.4000954031944275,
+            "sha256": "6f7a85816d4ca49a2321135af2e4fca219ea955aa8109293d0a7c1206ff22e10"
+          }
+        }
+      },
+      "18": {
+        "low_D": [
+          0.23331007361412048,
+          0.19135481119155884,
+          0.14584465324878693
+        ],
+        "high_D": [
+          0.9246307015419006,
+          1.328269600868225,
+          1.6179393529891968
+        ],
+        "gain": 1.0799065828323364,
+        "camera_sha256": "2e1acb46f84c7b002b274ea286741d4c6c32add97b9b91155d9370dd5befc71d",
+        "scan_sha256": "ae54e9565decb0274615c19eb5e50de6a69b0054610c46efbe31ffe9f0cf2cc6",
+        "anchors": {
+          "13": {
+            "gain": 1.233412265777588,
+            "sha256": "0e34a5d5e2a623f636607716e2022530e37cbee53ac6c91ab4e507f4c8255824"
+          },
+          "17": {
+            "gain": 2.9852092266082764,
+            "sha256": "930111aedfe95ff144c96a609f945909a71471a6d74b01c962b9b0ec5f11b1ee"
+          }
+        }
+      }
+    }
+  },
+  "browser": {
+    "version": "159.0.4402.55",
+    "fits": {
+      "13": {
+        "aligned": false,
+        "seed": 4113,
+        "meterEV": -0.022362627627561783,
+        "groups": [
+          "Film",
+          "Print",
+          "Scanner",
+          "Development",
+          "Grain",
+          "Halation",
+          "Diffusion"
+        ],
+        "recipe": {
+          "stock": 8,
+          "exposure": -0.65,
+          "wb": 0,
+          "push": 0,
+          "halation": 1,
+          "grain": 1,
+          "contrast": 1,
+          "balance": 0,
+          "format": "35mm",
+          "paper": false,
+          "seed": 4113,
+          "scanner": "Neutral",
+          "diffusion": 0,
+          "calibration": [
+            0.013832693306227236,
+            0.01958302895010033,
+            0.01849315904731036,
+            -0.02524059891517356,
+            0.019944585483305084,
+            0.024233224174140488,
+            -0.0323276167106176,
+            -0.015542898175495342,
+            -0.019015736431736045,
+            0.0009927700388163167,
+            0.02612833708115398,
+            0.016613478937327043,
+            -0.027196584727489623,
+            -0.004629830556815547,
+            -0.004175151525035806,
+            -0.013039034298780278,
+            0.008211730403158798,
+            0.0012516409476221084,
+            -0.006721201453976537,
+            0.022517884276024566,
+            0.01735921008449142,
+            -0.03828476581462698,
+            -0.09951533123436611,
+            -0.09378543260213437,
+            0.021518299990172723,
+            0.158702775484048,
+            0.14547011144164365,
+            0.02724643740773148,
+            0.14723007911103558,
+            0.13842106975005317
+          ],
+          "masks": [],
+          "protect_skin": 0,
+          "lens": "None",
+          "aperture": 2.8,
+          "blades": 0,
+          "focus_m": 3,
+          "bokeh": 0,
+          "swirl": 0,
+          "softness": 0,
+          "ca": 0,
+          "flare": 0,
+          "ghosts": 0,
+          "vignette": 0,
+          "anamorphic": 1,
+          "distortion": 0,
+          "depth_map": "",
+          "age": 0,
+          "storage_c": 20,
+          "exhaustion": 0,
+          "temperature": 0,
+          "seconds": 1,
+          "cross_process": 0,
+          "bleach": 0,
+          "double_path": "",
+          "double_ev": -1,
+          "flash": 0,
+          "scratches": 0,
+          "pressure": 0,
+          "leaks": 0,
+          "invert": false,
+          "restore": 0,
+          "print_mode": "Standard",
+          "enlargement": 8,
+          "enlarger_f": 8,
+          "print_ev": 0,
+          "grade": 2,
+          "texture": 0,
+          "hdr_ev": 0,
+          "highlights": 0,
+          "hdr_gain": 0
+        },
+        "score": [
+          2.9794413146585152,
+          4.200062241947548,
+          7.029196307451812
+        ],
+        "filmProfileSha256": "fcbf3d8823a6fd20639502fcc8d93c72e23d2d5e928df2557d820fcc526dda9f",
+        "adapter": "nvidia",
+        "architecture": "blackwell"
+      },
+      "17": {
+        "aligned": false,
+        "seed": 4117,
+        "meterEV": 1.2,
+        "groups": [
+          "Film",
+          "Print",
+          "Scanner",
+          "Development",
+          "Grain",
+          "Halation",
+          "Diffusion"
+        ],
+        "recipe": {
+          "stock": 8,
+          "exposure": -0.39,
+          "wb": -0.39,
+          "push": 0,
+          "halation": 1,
+          "grain": 1,
+          "contrast": 0.89,
+          "balance": 0,
+          "format": "35mm",
+          "paper": false,
+          "seed": 4117,
+          "scanner": "Neutral",
+          "diffusion": 0,
+          "calibration": [],
+          "masks": [],
+          "protect_skin": 0,
+          "lens": "None",
+          "aperture": 2.8,
+          "blades": 0,
+          "focus_m": 3,
+          "bokeh": 0,
+          "swirl": 0,
+          "softness": 0,
+          "ca": 0,
+          "flare": 0,
+          "ghosts": 0,
+          "vignette": 0,
+          "anamorphic": 1,
+          "distortion": 0,
+          "depth_map": "",
+          "age": 0,
+          "storage_c": 20,
+          "exhaustion": 0,
+          "temperature": 0,
+          "seconds": 1,
+          "cross_process": 0,
+          "bleach": 0,
+          "double_path": "",
+          "double_ev": -1,
+          "flash": 0,
+          "scratches": 0,
+          "pressure": 0,
+          "leaks": 0,
+          "invert": false,
+          "restore": 0,
+          "print_mode": "Standard",
+          "enlargement": 8,
+          "enlarger_f": 8,
+          "print_ev": 0,
+          "grade": 2,
+          "texture": 0,
+          "hdr_ev": 0,
+          "highlights": 0,
+          "hdr_gain": 0
+        },
+        "score": [
+          3.8819677454101065,
+          4.749857996143694,
+          7.570504656578462
+        ],
+        "filmProfileSha256": "fcbf3d8823a6fd20639502fcc8d93c72e23d2d5e928df2557d820fcc526dda9f",
+        "adapter": "nvidia",
+        "architecture": "blackwell"
+      },
+      "18": {
+        "aligned": false,
+        "seed": 4118,
+        "meterEV": 1.0250890374406194,
+        "groups": [
+          "Film",
+          "Print",
+          "Scanner",
+          "Development",
+          "Grain",
+          "Halation",
+          "Diffusion"
+        ],
+        "recipe": {
+          "stock": 8,
+          "exposure": -0.65,
+          "wb": -0.16,
+          "push": 0,
+          "halation": 1,
+          "grain": 1,
+          "contrast": 1.08,
+          "balance": 0.34,
+          "format": "35mm",
+          "paper": false,
+          "seed": 4118,
+          "scanner": "Neutral",
+          "diffusion": 0,
+          "calibration": [],
+          "masks": [],
+          "protect_skin": 0,
+          "lens": "None",
+          "aperture": 2.8,
+          "blades": 0,
+          "focus_m": 3,
+          "bokeh": 0,
+          "swirl": 0,
+          "softness": 0,
+          "ca": 0,
+          "flare": 0,
+          "ghosts": 0,
+          "vignette": 0,
+          "anamorphic": 1,
+          "distortion": 0,
+          "depth_map": "",
+          "age": 0,
+          "storage_c": 20,
+          "exhaustion": 0,
+          "temperature": 0,
+          "seconds": 1,
+          "cross_process": 0,
+          "bleach": 0,
+          "double_path": "",
+          "double_ev": -1,
+          "flash": 0,
+          "scratches": 0,
+          "pressure": 0,
+          "leaks": 0,
+          "invert": false,
+          "restore": 0,
+          "print_mode": "Standard",
+          "enlargement": 8,
+          "enlarger_f": 8,
+          "print_ev": 0,
+          "grade": 2,
+          "texture": 0,
+          "hdr_ev": 0,
+          "highlights": 0,
+          "hdr_gain": 0
+        },
+        "score": [
+          6.197138687809628,
+          6.574656015937836,
+          6.759842410574799
+        ],
+        "filmProfileSha256": "fcbf3d8823a6fd20639502fcc8d93c72e23d2d5e928df2557d820fcc526dda9f",
+        "adapter": "nvidia",
+        "architecture": "blackwell"
+      }
+    }
+  },
+  "summary_de00": {
+    "pixel": {
+      "training": {
+        "count": 3,
+        "improved": 3,
+        "baseline": 13.728777468873949,
+        "no_residual": 11.710368799511732,
+        "exposure_only": 12.035559788760771,
+        "transferred": 11.334958352690457,
+        "paired_difference": -2.39381911618349,
+        "range": [
+          -2.4772352082024955,
+          -2.25298973888785
+        ]
+      },
+      "held_out": {
+        "count": 6,
+        "improved": 6,
+        "baseline": 13.728777468873949,
+        "no_residual": 12.362759102490221,
+        "exposure_only": 12.062306273381004,
+        "transferred": 12.198846338779264,
+        "paired_difference": -1.5299311300946836,
+        "range": [
+          -3.259828276244649,
+          -0.21195312983287984
+        ]
+      }
+    },
+    "block24": {
+      "training": {
+        "count": 3,
+        "improved": 3,
+        "baseline": 11.925741500189323,
+        "no_residual": 9.785108413186132,
+        "exposure_only": 10.197563645599748,
+        "transferred": 9.389651411820978,
+        "paired_difference": -2.5360900883683457,
+        "range": [
+          -2.6434384198330783,
+          -2.385982755785996
+        ]
+      },
+      "held_out": {
+        "count": 6,
+        "improved": 6,
+        "baseline": 11.925741500189325,
+        "no_residual": 10.644795566891053,
+        "exposure_only": 10.2777374521739,
+        "transferred": 10.491780010451015,
+        "paired_difference": -1.4339614897383097,
+        "range": [
+          -3.2931884241660985,
+          -0.2731329911566558
+        ]
+      }
+    }
+  },
+  "by_destination": {
+    "13": {
+      "inliers": 847,
+      "overlap": 0.7524447278911565,
+      "correlation": 0.7886234521865845,
+      "baseline": {
+        "pixel": {
+          "mean": 12.674676415520633,
+          "median": 9.41671441802671,
+          "p95": 41.708381446205806,
+          "count": 353950
+        },
+        "block24": {
+          "mean": 10.418268976995146,
+          "median": 7.727425178157844,
+          "p95": 30.138176060991363,
+          "count": 568
+        }
+      },
+      "trials": {
+        "13": {
+          "in_sample": true,
+          "transferred": {
+            "pixel": {
+              "mean": 10.421686676632783,
+              "median": 6.656716964356241,
+              "p95": 36.969002333727055,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 8.03228622120915,
+              "median": 5.418295018650326,
+              "p95": 28.02109581392416,
+              "count": 568
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 11.547918017096608,
+              "median": 8.389783572433178,
+              "p95": 36.57519898196941,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 9.218657225304607,
+              "median": 6.380432760053337,
+              "p95": 28.769138407931816,
+              "count": 568
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 11.547918017096608,
+              "median": 8.389783572433178,
+              "p95": 36.57519898196941,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 9.218657225304607,
+              "median": 6.380432760053337,
+              "p95": 28.769138407931816,
+              "count": 568
+            }
+          }
+        },
+        "17": {
+          "in_sample": false,
+          "transferred": {
+            "pixel": {
+              "mean": 11.213882933542555,
+              "median": 7.960897929102639,
+              "p95": 37.218145650900375,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 8.791520825737411,
+              "median": 6.183317299994627,
+              "p95": 29.000641473506494,
+              "count": 568
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 11.386877708766633,
+              "median": 8.101428941328791,
+              "p95": 39.02940524077362,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 8.820320134400745,
+              "median": 5.614447040635631,
+              "p95": 30.143814944859262,
+              "count": 568
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 11.213882933542555,
+              "median": 7.960897929102639,
+              "p95": 37.218145650900375,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 8.791520825737411,
+              "median": 6.183317299994627,
+              "p95": 29.000641473506494,
+              "count": 568
+            }
+          }
+        },
+        "18": {
+          "in_sample": false,
+          "transferred": {
+            "pixel": {
+              "mean": 12.462723285687753,
+              "median": 9.198316644815208,
+              "p95": 38.05464927486269,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 10.14513598583849,
+              "median": 7.1881981416489,
+              "p95": 29.69730717995757,
+              "count": 568
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 11.547918017096608,
+              "median": 8.389783572433178,
+              "p95": 36.57519898196941,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 9.218657225304607,
+              "median": 6.380432760053337,
+              "p95": 28.769138407931816,
+              "count": 568
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 12.462723285687753,
+              "median": 9.198316644815208,
+              "p95": 38.05464927486269,
+              "count": 353950
+            },
+            "block24": {
+              "mean": 10.14513598583849,
+              "median": 7.1881981416489,
+              "p95": 29.69730717995757,
+              "count": 568
+            }
+          }
+        }
+      }
+    },
+    "17": {
+      "inliers": 165,
+      "overlap": 0.9499192176870749,
+      "correlation": 0.5894376039505005,
+      "baseline": {
+        "pixel": {
+          "mean": 12.300465156800293,
+          "median": 9.577727918216688,
+          "p95": 30.926768757321987,
+          "count": 446842
+        },
+        "block24": {
+          "mean": 10.188062711540653,
+          "median": 8.24902565982078,
+          "p95": 23.506178185871235,
+          "count": 748
+        }
+      },
+      "trials": {
+        "13": {
+          "in_sample": false,
+          "transferred": {
+            "pixel": {
+              "mean": 10.552030592971912,
+              "median": 7.591825484881394,
+              "p95": 29.276919410743815,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 8.775881270950594,
+              "median": 6.571050686429516,
+              "p95": 22.031706255896033,
+              "count": 748
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 10.678884229422799,
+              "median": 7.578561643786291,
+              "p95": 29.810731943488722,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 8.85563456763508,
+              "median": 6.441689852769752,
+              "p95": 22.676452581482224,
+              "count": 748
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 10.678884229422799,
+              "median": 7.578561643786291,
+              "p95": 29.810731943488722,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 8.85563456763508,
+              "median": 6.441689852769752,
+              "p95": 22.676452581482224,
+              "count": 748
+            }
+          }
+        },
+        "17": {
+          "in_sample": true,
+          "transferred": {
+            "pixel": {
+              "mean": 9.849232755340168,
+              "median": 7.0448107513732054,
+              "p95": 28.419772796074344,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 7.544624291707574,
+              "median": 5.3009456429556,
+              "p95": 21.208187890639024,
+              "count": 748
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 10.750775845314582,
+              "median": 7.620891751963999,
+              "p95": 30.06827856988617,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 8.657989281672815,
+              "median": 6.197331788438362,
+              "p95": 22.452738644622258,
+              "count": 748
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 9.849232755340168,
+              "median": 7.0448107513732054,
+              "p95": 28.419772796074344,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 7.544624291707574,
+              "median": 5.3009456429556,
+              "p95": 21.208187890639024,
+              "count": 748
+            }
+          }
+        },
+        "18": {
+          "in_sample": false,
+          "transferred": {
+            "pixel": {
+              "mean": 11.51715797687711,
+              "median": 8.38490670825821,
+              "p95": 30.78237077318863,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 9.766450594893161,
+              "median": 7.466324403536291,
+              "p95": 23.16477883352625,
+              "count": 748
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 10.678884229422799,
+              "median": 7.578561643786291,
+              "p95": 29.810731943488722,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 8.85563456763508,
+              "median": 6.441689852769752,
+              "p95": 22.676452581482224,
+              "count": 748
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 11.51715797687711,
+              "median": 8.38490670825821,
+              "p95": 30.78237077318863,
+              "count": 446842
+            },
+            "block24": {
+              "mean": 9.766450594893161,
+              "median": 7.466324403536291,
+              "p95": 23.16477883352625,
+              "count": 748
+            }
+          }
+        }
+      }
+    },
+    "18": {
+      "inliers": 18,
+      "overlap": 0.8688073979591837,
+      "correlation": 0.7479663491249084,
+      "baseline": {
+        "pixel": {
+          "mean": 16.21119083430092,
+          "median": 11.525210536927455,
+          "p95": 47.37645554252353,
+          "count": 408687
+        },
+        "block24": {
+          "mean": 15.170892812032175,
+          "median": 11.26731151082381,
+          "p95": 39.86399176223247,
+          "count": 672
+        }
+      },
+      "trials": {
+        "13": {
+          "in_sample": false,
+          "transferred": {
+            "pixel": {
+              "mean": 12.95136255805627,
+              "median": 8.836880729908144,
+              "p95": 41.40299870769577,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 11.877704387866077,
+              "median": 8.534621900152072,
+              "p95": 34.86236293491211,
+              "count": 672
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 13.807985503871121,
+              "median": 9.856732398698806,
+              "p95": 42.211537787962236,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 12.716044429821821,
+              "median": 9.462901656705203,
+              "p95": 35.54509778192994,
+              "count": 672
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 13.807985503871121,
+              "median": 9.856732398698806,
+              "p95": 42.211537787962236,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 12.716044429821821,
+              "median": 9.462901656705203,
+              "p95": 35.54509778192994,
+              "count": 672
+            }
+          }
+        },
+        "17": {
+          "in_sample": false,
+          "transferred": {
+            "pixel": {
+              "mean": 14.495920685539987,
+              "median": 10.621249151909353,
+              "p95": 42.698941093348175,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 13.593986997420355,
+              "median": 10.449400512486267,
+              "p95": 35.96119080894093,
+              "count": 672
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 14.273287951706072,
+              "median": 10.017343640771822,
+              "p95": 44.25847312604291,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 13.200133788246067,
+              "median": 9.397434982233499,
+              "p95": 38.86656620702817,
+              "count": 672
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 14.495920685539987,
+              "median": 10.621249151909353,
+              "p95": 42.698941093348175,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 13.593986997420355,
+              "median": 10.449400512486267,
+              "p95": 35.96119080894093,
+              "count": 672
+            }
+          }
+        },
+        "18": {
+          "in_sample": true,
+          "transferred": {
+            "pixel": {
+              "mean": 13.733955626098423,
+              "median": 9.436784693033063,
+              "p95": 43.29804936238513,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 12.592043722546212,
+              "median": 8.930423319427351,
+              "p95": 37.27705272821211,
+              "count": 672
+            }
+          },
+          "exposure_only": {
+            "pixel": {
+              "mean": 13.807985503871121,
+              "median": 9.856732398698806,
+              "p95": 42.211537787962236,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 12.716044429821821,
+              "median": 9.462901656705203,
+              "p95": 35.54509778192994,
+              "count": 672
+            }
+          },
+          "no_residual": {
+            "pixel": {
+              "mean": 13.733955626098423,
+              "median": 9.436784693033063,
+              "p95": 43.29804936238513,
+              "count": 408687
+            },
+            "block24": {
+              "mean": 12.592043722546212,
+              "median": 8.930423319427351,
+              "p95": 37.27705272821211,
+              "count": 672
+            }
+          }
+        }
+      }
+    }
+  },
+  "inversion_sensitivity": {
+    "17-13": {
+      "correlation": 0.778116762638092,
+      "overlap": 0.7444260204081633,
+      "inliers": 858,
+      "baseline": {
+        "pixel": {
+          "mean": 16.835558495462582,
+          "median": 15.318957766279183,
+          "p95": 47.341422496757026,
+          "count": 350178
+        },
+        "block24": {
+          "mean": 15.774625359315113,
+          "median": 14.528317944128242,
+          "p95": 36.1538664382906,
+          "count": 563
+        }
+      },
+      "transferred": {
+        "pixel": {
+          "mean": 12.960532411878368,
+          "median": 10.14457412060677,
+          "p95": 42.10783450680603,
+          "count": 350178
+        },
+        "block24": {
+          "mean": 11.240258031761316,
+          "median": 9.079140850170072,
+          "p95": 30.63702576588642,
+          "count": 563
+        }
+      }
+    },
+    "18-13": {
+      "correlation": 0.7683706879615784,
+      "overlap": 0.7470046768707483,
+      "inliers": 826,
+      "baseline": {
+        "pixel": {
+          "mean": 14.445234848782075,
+          "median": 11.119955425637144,
+          "p95": 45.98423455388098,
+          "count": 351391
+        },
+        "block24": {
+          "mean": 12.265321246940983,
+          "median": 9.795627938693242,
+          "p95": 32.90353974915836,
+          "count": 565
+        }
+      },
+      "transferred": {
+        "pixel": {
+          "mean": 11.793774229216929,
+          "median": 7.67815296060251,
+          "p95": 42.12965566016902,
+          "count": 351391
+        },
+        "block24": {
+          "mean": 8.88876495233324,
+          "median": 5.492567734407023,
+          "p95": 30.879740402563687,
+          "count": 565
+        }
+      }
+    },
+    "13-17": {
+      "correlation": 0.5955336689949036,
+      "overlap": 0.9533822278911565,
+      "inliers": 145,
+      "baseline": {
+        "pixel": {
+          "mean": 11.088111358627847,
+          "median": 8.658328761542741,
+          "p95": 28.59860346492998,
+          "count": 448471
+        },
+        "block24": {
+          "mean": 8.721251648583367,
+          "median": 6.972741604268086,
+          "p95": 21.32676405167699,
+          "count": 754
+        }
+      },
+      "transferred": {
+        "pixel": {
+          "mean": 13.567574602302171,
+          "median": 11.357520549122219,
+          "p95": 31.203199684025616,
+          "count": 448471
+        },
+        "block24": {
+          "mean": 12.273246979726697,
+          "median": 10.88159355439382,
+          "p95": 24.961041844383995,
+          "count": 754
+        }
+      }
+    },
+    "18-17": {
+      "correlation": 0.6020914912223816,
+      "overlap": 0.9497300170068027,
+      "inliers": 158,
+      "baseline": {
+        "pixel": {
+          "mean": 11.208252598455894,
+          "median": 8.463935257443454,
+          "p95": 29.237754439476262,
+          "count": 446753
+        },
+        "block24": {
+          "mean": 8.810589766282973,
+          "median": 6.68169924271187,
+          "p95": 22.101433199129197,
+          "count": 750
+        }
+      },
+      "transferred": {
+        "pixel": {
+          "mean": 11.866270044689827,
+          "median": 8.838499554190156,
+          "p95": 30.177580933926226,
+          "count": 446753
+        },
+        "block24": {
+          "mean": 9.963554642920661,
+          "median": 7.7074765028549965,
+          "p95": 21.86952365197789,
+          "count": 750
+        }
+      }
+    },
+    "13-18": {
+      "correlation": 0.7461208701133728,
+      "overlap": 0.8688818027210884,
+      "inliers": 18,
+      "baseline": {
+        "pixel": {
+          "mean": 14.96684434513835,
+          "median": 10.086219848338278,
+          "p95": 45.035705258620524,
+          "count": 408722
+        },
+        "block24": {
+          "mean": 13.820305163902143,
+          "median": 9.739243110235181,
+          "p95": 39.02890305302824,
+          "count": 672
+        }
+      },
+      "transferred": {
+        "pixel": {
+          "mean": 13.362309667255493,
+          "median": 9.631624309979383,
+          "p95": 40.04068817513995,
+          "count": 408722
+        },
+        "block24": {
+          "mean": 12.306795887392447,
+          "median": 9.248422388210258,
+          "p95": 34.12967361313749,
+          "count": 672
+        }
+      }
+    },
+    "17-18": {
+      "rejected": "Registration failed. Use the same scene with more overlap and less motion."
+    }
+  },
+  "sensitivity_summary": {
+    "accepted": 5,
+    "rejected": 1,
+    "improved": 3,
+    "baseline_de00": 13.70880032929335,
+    "transferred_de00": 12.710092191068558
+  }
+}
