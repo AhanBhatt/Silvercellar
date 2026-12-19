@@ -1,0 +1,84 @@
+{
+  "url": "https://ahanbhatt.github.io/Silvercellar/",
+  "edge": "159.0.4402.55",
+  "result": [
+    {
+      "label": "night",
+      "film": "Portrait 400",
+      "stock": 4,
+      "backend": "WebGPU",
+      "source_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+      "seed": 417,
+      "pixels": [
+        1800,
+        1200
+      ],
+      "jpeg": {
+        "mean_abs": 0.0010966049740090966,
+        "p99": 0.0,
+        "peak": 2,
+        "channels": 6480000,
+        "above1": 1
+      },
+      "browser_rgb": {
+        "mean_abs": 0.0010966049740090966,
+        "p99": 0.0,
+        "peak": 2,
+        "channels": 6480000,
+        "above1": 1
+      }
+    },
+    {
+      "label": "day",
+      "film": "Daylight 50D",
+      "stock": 3,
+      "backend": "WebGPU",
+      "source_sha256": "e6a79c4351ab05afff212a8b535c2e3bf1385ed549ea120bf3c0356352d6149c",
+      "seed": 829,
+      "pixels": [
+        1440,
+        960
+      ],
+      "jpeg": {
+        "mean_abs": 0.0008567225886508822,
+        "p99": 0.0,
+        "peak": 1,
+        "channels": 4147200,
+        "above1": 0
+      },
+      "browser_rgb": {
+        "mean_abs": 0.0008567225886508822,
+        "p99": 0.0,
+        "peak": 1,
+        "channels": 4147200,
+        "above1": 0
+      }
+    },
+    {
+      "label": "silver",
+      "film": "Silver 400",
+      "stock": 5,
+      "backend": "WebGPU",
+      "source_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+      "seed": 417,
+      "pixels": [
+        1800,
+        1200
+      ],
+      "jpeg": {
+        "mean_abs": 0.0010134258773177862,
+        "p99": 0.0,
+        "peak": 2,
+        "channels": 6480000,
+        "above1": 87
+      },
+      "browser_rgb": {
+        "mean_abs": 0.0010134258773177862,
+        "p99": 0.0,
+        "peak": 2,
+        "channels": 6480000,
+        "above1": 87
+      }
+    }
+  ]
+}

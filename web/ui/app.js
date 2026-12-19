@@ -149,7 +149,7 @@ function range(parent,key,title,min,max,step=0.01,unit='',micro=false){
       work.schedule();
     }else{
       remember(key);target()[key]=v;
-      work.render(work.active,work.views[work.active].renderer?.backend==='WebAssembly'?180:24);
+      work.edit(work.active);
     }
   };
   const reset=()=>{input.value=initial;set();};

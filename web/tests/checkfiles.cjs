@@ -1,0 +1,41 @@
+// Capture real user-interface exports before comparing them to the desktop PNG path.
+const {chromium}=require('playwright-core'),fs=require('node:fs'),assert=require('node:assert/strict');
+const url=process.env.SITE||'https://ahanbhatt.github.io/Silvercellar/';
+const dest='.cache/browser-files/';fs.mkdirSync(dest,{recursive:true});
+(async()=>{
+ const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
+ try{
+  const p=await b.newPage({viewport:{width:1440,height:920}});
+  const wait=()=>p.waitForFunction(()=>!document.querySelector('#export').disabled&&document.querySelector('#progress').hidden);
+  const download=async(fn,name)=>{
+    const [file]=await Promise.all([p.waitForEvent('download',{timeout:120000}),fn()]);
+    await file.saveAs(dest+name);
+  };
+  await p.goto(url+'?nosw');await wait();await p.locator('.thumb').nth(1).waitFor();
+  const result=[];
+  for(const [index,label,stock] of [[0,'night',4],[1,'day',3],[0,'silver',5]]){
+    await p.locator('.thumb').nth(index).click();await wait();
+    if(label==='silver'){
+      await p.click('#stock');await p.locator('#content button.stock').nth(stock).click();await wait();
+    }
+    const film=await p.innerText('#stock strong');
+    await p.click('#more');
+    await download(()=>p.getByText('Save frame with original',{exact:true}).click(),label+'.silverframe');
+    await p.click('#close');await p.click('#export');
+    await p.locator('#content select').first().selectOption('png');
+    await download(()=>p.click('#content button.primary'),label+'.png');await p.click('#close');
+    // Preserve exact sRGB input values seen by the browser for a decoder control.
+    const uri=await p.evaluate(async name=>{
+      const f=await fetch('demos/'+name+'.jpg');
+      const bmp=await createImageBitmap(await f.blob(),{imageOrientation:'from-image'});
+      const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
+      c.getContext('2d',{colorSpace:'srgb',willReadFrequently:true}).drawImage(bmp,0,0);
+      return c.toDataURL();
+    },index?'day':'night');
+    fs.writeFileSync(dest+label+'-input.png',Buffer.from(uri.split(',')[1],'base64'));
+    result.push({label,film,stock,backend:await p.innerText('#device')});
+  }
+  assert.equal(result.length,3);console.log(result);
+  fs.writeFileSync(dest+'info.json',JSON.stringify({url,edge:b.version(),result},null,2));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

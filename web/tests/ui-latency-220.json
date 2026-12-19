@@ -1,0 +1,79 @@
+{
+  "browser": "159.0.4402.55",
+  "url": "https://ahanbhatt.github.io/Silvercellar/",
+  "viewport": [
+    1440,
+    920
+  ],
+  "cases": {
+    "12": {
+      "open_ms": 197.3,
+      "backend": "WebGPU",
+      "stock": "Portrait 400",
+      "dimensions": "4242 \u00d7 2828",
+      "edits_ms": [
+        83.1,
+        83.3,
+        83.3,
+        83.9,
+        82.8,
+        83.6,
+        82.5,
+        84,
+        82.6,
+        83.5,
+        83.4,
+        83.2
+      ],
+      "jpeg_ms": 853.63,
+      "input_sha256": "d7b075baec66ff7c7c991de09253b91af5a6a11c5bf78c90a5d52c22b089e32b",
+      "median_edit_ms": 83.3
+    },
+    "24": {
+      "open_ms": 282.5,
+      "backend": "WebGPU",
+      "stock": "Portrait 400",
+      "dimensions": "6000 \u00d7 4000",
+      "edits_ms": [
+        83.4,
+        83.2,
+        83.2,
+        83.3,
+        83.2,
+        83.3,
+        83,
+        84.1,
+        82.3,
+        83.2,
+        83.3,
+        83.2
+      ],
+      "jpeg_ms": 1146.41,
+      "input_sha256": "10f56c503696bf3d1cb1cec5d545a310de42b62a94b1eeddf3cbd962efe441dd",
+      "median_edit_ms": 83.2
+    },
+    "48": {
+      "open_ms": 499.3,
+      "backend": "WebGPU",
+      "stock": "Portrait 400",
+      "dimensions": "8484 \u00d7 5656",
+      "edits_ms": [
+        233.3,
+        233.5,
+        232.7,
+        250.2,
+        233.4,
+        233.5,
+        232.9,
+        234,
+        232.3,
+        233.7,
+        233.8,
+        233.2
+      ],
+      "jpeg_ms": 1983.94,
+      "input_sha256": "65b4363fae0787a471c626a56f3ca5cad8c73c8816527c36b8087462e32a30e9",
+      "median_edit_ms": 233.45
+    }
+  }
+}

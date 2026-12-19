@@ -16,7 +16,14 @@ export async function createEngine() {
   const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}) ??
                 await navigator.gpu.requestAdapter({featureLevel:'compatibility'});
   if (!adapter) throw new Error('No WebGPU adapter is available.');
-  const device=await adapter.requestDevice();
+  // Keep a 48 MP camera frame resident for desktop adjustments when
+  // supported. A higher binding limit alone allocates no device memory.
+  const mobile=/Mobi|iPad|iPhone|Android/i.test(navigator.userAgent||'');
+  const roomy=!mobile&&(navigator.deviceMemory??8)>=8;
+  const bytes=208*1024*1024;
+  const large=roomy&&adapter.limits.maxStorageBufferBindingSize>=bytes&&adapter.limits.maxBufferSize>=bytes;
+  const device=await adapter.requestDevice(large?{requiredLimits:{maxStorageBufferBindingSize:bytes}}:{});
+  const previewBudget=mobile?52e6:large?bytes:100e6;
   try {
     const shader=device.createShaderModule({label:'Silvercellar film',code:film+project+inspect});
     const compilation=await shader.getCompilationInfo();
@@ -36,7 +43,7 @@ export async function createEngine() {
         label:'Film '+entryPoint,layout:pipelineLayout,compute:{module:shader,entryPoint}
       })
     ])));
-    return new Developer(device,layout,pipelines,adapter.info);
+    return new Developer(device,layout,pipelines,adapter.info,previewBudget);
   } catch(error) {
     device.destroy();
     throw error;
@@ -194,7 +201,8 @@ function cacheKey(a) {
 }
 
 class Developer {
-  constructor(device,layout,pipelines,info) {
+  constructor(device,layout,pipelines,info,previewBudget) {
+    this.previewBudget=previewBudget;
     this.device=device;
     this.layout=layout;
     this.pipelines=pipelines;
@@ -315,7 +323,8 @@ class Developer {
   async develop(image,settings,opts={}) {
     const a=await plan(image,settings,opts);
     const srcFactor=Math.max(a.sourceWidth/a.sampledWidth,a.sourceHeight/a.sampledHeight);
-    const maxUpload=Math.min(this.limit,this.mobile?52e6:100e6);
+    // Exports and microscope crops retain the small tiled working set.
+    const maxUpload=Math.min(this.limit,a.preview?this.previewBudget:this.mobile?52e6:100e6);
     const inputBudget=a.sourceWidth*a.sourceHeight*4<=maxUpload ?
       Math.max(a.sampledWidth,a.sampledHeight) : Math.sqrt(maxUpload/4)/srcFactor;
     // Keep shader dispatch duration bounded on coarse, high-area apertures.

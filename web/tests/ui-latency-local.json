@@ -1,0 +1,79 @@
+{
+  "browser": "159.0.4402.55",
+  "url": "http://127.0.0.1:7142/",
+  "viewport": [
+    1440,
+    920
+  ],
+  "cases": {
+    "12": {
+      "open_ms": 197.5,
+      "backend": "WebGPU",
+      "stock": "Portrait 400",
+      "dimensions": "4242 \u00d7 2828",
+      "edits_ms": [
+        66.3,
+        67.6,
+        65.4,
+        66.8,
+        66.6,
+        66.6,
+        66.8,
+        66.3,
+        67,
+        66.8,
+        66.1,
+        67.7
+      ],
+      "jpeg_ms": 827.49,
+      "input_sha256": "d7b075baec66ff7c7c991de09253b91af5a6a11c5bf78c90a5d52c22b089e32b",
+      "median_edit_ms": 66.7
+    },
+    "24": {
+      "open_ms": 280.3,
+      "backend": "WebGPU",
+      "stock": "Portrait 400",
+      "dimensions": "6000 \u00d7 4000",
+      "edits_ms": [
+        66.6,
+        66.7,
+        66.2,
+        66.4,
+        68.6,
+        64.5,
+        66.7,
+        67.1,
+        65.9,
+        66.7,
+        66.3,
+        67.5
+      ],
+      "jpeg_ms": 1103.06,
+      "input_sha256": "10f56c503696bf3d1cb1cec5d545a310de42b62a94b1eeddf3cbd962efe441dd",
+      "median_edit_ms": 66.65
+    },
+    "48": {
+      "open_ms": 443.8,
+      "backend": "WebGPU",
+      "stock": "Portrait 400",
+      "dimensions": "8484 \u00d7 5656",
+      "edits_ms": [
+        66.7,
+        66.5,
+        67.4,
+        65.7,
+        67.7,
+        66,
+        66.7,
+        67.6,
+        65,
+        67.3,
+        66.9,
+        66.2
+      ],
+      "jpeg_ms": 1956.04,
+      "input_sha256": "65b4363fae0787a471c626a56f3ca5cad8c73c8816527c36b8087462e32a30e9",
+      "median_edit_ms": 66.7
+    }
+  }
+}

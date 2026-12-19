@@ -72,9 +72,18 @@ export class Workspace{
   cancel(v){
     clearTimeout(v.timer);clearTimeout(v.regionTimer);
     v.revision++;if(v.renderer)v.renderer.rev++;
-    v.busy=false;v.loading=null;v.pending=false;
+    v.busy=false;v.loading=null;v.pending=false;v.nextEdit=false;
   }
   options(v){return {negative:this.negative,layer:this.cam.layer>=0&&!this.catalog.stocks[v.settings.stock].mono?this.cam.layer:-1};}
+  edit(index){
+    const v=this.views[index];
+    // Present completed GPU work while dragging. Coalesce intermediate
+    // requests into one latest state instead of waiting for the drag to end.
+    if(v.renderer?.backend==='WebGPU'){
+      if(v.busy){v.nextEdit=true;return;}
+      this.render(index);
+    }else this.render(index,180);
+  }
   render(index,debounce=0){
     for(const v of this.visible()){
       if(index!==undefined&&index!==v.id) continue;
@@ -101,7 +110,10 @@ export class Workspace{
             v.busy=false;this.failed(e);
             v.renderer?.close();v.renderer=null;
           }
-        }finally{this.progress();}
+        }finally{
+          if(rev===v.revision&&v.nextEdit&&v.renderer)this.render(v.id);
+          this.progress();
+        }
       },debounce);
     }
     this.progress();

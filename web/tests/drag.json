@@ -1,0 +1,26 @@
+{
+  "backend": "WebGPU",
+  "dimensions": "8484 × 5656",
+  "soloInputToCanvasMs": [
+    46,
+    36.6,
+    50.3,
+    36.2,
+    36.8,
+    50.1,
+    49.4,
+    36.8
+  ],
+  "inputs": 90,
+  "previewsDuringDrag": 43,
+  "durationMs": 1499.7,
+  "finalInputToLastDrawMs": 67.5,
+  "scaledReset": {
+    "peak": 1,
+    "count": 66
+  },
+  "changed": true,
+  "reset": true,
+  "replayed": true,
+  "scaledReplay": true
+}

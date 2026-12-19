@@ -3,7 +3,7 @@
   "userAgent": "Silvercellar desktop validation Mobi",
   "vendor": "nvidia",
   "architecture": "blackwell",
-  "init_ms": 417.69999999925494,
+  "init_ms": 344.80000000074506,
   "inputs": "Deterministic synthetic 8-bit RGBA gradient with slanted edges",
   "cases": [
     {
@@ -169,7 +169,7 @@
     "silvercellar/engine.py": "f11f5a59ba2801350b3e4b62ee01eed993abaff957f07ac9c90706aa8fbf9fe3",
     "silvercellar/darkroom.py": "7a052827ffce78a29e439f1efbbfe2e8fbbeae15bf2c8282a3462b676158d5a9",
     "silvercellar/scan.py": "798ee0fce3d4dba0c35137c4b47f1b327b770a17612ba7f0a23035e68eced1af",
-    "web/engine/index.js": "b278b663c8403e3381ed585c27aec0c267f74eec534281efb8caa6f7f1b948f2",
+    "web/engine/index.js": "5534337324634635fe5bd6bf876cdcf10ab8ebd664578f7747c0cb6052d84a56",
     "web/engine/film.js": "2eda0804ca41db54a1425377ac29c03a5b0ad5448238c2f599ba9205f0fdc443"
   }
 }
