@@ -18,6 +18,7 @@ Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silve
 - [x] Bound grazing rays and picks to the navigator prism. Reject obsolete software frames. Measure [fractional scaling](../validation/strata-hidpi.json) and an [oversized 4K viewport](../validation/strata-4k.json).
 - [x] Track profile provenance and compare the slide simulations against two [held-out granularity targets](STRATA_SCIENCE.md).
 - [x] Exercise both Windows distributions, verify the packaged filter and inspect the [recorded results](STRATA_QA.md).
+- [x] Verify the published installer offline in a [fresh Windows Server container](strata-offline.json), including software graphics and removal.
 
 ## Open evidence gaps
 

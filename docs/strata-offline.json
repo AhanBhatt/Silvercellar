@@ -1,0 +1,68 @@
+{
+  "run": "https://github.com/AhanBhatt/Silvercellar/actions/runs/50516648656",
+  "tag": "v2.1.1",
+  "revision": "780d8a0bdfc2edc92a7f19f107c83d8cc7206bf7",
+  "image": "mcr.microsoft.com/windows/server@sha256:93adeed1829da253ce765d5588938ee522039fdba965194c0c2105fce14976a8",
+  "verification": {
+    "os": "10.0.20348.0",
+    "installerSha256": "41cbfa4263e2f8f03e74e7f14512d8a87cc95636bb0a2cdc2e7539109293c56a",
+    "offline": true,
+    "noDeveloperPython": true,
+    "installed": true,
+    "smoke": true,
+    "uninstalled": true
+  },
+  "application": {
+    "codecs": [
+      "0.26.1",
+      "1.8.1"
+    ],
+    "device": "1800 \u00d7 1200    \u00b7    35mm    \u00b7    CPU",
+    "strata_sites": 18432,
+    "strata_device": "CPU",
+    "native_grid": true,
+    "strata_views": [
+      "grains",
+      "section",
+      "light",
+      "compare",
+      "photo",
+      "1:1"
+    ],
+    "exports": {
+      "jpeg": "done",
+      "tiff16": "done",
+      "tiff32": "done",
+      "png": "done",
+      "original": "done"
+    },
+    "reopened": true,
+    "additional": {
+      "stocks": 53,
+      "suggestions": 5,
+      "opencv": "5.1.0",
+      "pyav": "19.1.0",
+      "frames": 3,
+      "exr": true,
+      "recipe": true,
+      "subject": true
+    },
+    "passed": true
+  },
+  "artifact_sha256": {
+    "comparison.png": "daa9cf2520120bda4cdbbfba070324b112183de5e5beea3e1b125f357ab1535f",
+    "contact.png": "cde0879a3998d291d71fe85569cc2dedffc1cb88eddffac0172f2523b358f84c",
+    "darkroom.png": "c1a7197d4c4c07de4a9b9a10c870184e31ba38eaa8b96519fc5247f4640b6f95",
+    "image.txt": "1d0b1d644521a5e9de1b78b83a0eb8b0ccf8795ca77439e28dcbc08b48764951",
+    "light.png": "f4d06e871220b6da25d98e369c95bce0f711c42be033857d728f5a5908c77fbf",
+    "native.png": "b527906ac4f9013460404622ee897eab578defc9ced2ce47ffaa92a487450516",
+    "queue.png": "6122d5c5984c6a5fa253a52258276ea32cbdfed0c13209ef69112797c1179e80",
+    "scope.png": "1a213dfc4a1ba52123324fceedd790ba977c6f5495c42b82ee2bb145ce47e244",
+    "section.png": "068ecf6aa8afb2f24254f67eafe75be5782ee8d6a68287c490a03374382ad3ea",
+    "smoke.json": "94cd0acfd39f1e799437f929f3d098014a3115fb4c4a4405468178970f19186a",
+    "split.png": "39efe3dc4a806b166996926a711156d4a466507f903cd2991a98b1d7d5a7a66b",
+    "strip.png": "405ca83ef243fed5f0c3a72b6de22f61bddda64369fb3686e1f22fd1c5ecb0a4",
+    "table.png": "2db47b7f697a2b0a247aaeebd9f2829c4acb310ef12b40b3f0cf9a2b26bb5a90",
+    "verification.json": "dd06b9b4750bf2b964bdb66faa1786d836e701910784bbfe26d677f87eb17178"
+  }
+}
