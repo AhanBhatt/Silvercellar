@@ -21,7 +21,7 @@ The TIFF crops touch the upper-left and lower-right boundaries and straddle the 
 
 The report hashes the bundled photographs as files. The generated wedge uses a hash of the decoded linear RGB samples in little-endian float32 order to exclude changing TIFF timestamps.
 
-A separate regression removes exactly one developed site. The difference in its source pixel must agree with the inspector's channel densities and transmission factors. These describe the change in the negative. The appearance after printing, scanning, masks and display transforms can change nonlinearly. The three TIFF cases exercise the neutral scanner and default postprocessing. They do not cover every edit combination.
+A separate regression removes exactly one developed site. The difference in its source pixel must agree with the inspector's channel densities and transmission factors. These describe the change in the negative. The appearance after printing, scanning, masks and display transforms can change nonlinearly. The three TIFF cases exercise the neutral scanner and default postprocessing. The [scanner test](EMULSION.md) also checks 49 windows against seven full exports with paper, projection, masks and spatial effects. These experiments do not cover every edit combination.
 
 ## What a site represents
 

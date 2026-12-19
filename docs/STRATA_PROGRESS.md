@@ -17,6 +17,7 @@ Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silve
 - [x] Align the print effects, scanner guard area and full-precision site coordinates. Compare [49 windows against seven TIFFs](../validation/strata_windows.json).
 - [x] Bound grazing rays and picks to the navigator prism. Reject obsolete software frames. Measure [fractional scaling](../validation/strata-hidpi.json) and an [oversized 4K viewport](../validation/strata-4k.json).
 - [x] Track profile provenance and compare the slide simulations against two [held-out granularity targets](STRATA_SCIENCE.md).
+- [x] Exercise both Windows distributions, verify the packaged filter and inspect the [recorded results](STRATA_QA.md).
 
 ## Open evidence gaps
 

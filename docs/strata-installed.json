@@ -6,12 +6,14 @@
   "device": "1800 \u00d7 1200    \u00b7    35mm    \u00b7    CUDA",
   "strata_sites": 18432,
   "strata_device": "OpenGL \u00b7 NVIDIA GeForce RTX 5070 Laptop GPU/PCIe/SSE2",
+  "native_grid": true,
   "strata_views": [
     "grains",
     "section",
     "light",
     "compare",
-    "photo"
+    "photo",
+    "1:1"
   ],
   "exports": {
     "jpeg": "done",
