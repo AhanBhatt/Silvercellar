@@ -173,3 +173,33 @@ def test_inverted_scan_retains_photo_only(workspace):
     w.change(Settings(invert=True,seed=4))
     wait(lambda:p.field is not None and p.field.settings.invert and not p.overview.isNull())
     assert p.flat and p.batch is None and not p.surface.isVisible()
+
+def test_selected_address_survives_development_and_compare(workspace):
+    w = workspace()
+    s = w.strata
+    p,b = s.panes
+    s.appearance.pick(1)
+    pos = p.rect().center()
+    for i in range(96):
+        q = pos + QPoint(2*i,i)
+        if p.surface.pick(q.x(),q.y())>=0:
+            QTest.mouseClick(p,Qt.LeftButton,pos=q)
+            break
+    wait(lambda:s.reading.isVisible())
+    address,marker = p.selected_id,p.selection.copy()
+    reading = s.reading.text()
+    w.dual.click()
+    wait(lambda:b.batch is not None and not b.pending)
+    assert s.reading.isVisible() and s.reading.text()==reading
+    s.recipes[0].knobs[0].setValue(.75)
+    wait(lambda:p.field and p.field.settings.exposure==.75 and s.reading.isVisible() and not p.pending)
+    assert p.selected_id==address and p.selected>=0
+    assert reading!=s.reading.text() and "RGB" in s.reading.text()
+    np.testing.assert_array_equal(marker,p.selection)
+    w.dual.click()
+    assert s.reading.isVisible()
+    s.actual.click()
+    wait(lambda:p.detail is not None and not p.pending)
+    assert p.selected_id==address and s.reading.isVisible()
+    s.actual.click()
+    assert p.selected_id==address and not p.flat

@@ -85,6 +85,9 @@ class Strata(QWidget):
         self.camera = Camera()
         self.key = self.other = None
         self.saved = host.catalog.get("strata",{})
+        self.bookmarks = host.catalog.get("strata_positions",{})
+        if "key" in self.saved:
+            self.bookmarks.setdefault(str(self.saved["key"]),self.saved)
         self.active = 0
         self.comparing = False
         self.scientific = False
@@ -122,6 +125,9 @@ class Strata(QWidget):
         heading = box(margin=(16,8,12,6))
         heading.addWidget(label("Strata","title"))
         heading.addWidget(label("EMULSION","kicker"),1)
+        self.actual = button("1:1",action=self.native_view,style="choice",toggle=True,
+                             tip="Photo at one export pixel per display pixel. Click again to return.")
+        heading.addWidget(self.actual)
         heading.addWidget(button("","rotate-ccw",self.reset,"Reset camera and cuts  ·  R"))
         body.addLayout(heading)
         scroller = self.scroller = QScrollArea()
@@ -193,26 +199,37 @@ class Strata(QWidget):
             self.camera = Camera()
             self.key = key
             self.other = None
-            if self.saved.get("key")==key:
+            self.saved = self.bookmarks.get(str(key),{})
+            if self.saved.get("key")==key and key is not None:
                 self.camera.xy = np.array(self.saved["xy"],float)
                 self.camera.pitch = self.saved["pitch"]
                 self.camera.depth = self.saved["depth"]
                 self.camera.fitted = self.saved["fit"]
                 self.camera.rotations = {k:np.array(v) for k,v in self.saved["angles"].items()}
                 self.camera.mode = self.saved["mode"]
+                self.camera.native_from = self.saved.get("native_from")
         self.host.modes.select(MODES.index(self.camera.mode))
         self.recipes[0].load(self.host.settings)
 
     def end(self,closing=False):
         self.cancel_zoom()
+        self.active = 0
         self.resize_later.stop()
         self.redraw.stop()
         cam = self.camera
         if self.key is not None:
             self.saved = dict(key=self.key,xy=cam.xy.tolist(),pitch=cam.pitch,depth=cam.depth,
                               fit=cam.fitted,angles={k:v.tolist() for k,v in cam.rotations.items()},
-                              mode=cam.mode)
+                              mode=cam.mode,native_from=cam.native_from)
+            # Keep v2.1.0's last-frame slot for compatibility and use a
+            # separate bounded history for returning to earlier negatives.
             self.host.catalog.set("strata",self.saved)
+            address = str(self.key)
+            self.bookmarks.pop(address,None)
+            self.bookmarks[address] = self.saved
+            while len(self.bookmarks)>32:
+                del self.bookmarks[next(iter(self.bookmarks))]
+            self.host.catalog.set("strata_positions",self.bookmarks)
         for pane in self.panes:
             pane.clear(closing)
         self.reading.hide()
@@ -220,14 +237,14 @@ class Strata(QWidget):
     def bind(self,image,settings,ev,overview):
         self.recipes[0].load(settings)
         self.panes[0].bind(image,settings,ev,overview)
-        self.active = 0
-        self.reading.hide()
         if self.comparing:
             self.reference(self.other)
         self.resized()
 
     def compare(self,value):
-        self.active = 0
+        if not value and self.active==1:
+            self.active = 0
+            self.reading.hide()
         self.comparing = value
         self.panes[1].setVisible(value)
         self.recipes[1].setVisible(value)
@@ -235,7 +252,6 @@ class Strata(QWidget):
             self.reference(self.other)
         else:
             self.panes[1].clear()
-            self.reading.hide()
         self.resized()
 
     def reference(self,s):
@@ -247,13 +263,12 @@ class Strata(QWidget):
         self.other = replace(s,seed=f.settings.seed,format=f.settings.format)
         self.recipes[1].load(self.other)
         self.panes[1].bind(f.image,self.other,f.meter_ev)
-        self.reading.hide()
         self.refresh()
 
     def set_mode(self,i):
         self.cancel_zoom()
         self.camera.mode = MODES[i]
-        if i==3 or self.panes[self.active].selected_id is None:
+        if i==3 or self.panes[self.active].selection is None:
             for v in self.panes:
                 v.deselect()
             self.reading.hide()
@@ -293,8 +308,30 @@ class Strata(QWidget):
             value *= f.thickness
         self.tracks[key][1].setText(f"{value:.2f} µm")
 
+    def native_view(self):
+        # Pixel sampling is independent of the inspection orientation and
+        # of the display's logical scale. Do not round the camera target.
+        pane = self.panes[0]
+        cam = self.camera
+        self.cancel_zoom()
+        if pane.field is None:
+            self.actual.setChecked(False)
+            return
+        if cam.native_from is None:
+            if self.panes[self.active].selection is None:
+                self.reading.hide()
+            cam.native_from = [cam.mode,cam.pitch,cam.fitted]
+            cam.mode,cam.fitted = "photo",False
+        else:
+            cam.mode,cam.pitch,fitted = cam.native_from
+            cam.fitted = fitted and np.all(cam.xy==.5).item()
+            cam.native_from = None
+        self.host.modes.select(MODES.index(cam.mode))
+        self.resized()
+
     def reset(self):
         self.cancel_zoom()
+        self.camera.native_from = None
         self.camera.reset_angles()
         for pane in self.panes:
             pane.deselect()
@@ -363,6 +400,10 @@ class Strata(QWidget):
         return False
 
     def refresh(self):
+        native = self.camera.native_from is not None
+        if native and self.panes[0].field:
+            self.camera.pitch = self.panes[0].field.pitch*self.panes[0].devicePixelRatioF()
+        self.actual.setChecked(native)
         for v in self.panes:
             v.refresh()
         if not self.redraw.isActive():
@@ -380,7 +421,7 @@ class Strata(QWidget):
         row = min(round(f.height/f.pitch)-1,int(y/f.pitch))
         self.position.setText(f"px  {column}, {row}    ·    {cam.pitch:.3g} µm/px")
         self.position.setToolTip(f"Film center   {x:.3f}, {y:.3f}, {z:.3f} µm\nMagnification uses logical screen DPI.")
-        self.guide.setText(("Drag to pan   ·   Double-click to resolve   ·   Scroll to zoom" if view.flat
+        self.guide.setText(("Drag to pan   ·   Click for RGB   ·   Double-click to resolve   ·   Scroll to zoom" if view.flat
                             else GUIDE if view.width()>560 or self.comparing else "Drag to orbit  ·  Shift to pan  ·  Scroll to zoom"))
         self.device.setText(view.surface.backend if view.surface and not view.flat else
                             "Negative scan  ·  no synthetic grains" if f.settings.invert else "Integrated aperture")
@@ -402,7 +443,7 @@ class Strata(QWidget):
             return
         head = "AB"[pane.index]
         lines = []
-        if info:
+        if info and "state" in info:
             material = ("AgX · pre-fix","Metallic Ag","Dye cloud")[info["state"]]
             layer = "Silver" if pane.field.layers==1 else ("Red","Green","Blue")[info["layer"]]
             lines = [f"{head}   {material}   /   {layer}",
@@ -412,17 +453,23 @@ class Strata(QWidget):
                      "Size  "+" × ".join(f"{2*info[k]:.2f}" for k in ("rx","ry","rz"))+" µm",
                      f"log H {info['exposure']:+.3f}   P {info['probability']:.1%}",
                      f"D {info['density']:.4f}   ΔD/px {info['pixel_delta']:+.5f}"]
+        elif info:
+            lines.append(f"{head}   Pixel  {info['pixel_x']}, {info['pixel_y']}")
         else:
             lines.append(f"{head}   Center ray   /   full film")
-        if not info:
+        if not info or "state" not in info:
             lines.append("D   "+"  ".join(f"{v:.3f}" for v in ray["density"]))
         lines.append("T/base  "+" ".join(f"{v:.1%}" for v in ray["transmission"]))
+        if "positive" in ray:
+            lines.append("RGB  "+"  ".join(f"{v:.4f}" for v in ray["positive"]))
         self.reading.setText("\n".join(lines))
         tip = ("Full axes in µm. D is the central density contribution. ΔD/px is the signed grain increment over the source pixel.\n"
                "T/base is RGB transmission relative to the film base, along the film normal before display cuts.\n"
                "The full-film probe uses a source-pixel aperture. Transmission above 100% can occur in the fitted model.\n"
                "The volume shows only developed material. The probe includes smooth density and grain fluctuations.")
         if info:
+            tip += "\nRGB is the developed linear float value before the monitor transform."
+        if info and "state" in info:
             tip += (f"\nFrame seed {pane.field.settings.seed}   ·   Pixel {info['pixel_x']}, {info['pixel_y']}"
                     "\nΔD (RGB)  "+"  ".join(f"{d:+.6f}" for d in info["pixel_delta_rgb"]))
         self.reading.setToolTip(tip)

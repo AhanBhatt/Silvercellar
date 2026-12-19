@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import numpy as np
-from PySide6.QtCore import Qt, QTimer, QRectF, QPointF
+from PySide6.QtCore import QEvent, Qt, QTimer, QRectF, QPointF
 from PySide6.QtGui import QImage, QPainter, QPen, QColor, QPolygonF
 from PySide6.QtWidgets import QWidget
 
@@ -30,13 +30,26 @@ def _tiles(emit, stop, cache, field, job):
         emit("batch", (job, batch))
 
 
-def _probe(emit, stop, field, row, x, y):
+def _probe(emit, stop, field, row, x, y, pixel=None):
     info = field.inspect(row) if row is not None else None
+    if pixel is not None:
+        info = dict(pixel_x=pixel[0],pixel_y=pixel[1])
     if info:
         # Match the containing export pixel used for the displayed ΔD.
         x,y = ((info[k]+.5)*field.pitch for k in ("pixel_x","pixel_y"))
     if not stop.is_set():
-        emit("probe", (info, field.ray(x, y,views=False)))
+        emit("probe", (info, field.ray(x, y,views=info is not None)))
+
+
+def _reprobe(emit, stop, field, address, x, y):
+    # Refresh the same site after an exposure / development edit. This also
+    # works while a selected address lies outside the current tile batch.
+    layer,i,j = address
+    r = field.cell
+    rows = field.tile(x-r,y-r,x+r,y+r)
+    hit = rows[(rows["layer"]==layer)&(rows["cell_x"]==i)&(rows["cell_y"]==j)]
+    if len(hit) and not stop.is_set():
+        _probe(emit,stop,field,hit[0],x,y)
 
 
 def _point(rect, xy):
@@ -141,6 +154,9 @@ class Overlay(QWidget):
             tip = v.issue
         elif f.settings.invert:
             tip = "Inverted scan  ·  emulsion unknown"
+        elif cam.native_from is not None and v.flat:
+            tip = ("1:1  ·  resolving…" if v.pending else
+                   "1:1  ·  record transmission" if v.layer>=0 else "1:1  ·  export pixels")
         elif f.settings.grain==0:
             tip = "Grain off  ·  zero contribution"
         elif v.pending:
@@ -182,8 +198,16 @@ class Overlay(QWidget):
             # The picked site's physical position survives photo / volume switching.
             p.setPen(QPen(QColor(GOLD),1.5))
             p.setBrush(Qt.NoBrush)
-            rel = (v.selection-cam.center(f)[:2])/cam.pitch
-            p.drawEllipse(QPointF(w/2+rel[0],h/2+rel[1]),8,8)
+            origin = v.frame_rect().topLeft()
+            center = origin+QPointF(*(v.selection/cam.pitch))
+            p.drawEllipse(center,8,8)
+            step = f.pitch/cam.pitch
+            if step>=10:
+                # The square is the source-pixel aperture. The ring marks
+                # the physical location of the selected grain within it.
+                i,j = np.floor(v.selection/f.pitch)
+                p.setPen(QPen(QColor("#c0ffcc89"),1,Qt.DashLine))
+                p.drawRect(QRectF(origin.x()+i*step,origin.y()+j*step,step,step))
         if cam.mode=="light" and not v.flat:
             p.setPen(QPen(QColor("#bc121212"),3))
             p.setBrush(Qt.NoBrush)
@@ -260,8 +284,24 @@ class Pane(QWidget):
     def bind(self, image, settings, ev, overview=None):
         if self.field and self.field.image is image and self.field.settings==settings and self.field.meter_ev==ev:
             return
+        old = self.field
+        same_grid = (old is not None and old.image is image and old.settings.format==settings.format)
+        selected = self.selection if same_grid else None
+        address = self.selected_id
+        if address is not None and (not same_grid or old.settings.stock!=settings.stock or
+                                    old.settings.seed!=settings.seed or settings.invert):
+            selected = None
         self.clear()
         self.field = Field(image,settings,meter_ev=ev)
+        if self.index==self.scope.active:
+            self.scope.reading.hide()
+        if selected is not None:
+            self.selection,self.selected_id = selected,address
+            if address is not None:
+                self.probe.submit(_reprobe,self.field,address,*selected)
+            else:
+                pixel = tuple(np.floor(selected/self.field.pitch).astype(int))
+                self.probe.submit(_probe,self.field,None,*selected,pixel)
         if overview is not None:
             self.overview = overview
         else:
@@ -291,6 +331,10 @@ class Pane(QWidget):
         if ticket != lane.ticket or self.field is None:
             return False
         if topic=="error":
+            if lane is self.photo:
+                self.resolve_key = None
+            if lane is self.tiles:
+                self.requested = None
             self.issue = payload
             self.pending = False
             self.hud.update()
@@ -330,7 +374,8 @@ class Pane(QWidget):
     def receive_probe(self,event):
         if self.accept(self.probe,event):
             info,ray = event[2]
-            if info is not None or (self.scope.camera.mode=="light" and not self.flat):
+            if info is not None or (self.scope.camera.mode=="light" and not self.flat
+                                    and self.selection is None):
                 self.scope.measure(self,info,ray)
 
     def refresh(self):
@@ -338,16 +383,19 @@ class Pane(QWidget):
             return
         cam = self.scope.camera
         if self.flat:
-            if cam.mode=="light" and self.scope.active==self.index and self.selected_id is None:
+            if cam.mode=="light" and self.scope.active==self.index and self.selection is None:
                 self.scope.reading.hide()
             if self.requested is not None:
                 self.pending = False
-                if self.selected_id is None:
+                if self.selection is None:
                     self.probe.stop()
                 self.tiles.stop()
                 self.requested = None
             if self.surface:
                 self.surface.hide()
+            if cam.native_from is not None:
+                _,region = cam.pixel_grid(self.field,self.width(),self.height(),self.devicePixelRatioF())
+                self.pending = self.detail is None or self.detail[:2]!=(region,self.layer)
             self.update()
             self.hud.update()
             self.wakeup.start(60)
@@ -370,7 +418,9 @@ class Pane(QWidget):
                 else:
                     self.tiles.stop()
             self.present()
-            if cam.mode=="light" and self.selected_id is None:
+            if cam.mode=="light" and self.selection is None and self.scope.active==self.index:
+                self.probe.stop()
+                self.scope.reading.hide()
                 self.wakeup.start(85)
 
     def present(self):
@@ -389,21 +439,33 @@ class Pane(QWidget):
             return
         cam,f = self.scope.camera,self.field
         if self.flat and not self.overview.isNull():
-            if self.layer<0 and cam.pitch>=f.width/self.overview.width():
+            if cam.native_from is None and self.layer<0 and cam.pitch>=f.width/self.overview.width():
                 self.pending = False
                 self.detail = self.resolve_key = None
                 self.photo.stop()
                 self.update()
                 self.hud.update()
             else:
-                region = (*cam.xy,self.width(),self.height(),cam.pitch)
+                if cam.native_from is None:
+                    region = (*cam.xy,self.width(),self.height(),cam.pitch)
+                else:
+                    _,region = cam.pixel_grid(f,self.width(),self.height(),self.devicePixelRatioF())
                 if self.resolve_key!=(region,self.layer):
                     self.resolve_key = (region,self.layer)
                     self.pending = True
                     self.hud.update()
                     self.photo.submit(_render,f,region,self.layer)
-        elif cam.mode=="light" and not self.flat and self.selected_id is None:
+        elif (cam.mode=="light" and not self.flat and self.selection is None
+              and self.scope.active==self.index):
             self.probe.submit(_probe,f,None,*cam.center(f)[:2])
+
+    def frame_rect(self):
+        cam,f = self.scope.camera,self.field
+        w,h = f.width/cam.pitch,f.height/cam.pitch
+        if cam.native_from is not None:
+            origin,_ = cam.pixel_grid(f,self.width(),self.height(),self.devicePixelRatioF())
+            return QRectF(*origin,w,h)
+        return QRectF(self.width()/2-w*cam.xy[0],self.height()/2-h*cam.xy[1],w,h)
 
     def paintEvent(self, _):
         f = self.field
@@ -411,8 +473,8 @@ class Pane(QWidget):
         p.fillRect(self.rect(),QColor("#101113"))
         if f and not self.overview.isNull():
             cam = self.scope.camera
-            w,h = f.width/cam.pitch,f.height/cam.pitch
-            frame = QRectF(self.width()/2-w*cam.xy[0],self.height()/2-h*cam.xy[1],w,h)
+            frame = self.frame_rect()
+            w,h = frame.width(),frame.height()
             p.setRenderHint(QPainter.SmoothPixmapTransform, True)
             p.setClipRect(frame.intersected(QRectF(self.rect())))
             # Only blit the visible overview fragment, even at extreme zoom.
@@ -425,8 +487,15 @@ class Pane(QWidget):
                 (x,y,n,m,pitch),_,image = self.detail
                 target = QRectF(0,0,n*pitch/cam.pitch,m*pitch/cam.pitch)
                 target.moveCenter(_point(frame,(x,y)))
+                if cam.native_from is not None and pitch==f.pitch:
+                    p.setRenderHint(QPainter.SmoothPixmapTransform, False)
                 p.drawImage(target,image)
         p.end()
+
+    def event(self,event):
+        if event.type()==QEvent.DevicePixelRatioChange and self.field:
+            self.scope.resize_later.start(0)
+        return super().event(event)
 
     def resizeEvent(self,e):
         self.hud.setGeometry(self.rect())
@@ -461,9 +530,27 @@ class Pane(QWidget):
     def mouseReleaseEvent(self,e):
         self.setCursor(Qt.OpenHandCursor)
         if (self.drag is not None and (self.drag-e.position()).manhattanLength()<3 and
-                e.button()==Qt.LeftButton and not self.flat and self.batch is not None):
-            self.pick(e.position())
+                e.button()==Qt.LeftButton and self.field is not None):
+            if self.flat:
+                self.pick_pixel(e.position())
+            elif self.batch is not None:
+                self.pick(e.position())
         self.drag = None
+
+    def pick_pixel(self,pos):
+        rect,f = self.frame_rect(),self.field
+        self.scope.active = self.index
+        for pane in self.scope.panes:
+            pane.deselect()
+        self.scope.measure(self,None,None)
+        if not rect.contains(pos):
+            return
+        step = f.pitch/self.scope.camera.pitch
+        pixel = (min(round(f.width/f.pitch)-1,math.floor((pos.x()-rect.x())/step)),
+                 min(round(f.height/f.pitch)-1,math.floor((pos.y()-rect.y())/step)))
+        self.selection = (np.array(pixel)+.5)*f.pitch
+        self.probe.submit(_probe,f,None,*self.selection,pixel)
+        self.hud.update()
 
     def deselect(self):
         self.selected = -1
@@ -493,6 +580,7 @@ class Pane(QWidget):
         self.present()
 
     def mouseDoubleClickEvent(self,e):
+        self.drag = None
         if self.field:
             d = e.position()-QPointF(self.width()/2,self.height()/2)
             cam = self.scope.camera

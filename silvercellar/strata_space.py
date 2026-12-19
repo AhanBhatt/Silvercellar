@@ -30,6 +30,7 @@ class Camera:
         self.pitch = .085
         self.mode = "grains"
         self.fitted = False
+        self.native_from = None
         self.reset_angles()
 
     def reset_angles(self):
@@ -66,12 +67,14 @@ class Camera:
         return max(field.width/max(w-30, 1), field.height/max(h-30, 1))
 
     def fit(self, field, w, h):
+        self.native_from = None
         self.pitch = self.fit_pitch(field, w, h)
         self.xy[:] = .5
         self.depth = .5
         self.fitted = True
 
     def zoom(self, factor, field, w, h, dx=0., dy=0., rotation=None):
+        self.native_from = None
         old = self.pitch
         step = self.fit_pitch(field, w, h)
         self.pitch = max(.003, min(step, old / max(.001, factor)))
@@ -80,6 +83,22 @@ class Camera:
         else:
             delta = 1.-old/self.pitch
             self.pan(dx*delta, dy*delta, field, rotation)
+
+    def pixel_grid(self, field, width, height, dpr):
+        """Intersection of the sensor grid with the actual device pixels.
+
+        Qt rounds a device extent of N + 0.5 up. The crop origin must also
+        land on an integer pixel. Keep the unsnapped target for the trip back.
+        """
+        def axis(total, center, displayed):
+            pixels = round(total / field.pitch)
+            size = math.floor(displayed*dpr+.5)
+            origin = math.floor(size*.5 - center*pixels + .5)
+            start, end = max(0,-origin), min(pixels,size-origin)
+            return origin, (start+end)*.5/pixels, end-start
+        left,x,w = axis(field.width, self.xy[0], width)
+        top,y,h = axis(field.height, self.xy[1], height)
+        return (left/dpr,top/dpr), (x,y,w,h,field.pitch)
 
     def footprint(self, field, w, h, spread, section, flat, clip=(0.,1.), layer=-1):
         """Intersect the sampled film prism with the four camera edge planes.
@@ -153,7 +172,9 @@ class Plan:
 
 def plan(field, center, pitch, width, height):
     """Padded, world-aligned LOD lattice. Keep the same grid phase on pan."""
-    radius = reach(field,pitch,width,height)
+    # Include sites just outside the physical inspection prism. Their
+    # maximum support radius is 1.89 cells, so they can still cross a cut.
+    radius = reach(field,pitch,width,height) + 2.*field.cell
     stride = 1
     while True:
         step = 32*field.cell*stride
