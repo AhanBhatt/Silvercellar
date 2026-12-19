@@ -175,6 +175,7 @@ class MotionDialog(QDialog):
         row = box(top, margin=(18, 11, 16, 11), gap=12)
         row.addWidget(label("Motion", "title"))
         self.title = label("", "dim")
+        self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         row.addWidget(self.title, 1)
         self.open_btn = button("Open clip", "folder-open", self.choose, style="rim")
         self.project_btn = button("Save project", "save", self.save_project)
@@ -277,6 +278,10 @@ class MotionDialog(QDialog):
         rail.addWidget(self.paper)
         rail.addWidget(rule())
         self.codec = combo("ENCODER", video.CODECS, self.update_options)
+        self.codec.setToolTip(
+            "NVIDIA options use hardware encoding when supported. "
+            "The first three encoders run on the CPU."
+        )
         self.output = combo(
             "OUTPUT", tuple(CURVES[i] for i in (REC709, PQ, HLG)), self.update_options
         )
@@ -328,15 +333,16 @@ class MotionDialog(QDialog):
         self.pause_playback()
         self.number = 0
         self.next_export = None
-        path = Path(path)
         try:
+            path = video.local_path(path)
             if path.suffix.lower() == ".scmotion" or resume:
                 project = json.loads(path.read_text(encoding="utf-8"))
-                self.line = video.Timeline.deserialize(project["timeline"])
-                self.number = int(project["frame"])
-                path = Path(project["path"])
+                line = video.Timeline.deserialize(project["timeline"])
+                number = int(project["frame"])
+                path = video.local_path(project["path"])
                 if resume:
-                    self.next_export = (Path(project["destination"]), project["digest"])
+                    self.next_export = (video.local_path(project["destination"]), project["digest"])
+                self.line, self.number = line, number
             else:
                 self.line = replace(self.line, keys=())
             self.index(path)
@@ -364,12 +370,12 @@ class MotionDialog(QDialog):
         if self.block:
             return
         self.pause_playback()
-        if self.output.currentIndex() and self.codec.currentIndex() == 0:
+        if self.output.currentIndex() and self.codec.currentIndex() in video.EIGHT_BIT:
             self.block = True
             if self.sender() == self.codec:
                 self.output.setCurrentIndex(0)
             else:
-                self.codec.setCurrentIndex(1)
+                self.codec.setCurrentIndex(self.codec.currentIndex() + 1)
             self.block = False
         self.line = replace(
             self.line,
@@ -608,7 +614,10 @@ class MotionDialog(QDialog):
         elif topic == "end":
             self.pause_playback()
         elif topic == "saved":
-            self.checkpoint.unlink(missing_ok=True)
+            try:
+                self.checkpoint.unlink(missing_ok=True)
+            except OSError:
+                pass
             self.set_task("")
             self.status.setText(f"Saved {value}")
         elif topic == "paused":

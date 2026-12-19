@@ -20,6 +20,26 @@ def test_grouped_parameter_interpolation_and_roundtrip():
     assert line.key(12, None).at(12) == base
 
 
+def test_motion_project_validation():
+    line = video.Timeline(Settings())
+    for invalid in (
+        replace(line, codec=8),
+        replace(line, codec=3, output_curve=mc.PQ),
+        replace(line, meter=4),
+        replace(line, base=Settings(stock=10_000)),
+        replace(line, base=Settings(depth_map=r"\\remote\depth.jpg")),
+        line.key(-1, Settings()),
+        line.key(5, Settings(exposure=float("nan"))),
+    ):
+        with pytest.raises(ValueError):
+            video.Timeline.deserialize(invalid.serialize())
+    with pytest.raises(ValueError):
+        video.analyze("https://example.invalid/clip.mp4")
+    for codec in (3, 4):
+        hardware = replace(line, codec=codec)
+        assert video.Timeline.deserialize(hardware.serialize()) == hardware
+
+
 @pytest.mark.parametrize("code", range(7))
 def test_transfer_round_trip(code):
     values = np.linspace(0.01, 0.79, 33, dtype=np.float32)

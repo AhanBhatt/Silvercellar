@@ -30,6 +30,11 @@ def test_motion_project_edit_and_export(tmp_path):
 
     try:
         wait(lambda: not w.screen.image.isNull())
+        w.codec.setCurrentIndex(3)
+        w.output.setCurrentIndex(1)
+        assert w.line.codec == 4 and w.line.output_curve == 3
+        w.codec.setCurrentIndex(0)
+        assert w.line.output_curve == 0
         w.toggle_key()
         w.seek(6)
         w.edit(exposure=0.75)

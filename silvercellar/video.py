@@ -19,7 +19,7 @@ from av.video.reformatter import VideoReformatter
 import numpy as np
 
 from .catalog import atomic_output
-from .model import Settings
+from .model import Settings, STOCKS
 from .motion_color import (
     REC709,
     SRGB,
@@ -36,7 +36,15 @@ from .motion_color import (
 from . import engine
 
 INPUTS = (".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".mts", ".m2ts", ".mxf")
-CODECS = ("H.264  ·  8-bit", "HEVC  ·  10-bit", "ProRes 422 HQ  ·  10-bit")
+CODECS = (
+    "H.264  ·  8-bit",
+    "HEVC  ·  10-bit",
+    "ProRes 422 HQ  ·  10-bit",
+    "H.264  ·  NVIDIA 8-bit",
+    "HEVC  ·  NVIDIA 10-bit",
+)
+ENCODERS = ("libx264", "libx265", "prores_ks", "h264_nvenc", "hevc_nvenc")
+EIGHT_BIT = (0, 3)
 METERING = ("Per shot", "Lock to first frame", "Manual")
 FIELDS = ("exposure", "wb", "push", "halation", "grain", "contrast", "balance")
 CHUNK = 24
@@ -105,7 +113,36 @@ class Timeline:
         values = dict(data)
         values["base"] = Settings.load(values["base"])
         values["keys"] = tuple((int(n), Settings.load(s)) for n, s in data["keys"])
-        return cls(**values)
+        line = cls(**values)
+        if (
+            line.input_curve not in range(-1, LOGC + 1)
+            or line.output_curve not in (REC709, PQ, HLG)
+            or line.codec not in range(len(CODECS))
+            or line.meter not in range(len(METERING))
+            or (line.codec in EIGHT_BIT and line.output_curve != REC709)
+            or not all(type(i) is int for i in (line.input_curve, line.output_curve, line.codec, line.meter))
+        ):
+            raise ValueError("Invalid motion project settings.")
+        last = -1
+        for index, _ in line.keys:
+            if index <= last:
+                raise ValueError("Invalid keyframe order.")
+            last = index
+        for settings in (line.base, *(s for _, s in line.keys)):
+            if type(settings.stock) is not int or settings.stock not in range(len(STOCKS)):
+                raise ValueError("This project uses an unavailable film.")
+            if not all(np.isfinite(getattr(settings, name)) for name in FIELDS):
+                raise ValueError("Invalid numeric setting.")
+            for path in (settings.double_path, settings.depth_map):
+                if path:
+                    local_path(path)
+        return line
+
+
+def local_path(path):
+    if str(path).startswith(("\\\\", "//")) or "://" in str(path):
+        raise ValueError("Select a clip or project on a local drive.")
+    return Path(path)
 
 
 def _read(path):
@@ -267,7 +304,7 @@ class Clip:
 
 def analyze(path, input_curve=-1, progress=None, cancel=None):
     """Build an exact frame index, estimate hard cuts and freeze each shot's meter."""
-    path = Path(path).resolve()
+    path = local_path(path).resolve()
     pts = []
     meters = []
     cuts = [0]
@@ -347,10 +384,10 @@ def analyze(path, input_curve=-1, progress=None, cancel=None):
 
 
 def _encode_format(out, clip, line):
-    codec = ("libx264", "libx265", "prores_ks")[line.codec]
+    codec = ENCODERS[line.codec]
     stream = out.add_stream(codec, rate=clip.rate)
     stream.cctx.width, stream.cctx.height = clip.size
-    stream.cctx.pix_fmt = ("yuv420p", "yuv420p10le", "yuv422p10le")[line.codec]
+    stream.cctx.pix_fmt = ("yuv420p", "yuv420p10le", "yuv422p10le", "yuv420p", "p010le")[line.codec]
     cc = stream.codec_context
     cc.time_base = clip.time_base
     cc.color_range = 1
@@ -372,8 +409,22 @@ def _encode_format(out, clip, line):
             "x265-params": "bframes=0:open-gop=0:pools=4:log-level=error",
         }
         cc.codec_tag = "hvc1"
-    else:
+    elif line.codec == 2:
         stream.cctx.options = {"profile": "3", "vendor": "apl0"}
+    else:
+        cc.options = {
+            "preset": "p5", "tune": "hq", "rc": "vbr", "cq": "16",
+            "b": "0", "bf": "0", "forced-idr": "1",
+        }
+        if line.codec == 4:
+            cc.codec_tag = "hvc1"
+        try:
+            cc.open()
+        except av.FFmpegError as exc:
+            raise RuntimeError(
+                "NVIDIA encoding is unavailable for this clip. "
+                "Choose a software H.264 or HEVC encoder."
+            ) from exc
     return stream
 
 
@@ -473,7 +524,7 @@ def _mux(path, parts, clip, line, cancel):
                 return
             if direct:
                 for packet in source.demux(audio):
-                    if packet.dts is None:
+                    if packet.dts is None or packet.pts is None:
                         continue
                     offset = round(origin / packet.time_base)
                     packet.pts -= offset
@@ -501,14 +552,14 @@ def _mux(path, parts, clip, line, cancel):
 
 def export(clip, line, destination, progress=None, cancel=None, chunk_size=CHUNK):
     """Resume complete verified segments, preserving incomplete jobs on cancellation."""
-    destination = Path(destination).resolve()
+    destination = local_path(destination).resolve()
     if destination.suffix.lower() != line.extension:
         raise ValueError("Output filename must end with " + line.extension)
     if destination == clip.path:
         raise ValueError("Choose a separate output file")
     if line.input_curve >= 0 and line.input_curve != clip.curve:
         raise ValueError("Reanalyse with the selected input transfer first")
-    if line.codec == 0 and line.output_curve != REC709:
+    if line.codec in EIGHT_BIT and line.output_curve != REC709:
         raise ValueError("Choose HEVC or ProRes for 10-bit HDR output")
     if clip.size[0] % 2 or (clip.size[1] % 2 and line.codec != 2):
         raise ValueError("This codec requires even frame dimensions")
@@ -548,7 +599,10 @@ def _finish(root, record, destination, clip, line, progress, cancel, chunk_size)
     manifest = root / "job.json"
     if manifest.exists() and manifest.read_text(encoding="utf-8") != record:
         raise RuntimeError("Checkpoint configuration differs")
-    manifest.write_text(record, encoding="utf-8")
+    if not manifest.exists():
+        temporary = manifest.with_suffix(".new")
+        temporary.write_text(record, encoding="utf-8")
+        os.replace(temporary, manifest)
     decoded = None
     parts = []
     try:
@@ -584,6 +638,9 @@ def _finish(root, record, destination, clip, line, progress, cancel, chunk_size)
             cancel()
         with atomic_output(destination) as (temp, final):
             _mux(temp, parts, clip, line, cancel)
+            st = clip.path.stat()
+            if clip.stamp != (st.st_size, st.st_mtime_ns):
+                raise RuntimeError("Source file changed while exporting. Reopen the clip.")
     finally:
         if decoded:
             decoded.close()

@@ -116,12 +116,14 @@ def inspect(path):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--encoder", choices=("x264", "nvenc", "nvenc-pq"), default="x264")
     parser.add_argument(
         "--out", type=Path, default=Path(__file__).with_name("motion.json")
     )
     args = parser.parse_args()
     results = {
         "device": engine.device(),
+        "encoder": args.encoder,
         "av": av.__version__,
         "cases": [],
         "temporal": temporal(),
@@ -134,7 +136,11 @@ def main():
             clip = analyze(path)
             analysis_s = time.perf_counter() - t
             assert clip.cuts == (0, 6)
-            line = Timeline(Settings(stock=2, seed=200))
+            line = Timeline(
+                Settings(stock=2, seed=200),
+                codec={"x264": 0, "nvenc": 3, "nvenc-pq": 4}[args.encoder],
+                output_curve=3 if args.encoder == "nvenc-pq" else 0,
+            )
             a, b, c = [clip.sample(n, line) for n in (9, 0, 9)]
             seek_error = float(np.max(np.abs(a - c)))
             assert seek_error == 0 and np.max(np.abs(a - b)) > 0.01
@@ -142,6 +148,7 @@ def main():
             final = export(clip, line, path.with_name("film.mp4"), chunk_size=5)
             render_s = time.perf_counter() - t
             summary = inspect(final)
+            assert summary["tags"] == ([9, 16, 9] if args.encoder == "nvenc-pq" else [1, 1, 1])
             assert np.max(np.abs(np.array(summary["times"]) - target)) < 0.0001
             assert abs(summary["onset_s"] - 0.25) < 0.001
             case = dict(

@@ -22,9 +22,11 @@ From the project root with the Python environment and CPU engine built, run the 
 
 ~~~powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-ofx.ps1 -Test
+# With the packaged app and its own bundle available
+& '.\build\test-ofx\Silvercellar.exe' (Resolve-Path '.\dist\Silvercellar\Silvercellar.ofx.bundle\Contents\Win64\Silvercellar.ofx')
 ~~~
 
-The native test host loads the actual DLL, describes both clips and all controls, creates an instance, sends floating-point premultiplied RGBA through the worker with a negative padded row stride and nonzero bounds, and seeks frames 3, 17 and 3. It checks repeatability, grain evolution, alpha, bypass and instance destruction. The harness uses the source worker in the locked Python environment. It does not establish end-to-end compatibility with a specific Resolve version. Resolve was unavailable on the test machine. Host discovery, UI parameter animation, render cancellation and delivery within Resolve still need a real-host check.
+The native test host loads the actual DLL, describes both clips and all controls, creates an instance, sends floating-point premultiplied RGBA through the worker with a negative padded row stride and nonzero bounds, and seeks frames 3, 17 and 3. It checks repeatability, grain evolution, alpha, bypass and instance destruction. The first command uses the source worker in the locked Python environment. The second loads the production bundle and launches its adjacent frozen Silvercellar.exe. Both tests passed locally. Resolve was unavailable on the test machine. Host discovery, UI parameter animation, render cancellation and delivery within Resolve still need a real-host check.
 
 The filter requests full-frame float RGB or RGBA in Filter or General context. It accepts a CPU-addressable image from the host, then accelerates development in the worker when CUDA is available. This incurs a full-frame copy in each direction. There is no direct host GPU buffer exchange. One instance serializes requests. Different instances may run concurrently. Host audio stays untouched. For a file-based cut detector, per-shot meter and resumable encoder use Silvercellar's Motion window.
 
