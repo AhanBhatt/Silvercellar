@@ -147,7 +147,7 @@ def pitch(image: np.ndarray, settings: Settings) -> float:
 
 def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=None,
            negative=False, progress=None, backend="auto", region=None, layer=-1,
-           tile_size=2048, pixel_um=None, source_id=0, _probe=0, _prepared=None):
+           tile_size=2048, pixel_um=None, source_id=0, _probe=0, _prepared=None, _skin=None):
     """Develop a whole frame or a continuous film window.
 
     region = (center_x, center_y, width_px, height_px, micrometres_per_pixel).
@@ -217,7 +217,8 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         from .scan import view
         if settings.protect_skin and not stock.mono:
             from .masks import protect
-            a=protect(extract(original),a,settings.protect_skin)
+            weight = None if _skin is None else extract(_skin[..., None])[..., 0]
+            a=protect(extract(original),a,settings.protect_skin,mask=weight)
         if any(len(m)>7 and m[7] for m in settings.masks):
             from .masks import apply
             a=apply(original,settings,out=a,extract=extract)

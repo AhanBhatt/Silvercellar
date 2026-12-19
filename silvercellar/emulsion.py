@@ -7,7 +7,6 @@ The identity is (frame seed, layer, cell_x, cell_y), not a row index or a hash.
 from __future__ import annotations
 
 from collections import OrderedDict
-from functools import cached_property
 import math
 import threading
 import numpy as np
@@ -32,6 +31,10 @@ class Field:
     """Read-only, random-access view over one immutable decoded photograph."""
 
     def __init__(self, image, settings, *, meter_ev=None, backend="auto", pixel_um=None):
+        if image.ndim != 3 or image.shape[2] != 3 or not image.size:
+            raise ValueError("Expected a nonempty RGB photograph")
+        if not 0 <= settings.stock < len(CATALOG):
+            raise ValueError("Unknown stock")
         self.image = image
         self.settings = settings
         self.backend = backend
@@ -51,17 +54,23 @@ class Field:
         self._process = darkroom.process(settings, self.meter_ev)[0]
         self._lock = threading.Lock()
         self._windows = OrderedDict()
+        self._prepared_image = self._skin_mask = None
 
-    @cached_property
+    @property
     def _prepared(self):
-        source = engine.crop(self.image, self.settings)
-        s = self._process
-        if darkroom.before(s):
-            source = darkroom.prepare(source, s, self.pitch)
-        if s.diffusion:
-            from .scan import diffuse
-            source = diffuse(source, s.diffusion, self.pitch)
-        return source
+        # Photo, tile and probe workers can arrive together. A second full
+        # optical pass could double the transient memory of a large image.
+        with self._lock:
+            if self._prepared_image is None:
+                source = engine.crop(self.image, self.settings)
+                s = self._process
+                if darkroom.before(s):
+                    source = darkroom.prepare(source, s, self.pitch)
+                if s.diffusion:
+                    from .scan import diffuse
+                    source = diffuse(source, s.diffusion, self.pitch)
+                self._prepared_image = source
+            return self._prepared_image
 
     def region(self, region=None, **kwargs):
         """Develop a window with engine.render's normalized region convention."""
@@ -69,6 +78,16 @@ class Field:
         kwargs.setdefault("pixel_um", self.pitch)
         if region is not None or not kwargs.get("max_size"):
             kwargs.setdefault("_prepared", self._prepared)
+        if (region is not None and self.settings.protect_skin and not self.stock.mono
+                and not kwargs.get("_probe") and kwargs.get("layer", -1) < 0
+                and kwargs.get("negative") not in (True, "status")):
+            # Skin detection resizes the input and blurs its confidence map.
+            # Running it independently on every crop shifts the result on pan.
+            with self._lock:
+                if self._skin_mask is None:
+                    from .masks import skin
+                    self._skin_mask = skin(engine.crop(self.image, self.settings))
+                kwargs["_skin"] = self._skin_mask
         return engine.render(self.image, self.settings, meter_ev=self.meter_ev,
                              region=region, **kwargs)
 
@@ -232,15 +251,42 @@ class Field:
         r["delta"] = scale*(event-p)
         return r
 
-    def ray(self, x, y, pitch=None):
-        """Sample one square aperture at (x,y), before and after print/scan."""
+    def _scan_window(self, x, y, pitch):
+        """Include neighbouring apertures needed by spatial print/scan filters."""
+        s = self.settings
+        # CV_32F GaussianBlur truncates at four standard deviations. In
+        # scan.view the second blur receives the already blurred source.
+        radius = 0
+        if s.scanner != "Neutral":
+            from .scan import DEVICES
+            spread = DEVICES[s.scanner][0]
+            radius += math.ceil(4*min(96., spread/pitch)) + math.ceil(4*min(96., max(.6, 12./pitch)))
+        if s.print_mode == "Slide projection":
+            radius += math.ceil(4*min(96., 24./pitch))
+
+        def margin(distance):
+            return max(0, min(radius, math.floor(distance/pitch-.5+1e-8)))
+
+        # At frame boundaries let the viewing filter handle its own border,
+        # just as it would on the whole photograph.
+        left, top = margin(x), margin(y)
+        right, bottom = margin(self.width-x), margin(self.height-y)
+        window = ((x+.5*(right-left)*pitch)/self.width, (y+.5*(bottom-top)*pitch)/self.height,
+                  left+right+1, top+bottom+1, pitch)
+        return window, (top, left)
+
+    def ray(self, x, y, pitch=None, *, views=True):
+        """Sample a normal square aperture. Set views=False for film-only reads."""
         pitch = self.pitch if pitch is None else pitch
         window = (x/self.width, y/self.height, 1, 1, pitch)
-        negative, positive = self.region(window, negative="both")
         d = (self.region(window, negative="status") if self.settings.invert
              else self.region(window, _probe=3))[0, 0]
-        return dict(density=d, transmission=10.**(-d),
-                    negative=negative[0, 0], positive=positive[0, 0])
+        result = dict(density=d, transmission=10.**(-d))
+        if views:
+            window, at = self._scan_window(x, y, pitch)
+            negative, positive = self.region(window, negative="both")
+            result.update(negative=negative[at].copy(), positive=positive[at].copy())
+        return result
 
 
 _GOLDEN = np.uint32(0x9e3779b9)

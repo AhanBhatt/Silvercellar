@@ -109,9 +109,9 @@ def apply(src,s,*,out=None,extract=lambda a:a):
     return result
 
 
-def protect(source,positive,amount):
+def protect(source,positive,amount,*,mask=None):
     # Preserve luminance from the scan, mix in the source chromaticity.
-    weight=skin(source)*amount
+    weight=(skin(source) if mask is None else mask)*amount
     y=np.float32([.2126,.7152,.0722])
     for row in range(0,len(positive),128):
         src=source[row:row+128]
