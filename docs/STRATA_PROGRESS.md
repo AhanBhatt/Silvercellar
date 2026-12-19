@@ -1,6 +1,6 @@
 # Strata implementation record
 
-Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silvercellar/commit/14b4102). This file tracks the work through Silvercellar 2.2.0.
+Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silvercellar/commit/14b4102). This file tracks the work through Silvercellar 2.2.0 and the following browser updates.
 
 | Area | Implementation | Verification |
 | --- | --- | --- |
@@ -20,7 +20,8 @@ Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silve
 - [x] Check six films over different apertures. [Results and limitations](APERTURE_STUDY.md)
 - [x] Verify the installer downloaded from the prerelease in a fresh network-disabled Windows Server container. [Archived results](strata-offline-220.json)
 - [x] Rerun all six [Windows regression groups](https://github.com/AhanBhatt/Silvercellar/actions/runs/50523400801). Compare browser PNG exports and interactive large-frame edits. [Browser results](BROWSER.md#full-photographs-and-interaction)
-- [ ] Measure physical phone and tablet performance, battery use and memory limits. Browser output remains sRGB. Full Windows workflow parity remains open.
+- [x] On the deployed editor, check negative inversion, personal profile fitting, high-precision output, lens controls, custom depth, per-pane undo and legacy saved frames. Compare four more live PNGs with Windows. [Browser checks](BROWSER.md#optics-scans-and-precision)
+- [ ] Measure physical phone and tablet performance, battery use and memory limits. The browser engine still receives 8-bit sRGB input. Full Windows workflow parity remains open.
 - [ ] Obtain an authorized signing certificate and independent measured micrographs under known processing conditions.
 
 ## 2.1.1 verification

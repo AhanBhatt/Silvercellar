@@ -10,9 +10,11 @@ Scroll into the lights above the street, or spread two fingers on a phone. Keep 
 
 [![An actual browser session zooming into Hansaplatz, rotating the emulsion and comparing two cross-sections](docs/gallery/browser.gif)](docs/gallery/browser.mp4)
 
-[Watch the recording](docs/gallery/browser.mp4) &nbsp; · &nbsp; [See the phone layout](docs/BROWSER.md) &nbsp; · &nbsp; [Inspect the tests](docs/BROWSER.md#evidence)
+[Watch the recording](docs/gallery/browser.mp4) &nbsp; · &nbsp; [See the phone layout](docs/BROWSER.md) &nbsp; · &nbsp; [Explore four corners](docs/BROWSER.md#four-corners-of-one-exposure) &nbsp; · &nbsp; [Inspect the tests](docs/BROWSER.md#evidence)
 
-The **browser preview** runs on your own device with WebGPU or a WebAssembly fallback. Photographs stay local. Choose **Save frame with original** before closing a tab to keep your edits. The browser uses 8-bit sRGB and needs WebGL 2 for 3D. Use Windows for high-bit-depth work, [motion](docs/MOTION.md), ICC proofing, full lens controls and editor integrations. Physical phone performance remains unverified.
+The **browser preview** runs on your own device with WebGPU or a WebAssembly fallback. Photographs stay local. Choose **Save frame with original** before closing a tab to keep your edits. Strata needs WebGL 2. Physical phone performance remains unverified.
+
+You can [invert a negative](docs/BROWSER.md#darkroom-tools), choose a lens and [calibrate a look against two film scans](docs/BROWSER_CALIBRATION.md). The browser accepts 8-bit sRGB at the film engine, even for RAW. Save the computed result as a 16-bit PNG, float TIFF or OpenEXR for further editing. Use Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations.
 
 ## First exposure on Windows
 

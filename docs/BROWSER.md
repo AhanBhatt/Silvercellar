@@ -16,12 +16,15 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 2. Scroll or spread two fingers over the detail you want. Between the whole print and the microscope, Silvercellar renders smaller film areas at a finer pitch. On the GPU this starts during the gesture. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
-5. **Compare** synchronizes two views. **A** and **B** determine which recipe you edit. A shared gate keeps the scales aligned. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for a full-size JPEG, PNG or WebP, or **… → Save view as PNG** for the current microscope.
+5. **Compare** synchronizes two views. **A** and **B** determine which recipe you edit. A shared gate keeps the scales aligned. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
 
 The emulsion covers the whole photograph. Site addresses come from the frame seed, film dimensions, layer and cell coordinates. The app requests only the sites around the camera. It reuses the same exposure and density calculation for the 3D view and the print. An optical view depicts the simulated objects. The scan includes aperture, printing and scanner effects. Morphology and depth remain estimated. See [Strata science](STRATA_SCIENCE.md) and [the aperture study](APERTURE_STUDY.md).
 
 ## Darkroom tools
 
+- **Invert a negative** starts with an automatic estimate of the film base. Sample clear film in the scan if available and compare dust repair on and off. Save a positive PNG for a plain inversion. Choose **Apply** to send the positive through local edits, the lens and the selected film. The microscope then shows the new simulated exposure. It cannot reconstruct the original crystals in the scan.
+- **Process → Lens** offers Helios 44-2, Canon FD, Leica Summicron and Super Takumar. Expand **Focus and optics** and increase **Defocus** to use the estimated subject and ground plane. For precise placement, load a grayscale depth map aligned to the frame. White indicates near, mid-gray indicates focus and black indicates far. The longest side is limited to 768 pixels. The two panes share the map and can use different apertures, focusing distances and lenses. The lens coefficients are estimates.
+- **[Calibrate a profile](BROWSER_CALIBRATION.md)** fits a correction to a chosen stock and a matching digital and film pair. A second scene must improve before you can save the profile. A bracket and a cropped 24-patch chart are optional. Download the validation report to keep a record of the fit.
 - **Suggest five developments** analyzes the loaded picture. Review each rationale and tap a proof to edit it.
 - **Match a reference** fits three editable alternatives, with parameter locks and a residual color adjustment that can be removed. A match is a description of appearance. Exposure, scene content and processing are ambiguous, so the original stock cannot be identified reliably from a print.
 - **Local adjustments** offers brush, radial, gradient, luminosity, subject, sky and skin selections. Tap the subject or sample a tone, then check **Overlay**. Subject and sky use image edges, color and connectivity. Skin uses chroma. Refine uncertain selections manually. These browser adjustments affect the source before the film gate, meter and emulsion. They stay with the frame, including in exports.
@@ -30,9 +33,13 @@ The emulsion covers the whole photograph. Site addresses come from the frame see
 - **Record view** captures only the film panes, with no microphone, screen permission or other tabs. **Stop recording** saves a silent MP4 or WebM when the browser has a compatible encoder. The recording ends at two minutes or approximately 128 MiB. Orientation and output dimensions are set at the start. A still remains available without video encoding.
 - **Save recipe** writes a portable .silver look. The receiving frame keeps its own seed. Unsupported desktop settings are reported during import. A .cube LUT carries pointwise color response. Optical effects, grain, masks and other spatial effects need the film engine.
 
+### Saving the photograph
+
+The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 16-bit sRGB PNG or a linear 32-bit float TIFF or OpenEXR with sRGB primaries. These formats preserve more of the computed response. Input, including demosaiced RAW, has already passed through 8-bit sRGB. Extra output precision cannot recover clipped input highlights or missing color. A full-size float export needs considerably more working memory than a JPEG.
+
 ## Reopening work and working offline
 
-The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
+The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, active pane, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
 
 The first online visit loads the app, both demos and their film tables. Further films load on demand. Allow the first visit to complete, then use **… → Offline library** to fetch all films. Private browsing, storage limits, cleared site data or browser eviction can remove these files. Reopen online to refresh them. Save edits before closing old tabs to receive an updated app. A shared device can retain the downloaded library. The app cache excludes imported image data, projects and exports.
 
@@ -40,7 +47,7 @@ The first online visit loads the app, both demos and their film tables. Further 
 
 The browser selects [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API) when a suitable adapter is available. A local WebAssembly worker can develop and export on the CPU with a smaller interactive preview. Strata needs WebGL 2. The displayed backend identifies film computation. WebGL can be software-emulated by a browser. Support varies with browser, hardware, settings, available memory and power policy. A full-resolution output can exceed a phone's memory or canvas limits. Start with one frame and close Compare on constrained devices.
 
-Use the [Windows app](guide.md) for the full precision of camera files, high-bit-depth and HDR output, ICC soft proofing, commercial editor workflows, movie processing, full optical tools, custom stock calibration, persistent catalogs and the software 3D fallback. The browser works in 8-bit sRGB at its input and output boundaries. [Camera RAW](../web/raw/README.md) is demosaiced locally before conversion to this working input. Unsupported compression, browser image codecs, CPU speed and simultaneous photo size can limit use. Opening the same file as a new exposure creates a new seed. Reopen its saved frame for an exact revisit.
+Use the [Windows app](guide.md) for the full precision of camera files, HDR workflows, ICC soft proofing, commercial editor workflows, movie processing, multi-pair calibration, persistent catalogs and the software 3D fallback. The browser can switch lens processing to the CPU independently of film development. It does this above 13 megapixels on detected mobile devices or 34 megapixels on larger devices, or if an adapter cannot allocate the optical surfaces. [Camera RAW](../web/raw/README.md) is demosaiced locally before conversion to this working input. Unsupported compression, browser image codecs, CPU speed and simultaneous photo size can limit use. Opening the same file as a new exposure creates a new seed. Reopen its saved frame for an exact revisit.
 
 ## Evidence
 
@@ -52,9 +59,32 @@ Use the [Windows app](guide.md) for the full precision of camera files, high-bit
 | [Camera decoding](../web/tests/raw.json) | Peak difference of one 8-bit code, p99 of zero on each file | 990,735 sampled channels on five RAWs, compared with native display conversion. |
 | [Browser compatibility](../web/tests/engines.json) | Import, edit, 3D, PNG and cached reload passed in the tested Firefox and WebKit builds | Headless Windows runs. The server refused requests during offline checks. |
 
+### Optics, scans and precision
+
+- The [lens checks](../web/optics/tests/cpu.cjs) compared 10 optical settings at 207 × 145 and 1117 × 101 on WebGPU and WebAssembly. Each of the 40 synthetic comparisons agreed with the desktop optics stage to within one 8-bit code. This checks agreement with the desktop implementation. The test cannot establish the accuracy of a lens prescription.
+- The [scan checks](../web/tests/invert.cjs) compared automatic inversion without dust repair against Windows on 658,323 synthetic channel values. All matched. The dust detector uses neighboring pixel ranks. Different interpolation inside a repaired area can produce different results.
+- The [precision checks](../web/tests/precision.cjs) decoded downloads with OpenImageIO. TIFF and EXR preserved the input float bits on the numeric fixtures. The PNG codes matched the sRGB transfer formula and differed from the desktop writer by at most one 16-bit step. The browser also exported a developed 1440 × 960 photograph in all three formats.
+- The [calibration experiment](BROWSER_CALIBRATION.md) used synthetic scans. Its independent second scene tests whether the fitter can recover a known change. It supplies no real-film accuracy claim.
+
 ### Public deployment
 
+The [post-release editor](https://github.com/AhanBhatt/Silvercellar/actions/runs/50526673166) at [6996851](https://github.com/AhanBhatt/Silvercellar/tree/6996851) passed live Edge checks of photo and microscope editing, offline library, recording and RAW import. The WebGPU and forced WebAssembly runs exercised all four lenses, inferred and imported depth, undo, redo, saved comparisons, high-precision exports and calibration. The saved-frame check also opened older files without active-pane metadata. These checks used a Windows computer, including its touch emulation.
+
+The [next deployment](https://github.com/AhanBhatt/Silvercellar/actions/runs/50527382726) added regression scripts and the comparison reports. All 31 deployed browser source files checked against [66c4adb](https://github.com/AhanBhatt/Silvercellar/tree/66c4adb) matched after normalizing line endings and substituting the build reference. That comparison covered JavaScript modules, styles, HTML, manifests and shaders. It excluded the generated service worker, compiled modules and data.
+
 The [Pages build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50523226781) ran from [f9de274](https://github.com/AhanBhatt/Silvercellar/tree/f9de274). The deployed app passed the [WebGPU](../web/tests/pages-gpu.json) and [forced CPU](../web/tests/pages-cpu.json) import, exposure, touch or wheel zoom, coordinate, paired-view, PNG and offline-reload checks. The [full library check](../web/tests/pages-library.json) cached 51 compressed tables (162.3 MiB), disabled networking, reloaded and verified all 53 profiles before entering Strata on Pan F Plus. A 4256 × 2858 Sony ARW was opened, developed, inspected in Strata and saved at source size with the touch layout offline. Exported video was decoded and checked for changing imagery in both panes. The [frame test](../web/tests/frame.cjs) reloaded a masked comparison at the saved location, with identical viewport screenshots.
+
+### Four corners of one exposure
+
+These are the rendered panes after zooming by touch into four parts of the same 35 mm simulation. The scale bars span 0.5 µm. The labels give the navigator coordinates in millimetres from the top left. The grain shapes are modeled. The [test](../web/tests/anchors.cjs) writes new captures under `.cache/browser-anchors`. A fresh import receives a new grain seed.
+
+| Upper left · 3.620, 2.382 | Upper right · 32.380, 2.382 | Lower left · 3.620, 21.618 | Lower right · 32.380, 21.618 |
+| --- | --- | --- | --- |
+| [![Upper left microscope view](gallery/pinch-nw.png)](gallery/pinch-nw.png) | [![Upper right microscope view](gallery/pinch-ne.png)](gallery/pinch-ne.png) | [![Lower left microscope view](gallery/pinch-sw.png)](gallery/pinch-sw.png) | [![Lower right microscope view](gallery/pinch-se.png)](gallery/pinch-se.png) |
+
+The [anchor test](../web/tests/anchors.cjs) starts from the entire Urban Street photograph. It targets points 10% in from each corner on 8 mm, 35 mm, 6 × 6 and 8 × 10 gates. Mouse wheels and emulated two-finger pinches produced [32 transitions](pages-anchors.json) into 3D. All showed the same coordinates and pitch after switching to Photo and back. The largest difference between the predicted viewport center and the navigator reading was 0.454 µm per axis. The readout rounds to the nearest micrometre. This checks the camera math and the displayed coordinates, without measuring physical touch accuracy.
+
+### Comparison with film scans
 
 For a real-film counterpoint, the [three-scene Gold 200 study](REAL_FILM.md) found that transferring exposure alone did slightly better on average than transferring the fitted recipe. The result also depends on scan inversion.
 
@@ -76,6 +106,17 @@ The [full-file comparison](../web/tests/exports-220.json) sent two included phot
 
 All 17,107,200 values were checked. The [optimized browser build](../web/tests/exports-local.json) reproduced these error counts. This test covers sRGB, default processing and two scenes. Other color spaces, masks and RAW pipelines may differ more.
 
+The [lens export comparison](pages-optics.json) repeats this procedure using four lens presets from the live site. It uses the default aperture, with manual defocus off. The browser returns the lens result to 8-bit sRGB before exposing the emulsion. Windows passes linear floats. The resulting prints differ more than the standard recipes. Replacing the JPEG decoder with the browser input control gave the same statistics.
+
+| Lens | Photograph and recipe | Mean absolute difference in 8-bit codes | 99th percentile | Maximum |
+| --- | --- | ---: | ---: | ---: |
+| Helios 44-2 | Hansaplatz · Portrait 400 | 0.2753 | 1 | 3 |
+| Canon FD | Urban Street · Daylight 50D | 0.2884 | 1 | 2 |
+| Leica Summicron | Hansaplatz · Silver 400 | 0.1475 | 1 | 5 |
+| Super Takumar | Urban Street · Daylight 50D | 0.2888 | 1 | 2 |
+
+Across 21,254,400 RGB values, 54,946 differed by more than one code. This comparison measures two implementations of the same simulation. Measurements from actual specimens of these lenses would be needed to assess optical fidelity.
+
 After the Windows package was built, the Pages editor gained a larger camera buffer for high-memory desktop adapters and a shorter queue for slider edits. It coalesces input while the current render completes. Export tiles keep their original limits. The [first deployment](../web/tests/ui-latency-220.json) and [updated local build](../web/tests/ui-latency-local.json) ran with the same 1440 × 920 Edge layout on the Windows benchmark system. The site and default film were already cached. Networking was disabled during the timed actions.
 
 | Input | Earlier median edit | Updated median edit | Updated first preview | Updated JPEG download |
@@ -85,6 +126,8 @@ After the Windows package was built, the Pages editor gained a larger camera buf
 | 48 MP | 233.5 ms | 66.7 ms | 443.8 ms | 1,956.0 ms |
 
 Each new context opened one JPEG enlargement of Hansaplatz and made twelve alternating exposure edits. Open and edit times include waiting for the progress indicator to clear and two subsequent animation callbacks. The export includes the button click, processing, encoding and saving the download. Each open and export was timed once. These boundaries are broader than the kernel test and differ from the Qt paint test. They do not measure the physical display. The sub-33 ms interaction target remains open.
+
+A separate smoke test of the [new export writers](../web/tests/precision.cjs) timed a single download of each format for a 1440 × 960 Urban Street print. In Edge on the benchmark computer, elapsed times from click to download event were 710 ms for PNG16, 513 ms for float TIFF and 510 ms for OpenEXR with WebGPU. Forced WebAssembly took 14,988 ms, 14,462 ms and 14,323 ms respectively. The runs overlapped other tests and exclude the final write to disk. They show why the CPU fallback can feel slow. They do not predict mobile latency.
 
 Under [90 continuous input events](../web/tests/drag.json) in about 1.5 seconds with a 48 MP source, the editor submitted 43 previews and drew the final setting within 67.5 ms of the last change. The preview arrays were byte-identical on reset and replay. Browser rescaling on reset changed 66 displayed channel values by one level.
 
@@ -96,6 +139,8 @@ Use these commands after building the site and setting NODE_PATH as below. Set S
 $env:SITE = 'http://127.0.0.1:7142/'
 node web/tests/checkfiles.cjs
 .venv/Scripts/python.exe web/tests/checkfiles.py
+node web/tests/checkfiles.cjs --optics
+.venv/Scripts/python.exe web/tests/checkfiles.py --optics
 .venv/Scripts/python.exe web/tests/ui-latency.py
 node web/tests/drag.cjs
 ~~~
@@ -124,6 +169,19 @@ node web/engine/tests/validate.cjs --cpu
 node web/tests/app.cjs
 node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
+node web/tests/anchors.cjs
+node web/tests/optics.cjs
+node web/tests/optics.cjs --cpu
+node web/optics/tests/cpu.cjs
+node web/optics/tests/cpu.cjs --wide
+node web/optics/tests/cpu.cjs --gpu
+node web/optics/tests/cpu.cjs --gpu --wide
+node web/tests/precision.cjs
+node web/tests/precision.cjs --cpu
+node web/tests/calibrate.cjs
+node web/tests/calibrate.cjs --cpu
+node web/tests/invert.cjs --native
+node web/tests/invert.cjs --touch
 node web/tests/library.cjs
 node web/tests/navigation.cjs
 node web/tests/record.cjs

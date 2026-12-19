@@ -1,5 +1,9 @@
 # Change history
 
+## Browser preview after the 2.2.0 Windows release
+
+The [live darkroom](BROWSER.md) adds four lenses with optional depth maps, negative inversion and dust repair, [personal color profiles](BROWSER_CALIBRATION.md) checked on a second scene, and 16-bit PNG, float TIFF and OpenEXR export. Saved frames now reopen on the selected side of a comparison. A and B keep separate slider gestures in the undo history. Large previews reuse the camera frame on suitable GPUs. The original 2.2.0 Windows downloads are unchanged.
+
 ## 2.2.0 · Through the emulsion
 
 [Release notes](RELEASE-2.2.0.md) · [Changes since 2.1.1](https://github.com/AhanBhatt/Silvercellar/compare/v2.1.1...v2.2.0)
