@@ -99,8 +99,13 @@ async function ui(){
     await press(page.locator('#close'));
     return bytes;
   };
-  const hist=()=>page.locator('#hist').evaluate(el=>el.toDataURL());
-  const equalHist=s=>page.waitForFunction(orig=>document.querySelector('#hist').toDataURL()===orig,s);
+  // The editor syncs its controls immediately and replaces the preview when
+  // the worker completes. Check the settled print, including after undo.
+  const hist=async()=>{
+    await page.waitForFunction(()=>document.querySelector('#progress').hidden&&!document.querySelector('#export').disabled);
+    return page.locator('#hist').evaluate(el=>el.toDataURL());
+  };
+  const equalHist=async s=>assert.ok(await hist()===s,'Expected the exact same histogram after processing');
   try{
     await page.goto(url.href);
     await page.waitForFunction(()=>document.querySelectorAll('#frames button').length===2);
@@ -144,8 +149,8 @@ async function ui(){
     assert.equal(png.readUInt32BE(16),384);assert.equal(png.readUInt32BE(20),256);
     await shot('preview');
     await click('Apply');
-    await page.waitForFunction(orig=>document.querySelector('#hist').toDataURL()!==orig,initial);
     const after=await hist();
+    assert.ok(after!==initial,'Applying the inversion should change the histogram');
     await press(page.locator('#undo'));await equalHist(initial);
     await press(page.locator('#redo'));await equalHist(after);
     const print=await develop('developed.png');

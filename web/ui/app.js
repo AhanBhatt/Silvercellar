@@ -82,7 +82,9 @@ function can(f){
   node.dataset.speed=f.iso;return node;
 }
 function histogram(img){
-  const c=$('hist'),ctx=c.getContext('2d'),counts=new Float32Array(768),data=img.data;
+  // Keep this small plot on the same 2D rasterizer across repeated reads.
+  // Switching backing stores can change edge coverage on an identical print.
+  const c=$('hist'),ctx=c.getContext('2d',{willReadFrequently:true}),counts=new Float32Array(768),data=img.data;
   const step=4*Math.max(1,Math.floor(data.length/500000));
   for(let i=0;i<data.length;i+=step)for(let k=0;k<3;k++)counts[k*256+data[i+k]]++;
   const top=Math.max(...counts.slice().sort().slice(-9,-8),1);
