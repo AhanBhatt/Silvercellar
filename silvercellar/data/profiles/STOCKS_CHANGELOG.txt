@@ -1,0 +1,24 @@
+Additional Silvercellar stock profiles
+
+stock-*.npz and their derived validation curves are supplied under Creative
+Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Original spektrafilm author Andrea Volpato
+https://github.com/andreavolpato/spektrafilm
+Revision 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc
+See ../licenses/SPEKTRAFILM_LICENSE.txt for the original notice.
+
+Spectral Film LUT by Jan Lohse, copyright (c) 2026 Jan Lohse
+https://github.com/JanLohse/spectral_film_lut
+Revision dd6b3ff2131c3c52ffabcc72196d71d73e717a2c
+See ../licenses/SpectralFilmLUT.txt for the original MIT license.
+
+Silvercellar adapted the source data into spectral exposure, development,
+granularity, optical diffusion, densitometer, positive and print tables in
+version 2.0. It added dye separation and sensitivity models, traces from
+Ilford and Polaroid technical charts, and explicitly labeled estimates and
+artistic adaptations. Originals of the source charts are not distributed.
+See docs/STOCKS.md and scripts/bake_stocks.py in the repository for sources,
+details of the changes, and known limitations. Film and brand names identify
+reference materials. The profiles are independent interpretations.

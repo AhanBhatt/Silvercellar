@@ -1,0 +1,26 @@
+{
+  "lohse.zip": {
+    "url": "https://codeload.github.com/JanLohse/spectral_film_lut/zip/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c",
+    "sha256": "be4ca5cc20087e3d0add01c94a4960cf3d0346136b955ada48bb50921e812a12"
+  },
+  "spectra.pdf": {
+    "url": "https://juneleung.github.io/filmdoc/polaroid/splatfds.pdf",
+    "sha256": "55f3d4f01d0bc6efb0bea1d8a9d5e420b225dd7619caea6783724ddd1a244ac0"
+  },
+  "fp4-1.pdf": {
+    "url": "https://ilford.co.jp/photo/wp-content/uploads/2023/02/TDS_FP4PLUS.pdf",
+    "sha256": "30d4f3717180798e7142cdd0428216b304a3c595f64e97c09a7d7b0063555727"
+  },
+  "DELTA100.pdf": {
+    "url": "https://ilford.co.jp/photo/wp-content/uploads/2023/02/TDS_DELTA100.pdf",
+    "sha256": "40e4a9f9b66bc06b2175321113f4ce571b5b360db98bbb99efbf9637c546c8db"
+  },
+  "DELTA400.pdf": {
+    "url": "https://ilford.co.jp/photo/wp-content/uploads/2023/02/TDS_DELTA400.pdf",
+    "sha256": "cdc1f6a7d4d7097662cc0a5e394b6f1162382e5f5da901948146c00ea63e77ef"
+  },
+  "PANFPLUS.pdf": {
+    "url": "https://ilford.co.jp/photo/wp-content/uploads/2023/02/TDS_PANF_PLUS.pdf",
+    "sha256": "3376fdf67f1d10e6223a7cbfda70cc193ecd265f7afde5593e9b15751fe9e036"
+  }
+}

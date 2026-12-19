@@ -198,6 +198,15 @@ CATALOG = (
     film('purple', 'LomoChrome Purple', 'Lomography', X, 'C-41', 200,
          'False-color interpretation. Foliage turns violet through altered layer sensitivity.',
          '#c389ef', 4, 3.5, 'proxy:c200', evidence=ART, halo=1.75),
+    film('delta100', 'Delta 100', I, B, 'ID-11', 100,
+         'Fine-grained silver negative. ID-11 development for 8½ minutes at 20 °C.',
+         '#9da4aa', 5, 2.25, 'DELTA100'),
+    film('delta400', 'Delta 400', I, B, 'ID-11', 400,
+         'Fast panchromatic negative. ID-11 development for 8 minutes at 24 °C.',
+         '#d0d2d5', 5, 2.9, 'DELTA400'),
+    film('panf', 'Pan F Plus', I, B, 'ILFOTEC HC', 50,
+         'Slow, fine-grain silver negative. Four minutes at 20 °C in 1+31 dilution.',
+         '#e4e6e9', 5, 2.05, 'PANFPLUS'),
 )
 
 STOCKS = tuple(s.name for s in CATALOG)
