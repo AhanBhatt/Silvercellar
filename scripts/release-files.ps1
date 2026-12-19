@@ -4,7 +4,7 @@ param()
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    $prefix='Silvercellar-2.1.0'
+    $prefix='Silvercellar-2.1.1'
     $files=@("$prefix-Setup-x64.exe","$prefix-Portable-x64.zip","$prefix-ThirdPartySources.zip")
     foreach ($file in $files) {
         if (-not (Test-Path -LiteralPath "release\$file" -PathType Leaf)) { throw "Missing $file" }
@@ -26,11 +26,11 @@ try {
     Compress-Archive -LiteralPath $parts -DestinationPath "release/$plugins" -Force
     $files+=@($gallery,$plugins)
     $report="$prefix-Validation.md"
-    $data=@("# Silvercellar 2.1.0 | Release validation","Tested sources at commit [$revision](https://github.com/AhanBhatt/Silvercellar/tree/$revision).")
+    $data=@("# Silvercellar 2.1.1 | Release validation","Tested sources at commit [$revision](https://github.com/AhanBhatt/Silvercellar/tree/$revision).")
     foreach ($doc in @('STRATA_QA.md','STRATA.md','EMULSION.md','STRATA_GRAPHICS.md','STRATA_SCIENCE.md')) {
         $body=Get-Content -LiteralPath "docs/$doc" -Raw -Encoding utf8
         $body=$body -replace '\]\(\.\./', "](https://github.com/AhanBhatt/Silvercellar/blob/$revision/"
-        $body=$body -replace '\]\((?!https?://|#)', "](https://github.com/AhanBhatt/Silvercellar/blob/$revision/docs/"
+        $body=$body -replace '\]\((?!https?://|#)(?=[^\[\]\s)]+\))', "](https://github.com/AhanBhatt/Silvercellar/blob/$revision/docs/"
         $data+=$body
     }
     $data -join "`n`n" | Set-Content -LiteralPath "release/$report" -Encoding utf8NoBOM

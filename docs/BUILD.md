@@ -1,4 +1,4 @@
-# Building Silvercellar 2.1.0 on Windows
+# Building Silvercellar 2.1.1 on Windows
 
 The packaged app and its film tables work offline. A new development checkout needs network access for its locked dependencies, build tools and any optional validation data. The release includes the installer, portable app, companion sources and validation material.
 

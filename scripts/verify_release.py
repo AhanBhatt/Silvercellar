@@ -11,7 +11,7 @@ import subprocess
 REPO="AhanBhatt/Silvercellar"
 ROOT=Path(__file__).resolve().parent.parent
 RELEASE=ROOT/"release"
-TAG="v2.1.0"
+TAG="v2.1.1"
 NAME="Silvercellar-"+TAG[1:]
 
 
@@ -85,6 +85,7 @@ def main():
     for record in ("installed","portable"):
         results=json.loads((ROOT/"docs"/("strata-"+record+".json")).read_text(encoding="utf-8-sig"))
         check(results["passed"] and results["reopened"] and results["strata_sites"]>0,record)
+        check(results["native_grid"] and "1:1" in results["strata_views"],record)
         check(results["additional"]["stocks"]==53 and results["additional"]["frames"]==3,record)
     print("Current installer, portable and microscope evidence matches")
     if not args.remote: return
@@ -93,6 +94,7 @@ def main():
     releases=api("/releases?per_page=100")
     check(any(r['tag_name']=='v1.0.0' and not r['draft'] for r in releases),"Missing original release")
     check(any(r["tag_name"]=="v2.0.0" and not r["draft"] for r in releases),"Missing version 2")
+    check(any(r["tag_name"]=="v2.1.0" and not r["draft"] for r in releases),"Missing first Strata release")
     item,=[r for r in releases if r["tag_name"]==TAG]
     check(item["draft"]==(args.remote=="draft") and not item["prerelease"],"Publication state")
     check(len(item["assets"])==len(sums),"Remote asset count")

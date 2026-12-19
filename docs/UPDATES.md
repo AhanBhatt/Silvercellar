@@ -6,7 +6,7 @@ Silvercellar starts offline. Open **Silvercellar → Updates and rollback** to c
 
 Select **Open folder** and choose a directory containing the release's `SHA256SUMS.txt` and `Silvercellar-X.Y.Z-Setup-x64.exe`. Each release may occupy a separate subfolder one level below the selected folder. Only installers matching a stable version are listed.
 
-For an offline installation, paste the installer SHA-256 from a separately trusted release record. An attacker who can replace an installer can also replace a manifest in the same folder. Both the 1.0.0 and 2.0.0 installers have trusted digests in the application, verified against both the release copy and the tested build. Confirm the selected update or rollback. Silvercellar checks the staged copy and backs up the open catalog before closing. Windows Setup installs in the current location and Silvercellar restarts after success.
+For an offline installation, paste the installer SHA-256 from a separately trusted release record. An attacker who can replace an installer can also replace a manifest in the same folder. The 1.0.0, 2.0.0 and 2.1.0 installers have trusted digests in the application, verified against both the release copy and the tested build. Confirm the selected update or rollback. Silvercellar checks the staged copy and backs up the open catalog before closing. Windows Setup installs in the current location and Silvercellar restarts after success.
 
 ## GitHub releases
 

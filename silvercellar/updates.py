@@ -23,7 +23,8 @@ VERSION = rf'{VERSION}\.{VERSION}\.{VERSION}'
 INSTALLER = re.compile(rf'Silvercellar-({VERSION})-Setup-x64\.exe')
 HEX = re.compile(r'[0-9a-fA-F]{64}')
 # Verified against both the original tested artifact and its private release.
-PINNED = {'2.0.0': 'dfb472f3161b5147f74cfbb34220d0338cdfeccca6538633f61f28673a253518',
+PINNED = {'2.1.0': 'dc7b1cf7ef8eebdc40bc58f13251973f4009a82d5b2962ffe617e30b2a7afe39',
+          '2.0.0': 'dfb472f3161b5147f74cfbb34220d0338cdfeccca6538633f61f28673a253518',
           '1.0.0': 'd529ae763faf086a6cf1b8fef2a35c1ee0847876eacbc7565516e0a64505f44c'}
 UNINSTALL = (r'Software\Microsoft\Windows\CurrentVersion\Uninstall'
              r'\{A56DF3AF-1C81-452F-9517-9B793256083D}_is1')
