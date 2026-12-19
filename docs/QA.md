@@ -10,7 +10,7 @@ The two Windows binaries are unsigned. No publisher certificate was available in
 | Silvercellar-2.0.0-Portable-x64.zip | `e8d519f7321ae329b44967bbd3ddb89b448115368b5129d240780f4f3a136256` |
 | Silvercellar-2.0.0-ThirdPartySources.zip | `d4fd3db31d5c59d78f386998c930480bae8582b7baff62838689870ebf5ae3fb` |
 
-The [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) supplies a checksum manifest for all seven payloads. The [verification tool](../scripts/verify_release.py) checks ZIPs, matches source and gallery inventories to Git, compares separate integration files to the portable copy, and optionally compares every remote digest. [Build instructions](BUILD.md) describe the commands.
+The [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) supplies a checksum manifest for all seven payloads. The [publication record](release-assets.json) includes the checksum of that manifest. All eight GitHub digests matched after publication. The tag points to 2344622. Run the verification tool at that commit. The [verification tool](../scripts/verify_release.py) checks ZIPs, matches source and gallery inventories to Git, compares separate integration files to the portable copy, and optionally compares every remote digest. [Build instructions](BUILD.md) describe the commands.
 
 ## Windows tests
 

@@ -1,0 +1,49 @@
+{
+  "release": "https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0",
+  "tag": "v2.0.0",
+  "commit": "2344622fbad5a98df932ff84ad329cfed714f957",
+  "published": "2026-12-19T03:58:46Z",
+  "visibility": "private",
+  "assets": [
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 709,
+      "sha256": "65b775bd83d6a25e2e675bc639073a6f91938fc8c3564b8113f24ef675f81246"
+    },
+    {
+      "name": "Silvercellar-2.0.0-Gallery.zip",
+      "bytes": 122970278,
+      "sha256": "6d911925684d55bfb070b3b4abeee6f9489b89aaa9ba3bc61645ca78845e5a57"
+    },
+    {
+      "name": "Silvercellar-2.0.0-Integrations.zip",
+      "bytes": 173423,
+      "sha256": "cae8d1c7f9ac1f8ecc40cf34eedda54dac8a93663da535ddb4677ca4ae9a1fa5"
+    },
+    {
+      "name": "Silvercellar-2.0.0-Portable-x64.zip",
+      "bytes": 267099697,
+      "sha256": "e8d519f7321ae329b44967bbd3ddb89b448115368b5129d240780f4f3a136256"
+    },
+    {
+      "name": "Silvercellar-2.0.0-Setup-x64.exe",
+      "bytes": 250919198,
+      "sha256": "dfb472f3161b5147f74cfbb34220d0338cdfeccca6538633f61f28673a253518"
+    },
+    {
+      "name": "Silvercellar-2.0.0-Source.zip",
+      "bytes": 269418835,
+      "sha256": "4e1d31169bb83d706fd39a7f7d744b623291f32d05057a9d77e47b9da3efb44b"
+    },
+    {
+      "name": "Silvercellar-2.0.0-ThirdPartySources.zip",
+      "bytes": 862051419,
+      "sha256": "d4fd3db31d5c59d78f386998c930480bae8582b7baff62838689870ebf5ae3fb"
+    },
+    {
+      "name": "Silvercellar-2.0.0-Validation.md",
+      "bytes": 100227,
+      "sha256": "56f946d2fda5175a583a13618422e25b58a5f3a3d773bdfa0710916849ffa48f"
+    }
+  ]
+}

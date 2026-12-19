@@ -12,7 +12,7 @@ The [v1.0.0 baseline](https://github.com/AhanBhatt/Silvercellar/releases/tag/v1.
 - [x] Documentation, photographic proofs, interactive gallery, demonstrations, diagrams and [reproduction instructions](gallery.md)
 - [x] Local distribution build, Windows 11 install and uninstall, portable extraction, packaged smoke tests and a [v1 catalog and image regression](../validation/migration.json). [QA](QA.md)
 - [x] Clean offline Windows guest, in-place rollback, upgrade and removal. [Serial log](offline-install.txt) · [Smoke results](offline-smoke.json)
-- [ ] Match the private release, tag and eight remote digests to the tested build
+- [x] Published [v2.0.0](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) privately at 2344622. All [eight asset digests](release-assets.json) matched the local distribution after publication and the original v1.0.0 release remained available.
 
 ## Independent verification still needed
 
