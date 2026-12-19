@@ -3,10 +3,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#ifndef __wasm__
 #include <thread>
+#endif
 #include <vector>
 #include <memory>
+#ifndef __wasm__
 #include <mutex>
+#define SC_EXPORT __declspec(dllexport)
+#else
+#define SC_EXPORT
+#endif
 #include <array>
 
 #ifdef __CUDACC__
@@ -20,6 +27,12 @@ template <typename F> __global__ void parallel(int n, F f) {
 template <typename F> void run(int n, F f) {
     parallel<<<(n+255)/256,256>>>(n, f);
     check(cudaGetLastError());
+}
+#elif defined(__wasm__)
+// Each browser worker is an independent reactor. Pages cannot set COOP/COEP.
+#define DEV
+template <typename F> void run(int n, F f) {
+    for (int i=0; i<n; ++i) f(i);
 }
 #else
 #define NOMINMAX
@@ -300,7 +313,7 @@ struct Profile {
     float scatter[10],matrix[9],mid[3],gamma[3];
 };
 
-extern "C" __declspec(dllexport) int available() {
+extern "C" SC_EXPORT int available() {
 #ifdef __CUDACC__
     int count=0;
     return cudaGetDeviceCount(&count)==cudaSuccess && count>0 && cudaFree(nullptr)==cudaSuccess;
@@ -309,11 +322,13 @@ extern "C" __declspec(dllexport) int available() {
 #endif
 }
 
-extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile* profile,
+extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
       const float* input, float* out, float* negative, const float* spectral,
       const float* density, const float* corrected, const float* granularity,
       const float* scanner, const float* lightbox) {
+#ifndef __wasm__
     try {
+#endif
         auto g=*plan; auto f=*profile;
         const int w=g.w, h=g.h, count=w*h*3;
         Workspace space(g.developed_id);
@@ -501,17 +516,19 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
         if(negative) space.read(negative,original,n*3);
         space.finish(g.developed_id);
         return 0;
+#ifndef __wasm__
     } catch(int e) {
         return e;
     } catch(...) {
         return -1;
     }
+#endif
 }
 
 // The table stores the first linear float that rounds up to each sRGB code.
 // One comparison corrects the 16-bit index, even for near-black samples.
 #ifndef __CUDACC__
-extern "C" __declspec(dllexport) void encode8(int n, const float* in, uint8_t* out,
+extern "C" SC_EXPORT void encode8(int n, const float* in, uint8_t* out,
       const uint8_t* table, const float* thresholds) {
     run(n,[=](int i){
         float v=in[i]>0.f ? (in[i]<1.f ? in[i] : 1.f) : 0.f;

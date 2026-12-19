@@ -1,0 +1,545 @@
+{
+  "backend": "WebAssembly",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "rows": [
+    {
+      "stock": "Night 640T",
+      "sites": 231,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Chrome 640T",
+      "sites": 231,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Tungsten 500T",
+      "sites": 231,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 5.960464477539063e-8
+    },
+    {
+      "stock": "Daylight 50D",
+      "sites": 519,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.2351741790771484e-8
+    },
+    {
+      "stock": "Portrait 400",
+      "sites": 340,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Silver 400",
+      "sites": 154,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 4.470348358154297e-8
+    },
+    {
+      "stock": "Portra 160",
+      "sites": 472,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "Portra 800",
+      "sites": 203,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "Gold 200",
+      "sites": 329,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.980232238769531e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "Ektar 100",
+      "sites": 576,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "UltraMax 400",
+      "sites": 253,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.2351741790771484e-7,
+      "density": 7.450580596923828e-9
+    },
+    {
+      "stock": "VISION3 200T",
+      "sites": 360,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "VISION3 250D",
+      "sites": 320,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 5.960464477539063e-8
+    },
+    {
+      "stock": "Verita 200D",
+      "sites": 360,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 1.4901161193847656e-8
+    },
+    {
+      "stock": "C200",
+      "sites": 372,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.4901161193847656e-8
+    },
+    {
+      "stock": "Pro 400H",
+      "sites": 329,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Superia X-TRA 400",
+      "sites": 288,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.4901161193847656e-8
+    },
+    {
+      "stock": "Provia 100F",
+      "sites": 456,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.980232238769531e-7,
+      "density": 4.470348358154297e-8
+    },
+    {
+      "stock": "Velvia 100",
+      "sites": 482,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.9371509552001953e-7,
+      "density": 4.0978193283081055e-8
+    },
+    {
+      "stock": "Ektachrome E100",
+      "sites": 500,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Kodachrome 64",
+      "sites": 428,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 5.21540641784668e-8
+    },
+    {
+      "stock": "Tri-X 400",
+      "sites": 88,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 4.470348358154297e-8
+    },
+    {
+      "stock": "Double-X 5222",
+      "sites": 103,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Vista 100",
+      "sites": 401,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 2.2351741790771484e-8
+    },
+    {
+      "stock": "Eterna 500",
+      "sites": 242,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 7.450580596923828e-9
+    },
+    {
+      "stock": "Eterna Vivid 500",
+      "sites": 243,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 7.450580596923828e-9
+    },
+    {
+      "stock": "Natura 1600",
+      "sites": 184,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "Pro 160C",
+      "sites": 413,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 7.450580596923828e-9
+    },
+    {
+      "stock": "Pro 160S",
+      "sites": 456,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 7.450580596923828e-9
+    },
+    {
+      "stock": "Superia Reala 100",
+      "sites": 500,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.2351741790771484e-7,
+      "density": 1.4901161193847656e-8
+    },
+    {
+      "stock": "Eastman 5247",
+      "sites": 213,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.682209014892578e-7,
+      "density": 2.2351741790771484e-8
+    },
+    {
+      "stock": "Eastman 5247 II",
+      "sites": 304,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.2351741790771484e-7,
+      "density": 1.862645149230957e-8
+    },
+    {
+      "stock": "Eastman 5248",
+      "sites": 220,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "Eastman 5250",
+      "sites": 252,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.5331974029541016e-7,
+      "density": 5.587935447692871e-9
+    },
+    {
+      "stock": "Vision 320T",
+      "sites": 294,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 5.960464477539063e-8
+    },
+    {
+      "stock": "Eastman 5293",
+      "sites": 303,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 1.4901161193847656e-8
+    },
+    {
+      "stock": "EXR 100T 5248",
+      "sites": 338,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.5331974029541016e-7,
+      "density": 4.470348358154297e-8
+    },
+    {
+      "stock": "Aerocolor IV 2460",
+      "sites": 401,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Vericolor III",
+      "sites": 304,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 1.1175870895385742e-8
+    },
+    {
+      "stock": "FP-100C",
+      "sites": 158,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 2.2351741790771484e-8
+    },
+    {
+      "stock": "Instax Color",
+      "sites": 112,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.6391277313232422e-7,
+      "density": 1.4901161193847656e-8
+    },
+    {
+      "stock": "Velvia 50",
+      "sites": 472,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 3.725290298461914e-8
+    },
+    {
+      "stock": "Aerochrome III",
+      "sites": 203,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 1.043081283569336e-7
+    },
+    {
+      "stock": "Ektachrome 100D",
+      "sites": 442,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.9371509552001953e-7,
+      "density": 9.685754776000977e-8
+    },
+    {
+      "stock": "Spectra 640",
+      "sites": 60,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.6391277313232422e-7,
+      "density": 7.450580596923828e-9
+    },
+    {
+      "stock": "FP4 Plus",
+      "sites": 177,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "800T",
+      "sites": 220,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.384185791015625e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "50D",
+      "sites": 519,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 5.960464477539063e-8
+    },
+    {
+      "stock": "400D",
+      "sites": 279,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 4.470348358154297e-8
+    },
+    {
+      "stock": "LomoChrome Purple",
+      "sites": 242,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 2.086162567138672e-7,
+      "density": 2.2351741790771484e-8
+    },
+    {
+      "stock": "Delta 100",
+      "sites": 206,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.9802322387695312e-8
+    },
+    {
+      "stock": "Delta 400",
+      "sites": 120,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.2351741790771484e-8
+    },
+    {
+      "stock": "Pan F Plus",
+      "sites": 243,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 3.725290298461914e-8
+    }
+  ],
+  "sums": {
+    "sites": 16146,
+    "missing": 0,
+    "wrongState": 0,
+    "peak": 0,
+    "mae": 0,
+    "logH": 2.980232238769531e-7,
+    "density": 1.043081283569336e-7
+  }
+}

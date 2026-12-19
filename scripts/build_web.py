@@ -1,0 +1,59 @@
+"""Build the static offline-capable application. All paths are repository relative."""
+from pathlib import Path
+from hashlib import sha256
+import argparse, json, os, shutil, subprocess
+from web_profiles import build as profiles, DATA, ROOT
+
+SITE=ROOT/"build/site"
+WEB=ROOT/"web"
+
+def compiler():
+    base=Path(os.environ.get('WASI_SDK_PATH',ROOT/'.cache/wasi-sdk-35.0-x86_64-windows'))
+    return base/'bin'/('clang++.exe' if os.name=='nt' else 'clang++')
+
+def compile_cpu():
+    subprocess.run([str(compiler()),'-std=c++17','-O3','-ffp-contract=off','-fno-exceptions',
+        '-fno-rtti','-mexec-model=reactor',str(WEB/'cpu/film.cpp'),
+        '-Wl,--export=tile,--export=sites,--export=malloc,--export=free,--strip-all,--max-memory=805306368',
+        '-o',str(SITE/'film.wasm')],check=True)
+
+def copy(src,name):
+    dest=SITE/name
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(src,dest)
+
+def main():
+    args=argparse.ArgumentParser(description=__doc__)
+    args.add_argument('--fast',action='store_true',help='Keep the previous WASM and film tables for local UI iteration')
+    opts=args.parse_args()
+    SITE.mkdir(parents=True,exist_ok=True)
+    if not opts.fast:
+        compile_cpu()
+        profiles(SITE)
+    for p in WEB.rglob('*'):
+        rel=p.relative_to(WEB)
+        if 'tests' in rel.parts or p.suffix not in {'.js','.html','.css','.webmanifest','.wgsl','.svg','.woff2'}:
+            continue
+        copy(p,rel)
+    copy(DATA/'mark.svg','mark.svg')
+    copy(DATA/'demos/Hansaplatz.jpg','demos/night.jpg')
+    copy(DATA/'demos/Urban Street 02.jpg','demos/day.jpg')
+    copy(ROOT/'LICENSE','licences/GPL-3.0.txt')
+    for item in ['licenses/SpectralFilmLUT.txt','licenses/SPEKTRAFILM_LICENSE.txt','profiles/CHANGELOG.txt',
+                 'profiles/STOCKS_CHANGELOG.txt','enlarger/NOTICE.txt']:
+        copy(DATA/item,'licences/'+Path(item).name)
+    copy(ROOT/'docs/STOCKS.md','licences/STOCKS.txt')
+    if (SITE/'sw.js').is_file():
+        # Include hash-named profiles only on demand. The app shell is atomic.
+        items={p.relative_to(SITE).as_posix():sha256(p.read_bytes()).hexdigest()
+               for p in sorted(SITE.rglob('*')) if p.is_file() and p.name!='sw.js'
+               and p.suffix not in {'.gz','.txt'} and p.name!='day.jpg'}
+        sw=SITE/'sw.js'
+        body=sw.read_text(encoding='utf8')
+        digest=sha256((body+json.dumps(items)).encode()).hexdigest()[:16]
+        sw.write_text(body.replace('__REVISION__',digest).replace('/* SHELL */',json.dumps(list(items))),
+                      encoding='utf8',newline='\n')
+    print('Built',SITE,'with',len(list(SITE.rglob('*'))),'entries')
+
+if __name__=='__main__':
+    main()

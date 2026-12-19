@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Shared by WebGPU and WebAssembly. See silvercellar/engine.py and darkroom.py.
+
+const root = new URL('../profiles/', import.meta.url);
+const profiles = new Map();
+let catalogRequest;
+
+async function fetchProfileAsset(name) {
+  const response = await fetch(new URL(name, root));
+  if (!response.ok) throw new Error('Unable to load ' + name + ' (' + response.status + ')');
+  return response;
+}
+
+export function catalog() {
+  if (!catalogRequest) {
+    catalogRequest = fetchProfileAsset('catalog.json').then(r => r.json()).catch(e => {
+      catalogRequest = null;
+      throw e;
+    });
+  }
+  return catalogRequest;
+}
+
+async function unpack(spec) {
+  const source = await (await fetchProfileAsset(spec.file)).arrayBuffer();
+  const bytes = new Uint8Array(source, 0, 2);
+  // A host may already have unwrapped gzip via Content-Encoding.
+  const binary = bytes[0] === 31 && bytes[1] === 139 ?
+    await new Response(new Blob([source]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : source;
+  if (binary.byteLength !== spec.size) throw new Error('Invalid film table size.');
+  if (globalThis.crypto?.subtle) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', binary));
+    const hash = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
+    if (hash !== spec.sha256) throw new Error('Film table checksum failed.');
+  }
+  return Object.fromEntries(Object.entries(spec.tables).map(([key,[offset,n]]) =>
+    [key, new Float32Array(binary, offset*4, n)]));
+}
+
+export async function profile(stockIndex) {
+  const library = await catalog();
+  const stock = library.stocks[stockIndex];
+  if (!stock) throw new RangeError('Unknown film stock.');
+  const key = stock.profile;
+  if (!profiles.has(key)) {
+    if (profiles.size >= 3) profiles.delete(profiles.keys().next().value);
+    const pending = unpack(library.profiles[key]).catch(e => {
+      if (profiles.get(key) === pending) profiles.delete(key);
+      throw e;
+    });
+    profiles.set(key, pending);
+  }
+  return profiles.get(key);
+}
+
+const srgb = Float32Array.from({length:256}, (_, i) => {
+  const v=i/255;
+  return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+});
+const metered = new WeakMap();
+const clamp = (n,a,b) => Math.max(a,Math.min(n,b));
+
+export function meter(image) {
+  const {width,height,data} = image;
+  const cached = metered.get(image);
+  if (cached && cached.data===data) return cached.ev;
+  const samples=[];
+  for (let y=0; y<height; y+=Math.max(1,height>>8)) {
+    for (let x=0; x<width; x+=Math.max(1,width>>8)) {
+      const i=4*(y*width+x);
+      samples.push(.2126*srgb[data[i]]+.7152*srgb[data[i+1]]+.0722*srgb[data[i+2]]);
+    }
+  }
+  samples.sort((a,b)=>a-b);
+  const quantile = q => {
+    const i = q*(samples.length-1), n = Math.floor(i);
+    return samples[n]+(samples[Math.ceil(i)]-samples[n])*(i-n);
+  };
+  const median = quantile(.5), white = quantile(.992);
+  const ev = white<=.001 ? 0 : clamp(.3*Math.log2(.18/Math.max(median,.01)) +
+    .7*Math.log2(.94/white),-1.55,median<.04 ? .52 : 1.2);
+  metered.set(image,{data,ev});
+  return ev;
+}
+
+// Match Python's ties-to-even round() when a preview dimension lands on a half.
+function nearest(n) {
+  const floor=Math.floor(n);
+  return n-floor===.5 ? floor+(floor&1) : Math.round(n);
+}
+
+export async function plan(image,settings={},opts={}) {
+  const library=await catalog(), s={...library.defaults,...settings};
+  const stock=library.stocks[s.stock], gate=library.gates[s.format];
+  if (!stock || !gate || !library.scanners.includes(s.scanner) || !library.prints.includes(s.print_mode)) {
+    throw new RangeError('Invalid film, format, print or scanner.');
+  }
+  const {width:w,height:h,data}=image, region=opts.region;
+  if (![w,h].every(v=>Number.isInteger(v)&&v>0) || data?.BYTES_PER_ELEMENT!==1 ||
+      data.length!==w*h*4) throw new TypeError('Expected sRGB RGBA8 pixels.');
+  const square=s.format==='6x6', n=Math.min(w,h);
+  const sourceWidth=square?n:w, sourceHeight=square?n:h;
+  const sourceX=Math.floor((w-sourceWidth)/2), sourceY=Math.floor((h-sourceHeight)/2);
+  const framePitch=square ? 56000/n : Math.min(1000*gate[0]/Math.max(w,h),1000*gate[1]/n);
+  const frameWidth=framePitch*sourceWidth, frameHeight=framePitch*sourceHeight;
+  const max=Math.max(sourceWidth,sourceHeight);
+  const scale=!region && opts.maxSize>0 && opts.maxSize<max ? opts.maxSize/max : 1;
+  const sampledWidth=Math.max(1,nearest(sourceWidth*scale)), sampledHeight=Math.max(1,nearest(sourceHeight*scale));
+  const sourcePitch=framePitch*max/Math.max(sampledWidth,sampledHeight);
+  const pitch=region ? region.pitch : sourcePitch;
+  const width=region ? region.width : sampledWidth, height=region ? region.height : sampledHeight;
+  const x0=region ? region.x-width*pitch/2 : 0, y0=region ? region.y-height*pitch/2 : 0;
+  if (![width,height].every(v=>Number.isInteger(v)&&v>=1) || !(pitch>=.001 && pitch<=1e6) ||
+      !Number.isFinite(x0+y0) || width*height>128*1024*1024) throw new RangeError('Invalid render geometry.');
+  const p=await profile(s.stock);
+  const ev=opts.meterEV ?? opts.meterEv ?? meter(image);
+  const age=s.age*2**((s.storage_c-20)/10);
+  const fog=Math.min(.45,.004*age);
+  const push=clamp(s.push+1.5*Math.log2((1-.8*s.exhaustion)*2**(s.temperature/10)),-3,3);
+  const grain=s.grain*(1+fog*.8);
+  const compensated=ev-Math.min(4,.028*age)-Math.log2(Math.max(1,s.seconds))*(1-1/stock.reciprocity);
+  const exposure=2**(compensated+s.exposure+stock.exposure)*(s.stock<2 ? 500/640 : 1);
+  const wb=2**(.60*s.wb), balance=2**(.48*s.balance), halation=s.halation*stock.halation;
+  const paper=s.print_mode==='Standard' ? !!s.paper : s.print_mode!=='Slide projection';
+  const print_blur=s.print_mode==='Contact print' ? .08 :
+    Math.max(.1,(s.enlarger_f/8)*((1+s.enlargement)/s.enlargement)/(9/8));
+  const other=(stock.native<=3 && s.print_mode==='Photographic paper') ||
+              (stock.native>3 && s.print_mode==='Cinema print');
+  const table=paper ? (other && p.other ? p.other : p.paper) : stock.positive ? p.view : p.status;
+  const layer=opts.layer??-1;
+  if (![exposure,wb,grain,push,fog,halation,balance,print_blur,ev].every(Number.isFinite) ||
+      ![-1,0,1,2].includes(layer)) throw new RangeError('Invalid development parameters.');
+  return {s,stock,p,ev,exposure,wb,balance,push,grain,halation,fog,paper,print_blur,table,
+    sourceWidth,sourceHeight,sourceX,sourceY,sampledWidth,sampledHeight,sourcePitch,framePitch,
+    frameWidth,frameHeight,width,height,pitch,x0,y0,cell:stock.cell,layers:stock.mono?1:3,
+    preview:!!((opts.maxSize&&!region)||opts.preview||pitch>1000), negative:!!opts.negative,layer,
+    scanner:library.devices[s.scanner]};
+}
