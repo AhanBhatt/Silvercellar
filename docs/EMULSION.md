@@ -127,10 +127,23 @@ print(site["pixel_delta_rgb"], site["transmission_factor"])
 
 The [emulsion tests](../tests/test_emulsion.py) reconstruct the aperture independently from site records, integrate through depth, check development by depth band, switch devices, evict cache entries and reopen a recipe. [Scientific validation](../validation/strata.py) checks the export queue separately.
 
+## Compare windows against a saved TIFF
+
+At source pitch Strata expands a window by the support of the slide and scanner filters. Each filter handles the actual film boundary. The microscope discards the surrounding samples after processing. Oversized filtered views repeat the last in-frame value beyond that boundary. Paper texture and scratches use the same global pixel indices as a whole-frame print. The protected-skin mask comes from the full source.
+
+The [scanner-window check](../validation/strata_windows.py) exports the bundled Hansaplatz photograph through the queue at 1800 × 1200, reads the linear float32 TIFFs back and compares seven source-pitch windows per scanner. The windows cover all four corners, an interior crop and two views extending outside the frame. Only in-frame pixels enter the comparison. The recipes include source and print masks, skin protection, paper texture and scratches, alternating between photographic paper and slide projection.
+
+Across those 49 windows the [saved CUDA run](../validation/strata_windows.json) found a largest absolute channel difference of **1.20 × 10⁻⁷ linear RGB**, rounded up. This checks consistency with Silvercellar's output for these settings. The scanner looks remain estimates. Run the check in the project environment with an available backend.
+
+~~~powershell
+python -m validation.strata_windows --backend cuda --out build/strata-windows.json
+~~~
+
 ## Precision and limits
 
 - Full-resolution rendering and inspection share the site law. Coarse previews can resample the source and subsample addresses when an aperture spans at least 12 cells. Apertures over 1 mm also use that approximation. Use native pitch and stride one for quantitative comparisons.
 - Each tile uses half-open center bounds. Coarser levels select globally aligned subsets. One field keeps at most 24 pairs of 128 × 128 RGB float32 source-density and exposure windows, at most 9 MiB. The decoded image, optional preprocessed image, skin mask, microscope geometry and device buffers use additional memory. No whole-frame array of sites is allocated.
-- A view can have spatial print or scanner filters at the crop boundary. The single-ray API with viewing outputs includes surrounding apertures for these filters. Use a source-pixel center and the original pitch to compare with an export. The protected-skin mask uses the full source in all detailed windows.
+- At display spacing finer than source pitch, a multi-pixel view adds at most 128 surrounding samples per side for slide and scanner filters. At extreme zoom these filters can influence the outer part of the display. Source-pitch measurements and single-ray reads retain full support.
+- At large film coordinates the packed float32 position can round into an adjacent pixel. The native site decision still uses this packed position. Tile membership and the inspector use the unrounded physical center. When the receiving pixel differs, the inspector adjusts the site's contribution for the receiving RMS curve. A site beyond the film contributes to the nearest in-frame pixel only through the part of its footprint intersecting that pixel.
 - The [calibration chapter](ENGINE.md) describes spectral upsampling, scattering, interlayer inhibition and the density-dependent RMS tables. Published [5219](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-5219-7219-technical-information.pdf#page=3), [5203](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-50D-5203-7203-technical-information.pdf#page=3) and [HP5 Plus](https://www.ilfordphoto.com/amfile/file/download/file/1903/product/691/#page=5) data constrain different parts of that response. The site geometry and probability law remain uncertain. There are no calibrated confidence intervals for a single site's dimensions or activation.
 - [Newson, Faraj, Galerne and Delon](https://www.ipol.im/pub/art/2017/192/) motivate continuous, resolution-independent film grain. Strata uses a stratified, additive optical-density model with analytic projection. The optical spread and inhibition stages model population-level interactions. They cannot resolve multiple photon scattering between individual crystals or infer a unique emulsion from RGB.

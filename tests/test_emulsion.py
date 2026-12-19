@@ -237,3 +237,75 @@ def test_protected_skin_uses_whole_frame_masks_across_crops(monkeypatch):
         crop = f.region(((i+12)/1769, 30/96, 24, 26, 6.))
         np.testing.assert_allclose(crop, expected[17:43, i:i+24], atol=2.e-6)
     assert calls == [image.shape]
+
+
+@pytest.mark.parametrize("options", [
+    {"scanner": "Frontier"},
+    {"print_mode": "Slide projection"},
+    {"texture": .9, "scratches": .85, "enlargement": 9.7},
+    {"scanner": "V850", "print_mode": "Slide projection", "texture": .6, "protect_skin": .7},
+    {"scanner": "Coolscan", "invert": True, "print_mode": "Photographic paper"},
+])
+def test_spatial_print_windows_match_export_at_all_edges(options):
+    image = frame(92, 137)
+    mask = ("Gradient", ((.26, .14), (.78, .46)), .6, .35, .66, .22, False)
+    s = Settings(seed=43129, masks=(mask, mask+(True,)), **options)
+    opts = dict(backend="cpu", pixel_um=6.04755, meter_ev=.2)
+    full = np.asarray(engine.render(image, s, negative="both", **opts))
+    film = Field(image, s, **opts)
+    h, w = image.shape[:2]
+    # Include a hard exposure transition exactly on the viewport boundary,
+    # even and odd viewport sizes, corners and overscan on all four edges.
+    for x, y, m, n in ((0, 0, 19, 21), (w-19, 0, 19, 21), (0, h-22, 20, 22),
+                       (w-20, h-22, 20, 22), (w//2, 24, 31, 30), (48, 0, 55, 34),
+                       (-9, -5, w+19, h+24), (-4, 13, 32, 47), (w-25, h-16, 42, 23)):
+        region = ((x+.5*m)/w, (y+.5*n)/h, m, n, film.pitch)
+        pair = np.asarray(film.region(region, negative="both"))
+        assert pair.shape == (2, n, m, 3)
+        left, top, right, bottom = max(0, x), max(0, y), min(w, x+m), min(h, y+n)
+        np.testing.assert_allclose(pair[:, top-y:bottom-y, left-x:right-x],
+                                   full[:, top:bottom, left:right], atol=2.e-6)
+        if x == w//2:
+            np.testing.assert_array_equal(pair[1], film.region(region))
+
+
+def test_large_gate_boundary_uses_physical_center_and_receiving_pixel_gain():
+    # A high-contrast image intentionally puts very different RMS scales on
+    # either side of a subcell position that rounds onto the next pixel.
+    image = np.full((64, 8192, 3), .001, "f")
+    image[:, 1::2] = .6
+    f = Field(image, Settings(stock=2, format="8x10", seed=1825), backend="cpu", meter_ev=0.)
+    rows = f.tile(f.width-1080, 112., f.width, 382.)
+    x = f.cell*(rows["cell_x"].astype(float)+((rows["seed"] & 255)+.5)/256.)
+    physical = np.floor(x/f.pitch).astype(int)
+    sampled = np.floor(rows["x"]/np.float32(f.pitch)).astype(int)
+    n = np.flatnonzero((physical != sampled) & (rows["state"] == DYE))[0]
+    row, i = rows[n], physical[n]
+    info = f.inspect(row)
+    j, c = info["pixel_y"], info["layer"]
+    assert info["x"] == x[n] and info["pixel_x"] == i
+    # Both tile membership and inspector position use the exact center.
+    single = f.tile(i*f.pitch, j*f.pitch, (i+1)*f.pitch, (j+1)*f.pitch)
+    assert np.count_nonzero(single["seed"] == row["seed"]) == 1
+
+    def gain(pixel):
+        region = ((pixel+.5)/image.shape[1], (j+.5)/image.shape[0], 1, 1, f.pitch)
+        d = f.region(region, _probe=2)[0][0, 0]
+        table = engine._profile(f.stock.profile)["sigma"].reshape(-1, 3)
+        return np.array([np.interp(d[k], np.linspace(-3., 4., 1401), table[:, k])
+                         for k in range(3)])
+
+    weight = aperture(rows[n:n+1], f, i, j)[0]
+    scale = weight*gain(i)/gain(sampled[n])[c]
+    expected = np.zeros(3)
+    expected[c] = row["delta"]*scale[c]
+    expected[c-1] = row["delta"]*scale[c-1]*(.28/.96)
+    np.testing.assert_allclose(info["pixel_delta_rgb"], expected, atol=1.e-9)
+    assert info["pixel_density"] == pytest.approx(row["density"]*scale[c], abs=1.e-9)
+    # The emulsion continues beyond the gate for aperture support. Its
+    # nearest in-frame pixel is the one an exported file can contain.
+    outside = f.tile(-2., -2., 0., 40.)
+    assert len(outside)
+    for row in outside:
+        info = f.inspect(row)
+        assert info["pixel_x"] == 0 and info["pixel_y"] >= 0

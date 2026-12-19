@@ -110,15 +110,24 @@ def print_view(a,s,pitch,x0,y0):
         a=.18*np.power(np.maximum(0,a)/.18,2**((grade-2)*.20))*2**exposure
     if s.texture or s.scratches:
         a=a.copy()
+
+        def coordinate(origin, indices):
+            # For an aligned crop use the integer index of the entire frame
+            # before the float32 pitch multiply, exactly as the export does.
+            offset=round(origin/pitch)
+            if abs(offset*pitch-origin)<1.e-7:
+                return (offset+indices+.5)*pitch
+            return origin+(indices+.5)*pitch
+
         rng=np.random.default_rng(s.seed^3051741)
         if s.texture:
             paper_scale=1 if mode=='Contact print' else s.enlargement
             period=64./paper_scale
             tile=rng.standard_normal((1024,1024),dtype='f')
-            xx=(x0+(np.arange(w,dtype='f')+.5)*pitch)/period
+            xx=coordinate(x0,np.arange(w,dtype='f'))/period
             for first in range(0,h,256):
                 block=a[first:first+256]
-                yy=(y0+(first+np.arange(len(block),dtype='f')+.5)*pitch)/period
+                yy=coordinate(y0,first+np.arange(len(block),dtype='f'))/period
                 mx,my=np.meshgrid(xx%1024,yy%1024)
                 texture=cv2.remap(tile,mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP)
                 block*=1.+texture[...,None]*(.075*s.texture*min(1.,period/pitch))
@@ -126,7 +135,7 @@ def print_view(a,s,pitch,x0,y0):
             from .model import GATES
             rng=np.random.default_rng(s.seed^47731)
             width=GATES[s.format][0]*1000
-            x=x0+(np.arange(w,dtype='f')+.5)*pitch
+            x=coordinate(x0,np.arange(w,dtype='f'))
             for _ in range(14):
                 pos=float(rng.random()*width)
                 strength=float(rng.uniform(-.5,.58))*s.scratches

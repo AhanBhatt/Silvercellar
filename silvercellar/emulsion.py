@@ -78,9 +78,9 @@ class Field:
         kwargs.setdefault("pixel_um", self.pitch)
         if region is not None or not kwargs.get("max_size"):
             kwargs.setdefault("_prepared", self._prepared)
-        if (region is not None and self.settings.protect_skin and not self.stock.mono
-                and not kwargs.get("_probe") and kwargs.get("layer", -1) < 0
-                and kwargs.get("negative") not in (True, "status")):
+        positive = (region is not None and not kwargs.get("_probe") and kwargs.get("layer", -1) < 0
+                    and kwargs.get("negative") not in (True, "status"))
+        if positive and self.settings.protect_skin and not self.stock.mono:
             # Skin detection resizes the input and blurs its confidence map.
             # Running it independently on every crop shifts the result on pan.
             with self._lock:
@@ -88,34 +88,62 @@ class Field:
                     from .masks import skin
                     self._skin_mask = skin(engine.crop(self.image, self.settings))
                 kwargs["_skin"] = self._skin_mask
-        return engine.render(self.image, self.settings, meter_ev=self.meter_ev,
-                             region=region, **kwargs)
+        spatial = self.settings.scanner != "Neutral" or self.settings.print_mode == "Slide projection"
+        guard = self._scan_window(region) if positive and spatial else None
+        image = engine.render(self.image, self.settings, meter_ev=self.meter_ev,
+                              region=guard[0] if guard else region, **kwargs)
+        if guard is None:
+            return image
+        _, crop, padding = guard
+
+        def trim(a):
+            # Release the expanded buffer even for a one-pixel request.
+            if any(side for axis in padding for side in axis):
+                return np.pad(a[crop], padding, mode="edge")
+            return a[crop].copy()
+
+        if kwargs.get("negative") == "both":
+            return tuple(trim(a) for a in image)
+        return trim(image)
 
     def inspect(self, record):
         """Values of a single physical site, plus its source-pixel aperture."""
         info = {name: record[name].item() for name in GRAIN.names}
-        for key in ("x", "y"):
-            info["pixel_" + key] = math.floor(record[key]/np.float32(self.pitch))
         r = info["radius"]
         mass = 1.
-        for key, shift in (("x", 0), ("y", 8)):
-            # Reconstruct the sub-cell offset before adding the large gate
-            # coordinate to preserve precision on 8x10 and near frame edges.
+        source = []
+        for key, shift, n in (("x", 0, self._w), ("y", 8, self._h)):
+            # Development samples the packed float32 position. The physical
+            # center can be across a pixel boundary on large film gates.
+            address = math.floor(record[key]/np.float32(self.pitch))
+            source.append(min(n-1, max(0, address)))
             centre = (info["cell_" + key]+((info["seed"] >> shift & 255)+.5)/256.)*self.cell
-            start = info["pixel_" + key] * self.pitch - centre
+            info[key] = centre
+            pixel = min(n-1, max(0, math.floor(centre/self.pitch)))
+            info["pixel_" + key] = pixel
+            start = pixel*self.pitch - centre
             mass *= _cdf((start+self.pitch)/r) - _cdf(start/r)
+
+        def gain(x, y):
+            d, _ = self._window(x//WINDOW_PX, y//WINDOW_PX)
+            return self._sigma(d[y % WINDOW_PX, x % WINDOW_PX], np.arange(3))
+
+        # The scanner uses the receiving aperture's RMS curve. For sites
+        # beyond the film boundary report the nearest exported pixel.
+        target = [info["pixel_x"], info["pixel_y"]]
+        c = info["layer"]
         fraction = mass * (4*r/(3*self.pitch))**2
+        if not self.stock.mono or target != source:
+            sigma = gain(*target)
+            if target != source:
+                local = gain(*source)[c]
+                if local > 0.:
+                    fraction *= float(sigma[c]/local)
         info["pixel_density"] = info["density"] * fraction
         info["pixel_delta"] = info["delta"] * fraction
         if self.stock.mono:
             change = [info["pixel_delta"]]*3
         else:
-            x = min(self._w-1, max(0, info["pixel_x"]))
-            y = min(self._h-1, max(0, info["pixel_y"]))
-            i, j = x//WINDOW_PX, y//WINDOW_PX
-            d, _ = self._window(i, j)
-            sigma = self._sigma(d[y % WINDOW_PX, x % WINDOW_PX], np.arange(3))
-            c = info["layer"]
             change = [0., 0., 0.]
             change[c] = info["pixel_delta"]
             if sigma[c] > 0.:
@@ -203,7 +231,10 @@ class Field:
         records["seed"] = h
         records["x"] = (ix.astype("f")+_byte(h, 0))*np.float32(self.cell)
         records["y"] = (iy.astype("f")+_byte(h, 8))*np.float32(self.cell)
-        x, y = records["x"].astype("d"), records["y"].astype("d")
+        # World-space membership follows the projection's precise centers,
+        # even where packed GPU coordinates round onto a tile boundary.
+        x = (ix.astype("d")+_byte(h, 0))*self.cell
+        y = (iy.astype("d")+_byte(h, 8))*self.cell
         r = records[(x >= x0) & (x < x1) & (y >= y0) & (y < y1)]
         if not len(r):
             return r
@@ -251,8 +282,12 @@ class Field:
         r["delta"] = scale*(event-p)
         return r
 
-    def _scan_window(self, x, y, pitch):
-        """Include neighbouring apertures needed by spatial print/scan filters."""
+    def _scan_window(self, region):
+        """Add filter support, respecting the original frame's true boundaries."""
+        cx, cy, w, h, pitch = region
+        if not .001 <= pitch <= 1e6 or not (abs(cx) <= 10 and abs(cy) <= 10):
+            raise ValueError("Invalid scan region")
+        w, h = int(w), int(h)
         s = self.settings
         # CV_32F GaussianBlur truncates at four standard deviations. In
         # scan.view the second blur receives the already blurred source.
@@ -263,17 +298,34 @@ class Field:
             radius += math.ceil(4*min(96., spread/pitch)) + math.ceil(4*min(96., max(.6, 12./pitch)))
         if s.print_mode == "Slide projection":
             radius += math.ceil(4*min(96., 24./pitch))
+        # At extreme magnification up to three 96 px sigmas would add
+        # 2,304 pixels per dimension. Only bound the display overscan,
+        # never source-pitch comparisons or single optical measurements.
+        if pitch < self.pitch*(1.-1.e-8) and w*h > 1:
+            radius = min(radius, 128)
 
-        def margin(distance):
-            return max(0, min(radius, math.floor(distance/pitch-.5+1e-8)))
+        def axis(center, length, extent):
+            # Work in sample indices on the *requested* lattice so adding an
+            # odd number of guard pixels cannot shift the sampling phase.
+            origin = center*extent/pitch - .5*length
+            start = math.ceil(-origin-.5-1e-8)
+            stop = math.ceil(extent/pitch-origin-.5-1e-8)
+            lo, hi = max(0, start), min(length, stop)
+            if hi <= lo:
+                return None
+            first, last = max(start, -radius), min(stop, length+radius)
+            pos = center + .5*(first+last-length)*pitch/extent
+            return pos, last-first, slice(lo-first, hi-first), (lo, length-hi)
 
-        # At frame boundaries let the viewing filter handle its own border,
-        # just as it would on the whole photograph.
-        left, top = margin(x), margin(y)
-        right, bottom = margin(self.width-x), margin(self.height-y)
-        window = ((x+.5*(right-left)*pitch)/self.width, (y+.5*(bottom-top)*pitch)/self.height,
-                  left+right+1, top+bottom+1, pitch)
-        return window, (top, left)
+        x = axis(cx, w, self.width)
+        y = axis(cy, h, self.height)
+        if x is None or y is None or (x[1] == w and y[1] == h
+                                     and x[3] == y[3] == (0, 0)):
+            return None
+        # Each Gaussian runs with its own border handling at a true gate
+        # edge. Replicate out-of-frame pixels only after the last filter.
+        window = (x[0], y[0], x[1], y[1], pitch)
+        return window, (y[2], x[2]), (y[3], x[3], (0, 0))
 
     def ray(self, x, y, pitch=None, *, views=True):
         """Sample a normal square aperture. Set views=False for film-only reads."""
@@ -283,9 +335,8 @@ class Field:
              else self.region(window, _probe=3))[0, 0]
         result = dict(density=d, transmission=10.**(-d))
         if views:
-            window, at = self._scan_window(x, y, pitch)
             negative, positive = self.region(window, negative="both")
-            result.update(negative=negative[at].copy(), positive=positive[at].copy())
+            result.update(negative=negative[0, 0].copy(), positive=positive[0, 0].copy())
         return result
 
 
