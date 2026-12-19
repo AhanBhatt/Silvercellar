@@ -27,6 +27,18 @@ The [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) sup
 
 The smoke test creates a temporary catalog, imports a copy of a sample and changes exposure. It makes a virtual copy, switches stock, checks undo and redo, renders contact sheets and exposure strips, opens the microscope, queues files and compares the unchanged source bytes. It checks that reopening restores exposure and grain seed. Additional checks cover a subject mask, five suggestions, an extended recipe, a floating-point OpenEXR, a 17³ LUT and three decoded frames from an actual H.264 export.
 
+## Clean offline Windows installation
+
+**Passed.** A fresh 60 GB virtual disk in VMware Workstation ran [Windows Server 2025 Standard Evaluation with Desktop Experience](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025), build 26100, with six virtual CPUs and 8 GiB RAM. This clean guest tested CPU operation. The separate Windows 11 tests above covered physical graphics hardware.
+
+Windows Setup and the testing media were mounted as virtual DVDs. The guest had no network adapter and no GPU passthrough. The harness checked for an existing installation, Python launchers, Python registry entries and an active network. It computed the installer hash inside the guest before running setup. The hash matched the exact installer listed above.
+
+1. Install 2.0.0 and run the packaged self-test. Decode five RAW files, including ProRAW, and a HEIC file in addition to the regular smoke inputs.
+2. Check the original 1.0.0 installer against its pinned digest and install over 2.0.0. Check the executable version and run the 1.0.0 self-test.
+3. Install 2.0.0 again, check the executable version and repeat the v2 smoke test. Uninstall and check removal of the program folder.
+
+All seven processes exited with code 0. The [guest serial log](offline-install.txt) reports the v2 installer hash and exit codes. The [first installed smoke report](offline-smoke.json) retains the original Unicode camera dimensions. The serial port replaced non-ASCII punctuation with question marks. The guest invoked the installers directly. Catalog migration and update downloading were tested separately.
+
 ## Migrating from version 1
 
 A copy of the v1.0.0 package smoke catalog supplied four frame records, five queued job records, one preference and no named recipes. The [migration test](../validation/migration.py) compared every initial database row, edited a copy with a v2-only stock, undid the change and checked SQLite integrity. The legacy SHA-256 remained unchanged. Developing the original saved Night 640T job at +1 EV on CUDA reproduced all **6,480,000 linear RGB components** of the v1 32-bit TIFF exactly. This is a regression check on one versioned job. [Record with the recipe and digests](../validation/migration.json)

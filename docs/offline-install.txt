@@ -1,12 +1,16 @@
-2026-12-18T17:00:23.9712255+00:00
+2026-12-18T19:51:18.8584568+00:00
 Microsoft Windows Server 2025 Standard Evaluation
 Windows 10.0.26100.0
 Fresh VM, no network, no developer Python
-SHA256 D529AE763FAF086A6CF1B8FEF2A35C1EE0847876EACBC7565516E0A64505F44C
+SHA256 DFB472F3161B5147F74CFBB34220D0338CDFECCCA6538633F61F28673A253518
 Install exit code 0
 Installed at C:\Silvercellar\Silvercellar.exe
 Smoke exit code 0
-{"codecs":["0.26.1","1.8.1"],"inputs":{"2088.ARW":[2858,4256,3],"2599.DNG":[2160,3840,3],"4264.DNG":[4032,3024,3],"4696.CR3":[3391,5087,3],"804.NEF":[2613,3900,3],"PAIR.HEIC":[64,257,3]},"device":"1800 ? 1200    ?    35 mm    ?    CPU","exports":{"jpeg":"done","tiff16":"done","tiff32":"done","png":"done","original":"done"},"reopened":true,"passed":true}
+{"codecs":["0.26.1","1.8.1"],"inputs":{"2088.ARW":[2858,4256,3],"2599.DNG":[2160,3840,3],"4264.DNG":[4032,3024,3],"4696.CR3":[3391,5087,3],"804.NEF":[2613,3900,3],"PAIR.HEIC":[64,257,3]},"device":"1800 ? 1200    ?    35mm    ?    CPU","exports":{"jpeg":"done","tiff16":"done","tiff32":"done","png":"done","original":"done"},"reopened":true,"additional":{"stocks":53,"suggestions":5,"opencv":"5.1.0","pyav":"19.1.0","frames":3,"exr":true,"recipe":true,"subject":true},"passed":true}
+Rollback to 1.0.0 exit code 0
+v1 rollback smoke exit code 0
+Upgrade to 2.0.0 exit code 0
+v2 upgrade smoke exit code 0
 Uninstall exit code 0
 Removed app directory: True
 Final result True

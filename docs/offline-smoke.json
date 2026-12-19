@@ -35,7 +35,7 @@
       3
     ]
   },
-  "device": "1800 \u00d7 1200    \u00b7    35 mm    \u00b7    CPU",
+  "device": "1800 \u00d7 1200    \u00b7    35mm    \u00b7    CPU",
   "exports": {
     "jpeg": "done",
     "tiff16": "done",
@@ -44,5 +44,15 @@
     "original": "done"
   },
   "reopened": true,
+  "additional": {
+    "stocks": 53,
+    "suggestions": 5,
+    "opencv": "5.1.0",
+    "pyav": "19.1.0",
+    "frames": 3,
+    "exr": true,
+    "recipe": true,
+    "subject": true
+  },
   "passed": true
 }
