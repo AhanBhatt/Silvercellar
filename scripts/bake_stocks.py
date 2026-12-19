@@ -349,6 +349,8 @@ def main(only):
     lut, A = sources()
     checks = []
     for stock in CATALOG[6:]:
+        if stock.source == 'v1':  # shared reference tables are baked separately
+            continue
         if only and stock.key not in only:
             continue
         tables = bake(stock, lut, A, checks)

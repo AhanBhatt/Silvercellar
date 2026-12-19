@@ -50,6 +50,8 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
       const [d]=await Promise.all([page.waitForEvent('download'),page.getByText('Save frame with original',{exact:true}).tap()]);
       await d.saveAs(file);
       if(await page.isVisible('#close'))await page.tap('#close');
+      const data=fs.readFileSync(file);
+      return JSON.parse(data.subarray(16,16+data.readUInt32BE(12)));
     };
     await page.goto(site+'?nosw'+(cpu?'&cpu':''));await idle();
     const buffer=await page.evaluate(pixels=>{
@@ -78,10 +80,25 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     assert.ok(developed===await capture());
     await page.tap('#compare');await idle();
     assert.equal(await page.innerText('#stockB strong'),'Original');
+    // A stock chosen directly after an automatic print should start clean.
+    // Compare and the initial undo/redo must preserve that choice.
+    const automatic=await capture();
+    await page.tap('#stockA');await page.fill('#search','Ember 640T');
+    await page.locator('#content button.stock').tap();await idle();
+    assert.equal(await page.innerText('#stockA strong'),'Ember 640T');
+    assert.equal(await page.innerText('#stockB strong'),'Original');
+    assert.equal(await page.inputValue('#choice-format'),'35mm');
+    const ember=await archive(dir+'/ember.silverframe');
+    assert.equal(ember.a.film,'ember');assert.equal(ember.bOriginal,true);
+    assert.deepEqual(ember.a.settings,{...library.defaults,
+      stock:library.stocks.findIndex(f=>f.key==='ember'),seed:ember.b.settings.seed});
+    assert.ok(automatic!==await capture());
+    await page.tap('#undo');await idle();
+    assert.equal(await page.innerText('#stockA strong'),name);
+    assert.equal(await page.inputValue('#choice-format'),'16mm');
+    assert.ok(automatic===await capture(),'one undo must restore the exact Lamplight print');
     const path=dir+'/light.silverframe';
-    await archive(path);
-    const data=fs.readFileSync(path);
-    const meta=JSON.parse(data.subarray(16,16+data.readUInt32BE(12)));
+    const meta=await archive(path);
     assert.equal(meta.a.settings.seed,meta.b.settings.seed);
     assert.deepEqual(meta.a.settings,{...normal,seed:meta.a.settings.seed});
     assert.equal(meta.bOriginal,true);
@@ -91,6 +108,6 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     await open(baseline);
     assert.equal(await film(),'Portrait 400','reopening an edit must not reapply Lamplight');
     assert.deepEqual(errors,[]);
-    console.log('PASS',cpu?'WASM':'WebGPU','adaptive night print, missing stock, one-step undo, seed, B and project replay');
+    console.log('PASS',cpu?'WASM':'WebGPU','adaptive night print, missing stock, clean Ember controls, one-step undo, seed, B and project replay');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

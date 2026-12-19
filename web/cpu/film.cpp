@@ -164,7 +164,7 @@ extern "C" int sites(const double* p,const float* base,const float* logh,const f
             r[5]=fminf(dye?.64f+t*.66f:active?before*(.3f+.5f*t):.05f+.015f*t,.55f*(.6f+4.8f*fminf(v,1-v)));
             r[6]=6.283185307f*unit(shape,0);r[7]=.3f+.7f*unit(shape,8);
             r[8]=c;r[9]=active?(dye?2:1):0;r[10]=logh[k];r[11]=prob+rho*(1-2*v)*prob*(1-prob);
-            float scale=curve(sigma,d,c)*float(p[19])*(1+.15f*float(p[17]))*45.f*cell*
+            float scale=curve(sigma,d,c)*dyeWeight(int(p[10]),d)*float(p[19])*(1+.15f*float(p[17]))*45.f*cell*
                 (.75f/radius)*(.75f/radius)*(layers==1?1.f:.96f)/sqrtf(prob*(1-prob));
             r[12]=active?scale:0;r[13]=scale*(active-prob);
             r[14]=x;r[15]=y;std::memcpy(r+16,&s,4);r[17]=radius;

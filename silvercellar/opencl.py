@@ -218,13 +218,22 @@ class _Renderer:
             corrected = self.alloc('corrected', 4203, pre, stamp)
             temp = self.alloc('temp', count)
             pitch = F(g.source_pitch).value
-            width = 65 if g.stock == 4 else 50
+            width = {4: 65, 7: 92, 8: 83}.get(g.stock, 50)
+            spill = {7: [195, 395, 520], 8: [295, 180, 125]}.get(g.stock, [103, 80, 65])
             lens = [4., 4., 4.] if g.stock == 5 else [4.2, 4., 4.4]
-            spreads = (profile[:3], profile[3:6], [width]*3, [103, 80, 65],
+            scatter = profile[:6]
+            if g.stock in (7, 8):
+                spread = 16 if g.stock == 7 else 34
+                scatter = [F((x*x + spread*spread)**.5).value for x in scatter]
+            spreads = (scatter[:3], scatter[3:6], [width]*3, spill,
                        [profile[9]]*3, [x*g.print_blur for x in lens])
             weights, radii = _filters(tuple(tuple(s) for s in spreads), pitch)
             factors = self.alloc('filters', weights.size, weights.ctypes.data)
             a, b, z = ((.28, .059, .007) if g.stock <= 1 else (.015, .005, 0))
+            if g.stock == 7:
+                a, b, z = .025, .15, .31
+            elif g.stock == 8:
+                a, b, z = .55, .14, .045
             a, b, z = tuple(F(g.halation*F(x).value).value for x in (a, b, z))
             if g.stock == 5:
                 b = z = a
@@ -242,9 +251,13 @@ class _Renderer:
             blur(1, raw, signal, profile[6:9], True)
             if a > 0:
                 blur(2, raw, signal, (a, b, z), True)
-                if g.stock <= 1:
+                if g.stock in (0, 1, 7, 8):
                     self.run('spill', count, raw)
-                    blur(3, raw, signal, (a*F(1.65).value, b*F(.8).value, 0.), True)
+                    gain = (a*F(1.65).value, b*F(.8).value, 0.)
+                    if g.stock in (7, 8):
+                        spill_scale = (.115, 1.17, 2.65) if g.stock == 7 else (.92, .22, .035)
+                        gain = tuple(g.halation*F(x).value for x in spill_scale)
+                    blur(3, raw, signal, gain, True)
             self.run('inhibit', pixels, profile, signal, curves, raw, dye, F(a), F(b), F(z))
             if g.stock != 5:
                 blur(4, dye, signal)

@@ -32,7 +32,7 @@ async function test(b,mobile){
     assert.match(await p.locator('#filename').textContent(),/day/);
     const size=await p.locator('#dimensions').textContent();
     await click('#stock');
-    assert.equal(await p.locator('#content button.stock').count(),53);
+    assert.equal(await p.locator('#content button.stock').count(),55);
     await p.locator('#content button.stock').nth(3).click();
     await ready();
     await p.locator('#track-exposure').evaluate(n=>{n.value='0.55';n.dispatchEvent(new Event('input'));});

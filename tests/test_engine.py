@@ -7,6 +7,7 @@ import pytest
 
 from silvercellar import engine
 from silvercellar.model import Settings
+from silvercellar.stocks import CATALOG
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def test_original_and_format(target):
     assert np.array_equal(target, original)
 
 
-@pytest.mark.parametrize("stock", range(6))
+@pytest.mark.parametrize("stock", [*range(6), 53, 54])
 def test_repeatability_and_stage_separation(stock, target):
     s = Settings(stock=stock, seed=192)
     kwargs = {"meter_ev": 0., "backend": "cpu", "pixel_um": 6.}
@@ -48,12 +49,13 @@ def test_repeatability_and_stage_separation(stock, target):
 
 
 @pytest.mark.parametrize("backend", ["cpu", "cuda"])
-def test_overlapping_tiles_and_region(backend):
+@pytest.mark.parametrize("stock", [0, 53, 54])
+def test_overlapping_tiles_and_region(backend, stock):
     if backend == "cuda" and engine.device() != "cuda":
         pytest.skip("CUDA device unavailable")
     rng = np.random.default_rng(14)
     source = rng.uniform(0, 1.5, size=(173, 243, 3)).astype('f')
-    settings = Settings(paper=True, seed=471)
+    settings = Settings(stock=stock, paper=True, seed=471)
     kwargs = {"backend": backend, "meter_ev": 0., "pixel_um": 8.}
     whole = engine.render(source, settings, **kwargs)
     tiled = engine.render(source, settings, tile_size=87, **kwargs)
@@ -80,12 +82,17 @@ def test_subpixel_grain_matches_integrated_density():
     assert not np.array_equal(micro, green)
 
 
-def test_controls_and_speed_rating(target):
-    s = Settings(stock=0, grain=0., halation=0.)
+@pytest.mark.parametrize("stock", [0, 53, 54])
+def test_controls_and_speed_rating(target, stock):
+    s = Settings(stock=stock, grain=0., halation=0.)
     kwargs = {"meter_ev": 0., "backend": "cpu", "pixel_um": 4., "negative": "status"}
     measured = engine.render(target, s, **kwargs)
-    slower = replace(s, stock=2, exposure=np.log2(500/640))
-    np.testing.assert_allclose(measured, engine.render(target, slower, **kwargs), atol=1e-6)
+    slower = replace(s, stock=2, exposure=CATALOG[stock].exposure + np.log2(500/640))
+    # Arc and Ember have different coating spread. For EI only, use patches
+    # wide enough to isolate exposure from spatial filtering.
+    patches = dict(kwargs, pixel_um=1000.) if stock in (53, 54) else kwargs
+    np.testing.assert_allclose(engine.render(target, s, **patches),
+                               engine.render(target, slower, **patches), atol=1e-6)
     for changes in [dict(halation=2.), dict(push=1.), dict(exposure=.5), dict(wb=.8)]:
         assert not np.allclose(measured, engine.render(target, replace(s, **changes), **kwargs))
     assert np.array_equal(measured, engine.render(target, replace(s, seed=400), **kwargs))

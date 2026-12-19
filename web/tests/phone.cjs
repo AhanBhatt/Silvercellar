@@ -29,7 +29,7 @@ fs.mkdirSync(path,{recursive:true});
  const select=async(side,stock)=>{
    await page.tap('#stock'+side);
    await page.locator('#content button.stock').first().waitFor({timeout:4000});
-   assert.equal(await page.locator('#content button.stock').count(),53);
+   assert.equal(await page.locator('#content button.stock').count(),55);
    await page.locator('#content button.stock').nth(stock).tap();await idle();
  };
  const resetPage=async()=>{await page.waitForTimeout(400);await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);};

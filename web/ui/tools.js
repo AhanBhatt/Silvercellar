@@ -427,8 +427,9 @@ async function match(api,reference,locked,deep,check,status,preview){
   const base={...s,exposure:0,wb:0,push:0,balance:0,contrast:1,grain:1,halation:1,
     diffusion:0,calibration:[],grade:2,print_ev:0,bleach:0,cross_process:0,print_mode:'Standard',
     scanner:'Neutral',...keep};
+  const tungsten=scene.night ? catalog.stocks.flatMap((f,i)=>f.key==='arc'||f.key==='ember'?[i]:[]) : [];
   const films=locked.has('stock')?[s.stock]:deep?catalog.stocks.map((_,i)=>i):
-    [...new Set([s.stock,4,8,3,2,5,18,scene.night?0:15,scene.portrait?6:9])];
+    [...new Set([s.stock,4,8,3,2,5,18,scene.night?0:15,scene.portrait?6:9,...tungsten])];
   const papers=locked.has('paper')?[s.paper]:[false,true];
   const cache=new Map();
   // Local edits and scan conversion are already baked into the sample.

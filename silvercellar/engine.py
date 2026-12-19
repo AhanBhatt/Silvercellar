@@ -238,7 +238,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         pos=finish(extract(darkroom.invert(source,settings)))
         if progress: progress(1.)
         return (neg,pos) if negative=="both" else pos
-    halo = 103. if settings.stock <= 1 else 65. if stock.native == 4 else 50.
+    halo = {0: 103., 1: 103., 4: 65., 7: 520., 8: 295.}.get(stock.native, 50.)
     halo = max(halo, float(p["scatter"][:6].max()))
     # The development state is keyed to the source pixel at a cloud's
     # centre. Include these neighbouring pixels before optical convolution.
@@ -249,7 +249,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     chosen = device() if backend == "auto" else backend
     native = _load(chosen)
     s = settings
-    exposure = 2.**(ev+s.exposure+stock.exposure) * (500./640. if s.stock < 2 else 1.)
+    exposure = 2.**(ev+s.exposure+stock.exposure) * (500./640. if stock.native in (0,1,7,8) else 1.)
     scanner = p["paper"] if s.paper and negative != "status" else (
         p['view'] if stock.positive and negative != "status" else p["status"])
     # A worker supplies a unique ID only for an immutable resized source.
@@ -257,7 +257,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         source_id = 0
     generation = p['generation']
     if s.paper and not (stock.positive or stock.mono) and negative != "status":
-        cinema_primary = stock.native in (0,1,2,3)
+        cinema_primary = stock.native in (0,1,2,3,7,8)
         cinema_requested = s.print_mode == "Cinema print"
         paper_requested = s.print_mode == "Photographic paper"
         if (cinema_primary and paper_requested) or (not cinema_primary and cinema_requested):

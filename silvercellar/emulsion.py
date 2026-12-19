@@ -276,6 +276,9 @@ class Field:
         # Peak normal-incidence optical densities. The scanner applies the
         # *receiving* layer's local granularity after integrating the aperture.
         scale = self._sigma(d, layer)
+        if self.stock.native in (7, 8):
+            toe = np.clip(d/.19, 0., 1.)
+            scale *= toe*toe*(3.-2.*toe)
         scale *= self._process.grain*(1.+.15*self._process.push)*45.*self.cell
         scale *= (.75/radius)**2*(1. if self.stock.mono else .96)/np.sqrt(p*(1.-p))
         r["density"] = scale*event

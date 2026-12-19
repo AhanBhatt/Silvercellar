@@ -102,7 +102,8 @@ function photoReady(v){
       current.readLight=false;
       if(v.info.lamplight){
         remember();
-        current.settings={...v.info.lamplight};
+        current.autoPrint=v.info.lamplight;
+        current.settings={...current.autoPrint};
         v.settings={...current.settings};
         current.b.format=current.settings.format;
         sync();
@@ -393,7 +394,15 @@ function librarySheet(index=work.active){
     library.stocks.forEach((f,i)=>{
       if(category.value!=='All films'&&f.category!==category.value)return;
       if(![f.name,f.brand,f.description,f.process,f.iso].join(' ').toLowerCase().includes(query.value.toLowerCase()))return;
-      const b=action('',()=>{apply({...base,stock:i},index);close();},'stock');
+      const b=action('',()=>{
+        // A fresh automatic Lamplight print already carries its own gate,
+        // optics and paper. Don't stack those on the two integrated stocks.
+        // Once edited, the photographer's choices take precedence.
+        const fresh=!index && current.autoPrint && (f.key==='arc'||f.key==='ember') &&
+          JSON.stringify(base)===JSON.stringify(current.autoPrint);
+        const start=fresh?{...library.defaults,format:current.bOriginal?library.defaults.format:base.format}:base;
+        apply({...start,stock:i},index);close();
+      },'stock');
       const t=el('span');t.append(el('strong',f.name),el('small',f.brand+' · '+f.process));
       b.append(can(f),t);b.title=f.description+' · '+f.evidence;press(b,!(index&&current.bOriginal)&&base.stock===i);grid.append(b);n++;
     });
@@ -486,7 +495,7 @@ async function exportPhoto(){
 async function offline(){
   const body=show('Offline library'),rev=dialogVersion;
   const specs=Object.values(library.profiles),total=specs.reduce((a,b)=>a+b.compressed,0);
-  body.append(el('p','Save all 53 films for offline use on this device. A full download is about '+Math.ceil(total/1048576)+' MB. Browsers may remove cached films when space runs low.'));
+  body.append(el('p','Save all '+library.stocks.length+' films for offline use on this device. A full download is about '+Math.ceil(total/1048576)+' MB. Browsers may remove cached films when space runs low.'));
   const mark=el('small');
   const b=action('Download all films',async()=>{
     if(!navigator.serviceWorker?.controller)throw new Error('Reload the page to finish setting up the offline cache.');

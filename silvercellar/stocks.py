@@ -23,7 +23,7 @@ class Stock:
     @property
     def profile(self):
         if self.source == 'v1':
-            return "5219" if self.native <= 2 else self.key
+            return "5219" if self.native in (0, 1, 2, 7, 8) else self.key
         return 'stock-' + self.key
 
     @property
@@ -207,6 +207,14 @@ CATALOG = (
     film('panf', 'Pan F Plus', I, B, 'ILFOTEC HC', 50,
          'Slow, fine-grain silver negative. Four minutes at 20 °C in 1+31 dilution.',
          '#e4e6e9', 5, 2.05, 'PANFPLUS'),
+    # New render paths 7 and 8 share the tungsten negative, with different
+    # scatter, dye sampling and scan responses. Keep all prior SQLite IDs.
+    film('arc', 'Arc 640T', 'Silvercellar', X, 'Creative', 640,
+         'Cobalt shadows, cyan light spill and pearl highlights under hard point lights.',
+         '#659dff', 7, 4.65, 'v1', evidence=ART),
+    film('ember', 'Ember 640T', 'Silvercellar', X, 'Creative', 640,
+         'Deep blacks, copper midtones and a soft red return around practical lights.',
+         '#fc833e', 8, 4.05, 'v1', evidence=ART),
 )
 
 STOCKS = tuple(s.name for s in CATALOG)

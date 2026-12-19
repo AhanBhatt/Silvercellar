@@ -125,6 +125,8 @@ fn indexAt(xy:vec2f) -> u32 {
     return sourceIndex(vec2u(clamp(coord,vec2i(0),vec2i(g.tile.xy)-1)));
 }
 fn halo() -> vec3f {
+    if (g.film.z==7.) {return vec3f(.025,.15,.31)*g.tone.z;}
+    if (g.film.z==8.) {return vec3f(.55,.14,.045)*g.tone.z;}
     let gain=select(vec3f(.015,.005,0.),vec3f(.28,.059,.007),g.film.z<=1.)*g.tone.z;
     return select(gain,gain.rrr,mono());
 }
@@ -262,6 +264,10 @@ fn interpolate(src:u32, coord:vec2f) -> vec3f {
     return mix(mix(stage(src,sourceIndex(i)),stage(src,sourceIndex(vec2u(j.x,i.y))),f.x),
                mix(stage(src,sourceIndex(vec2u(i.x,j.y))),stage(src,sourceIndex(j)),f.x), f.y);
 }
+fn dyeWeight(d:vec3f) -> vec3f {
+    if (g.film.z==7. || g.film.z==8.) {return smoothstep(vec3f(0.),vec3f(.19),d);}
+    return vec3f(1.);
+}
 fn response(q:vec2u) -> vec3f {
     let coord=g.source.xy+vec2f(q)*g.source.z;
     var base=interpolate(2,coord);
@@ -276,7 +282,7 @@ fn response(q:vec2u) -> vec3f {
             let n=vec3f(red,grains(b,f,1),grains(b,f,2));
             noise=.96*n+.28*n.gbr;
         }
-        residual=noise*curveRGB(g.maps.w,base)*g.light.w*(1.+.15*g.light.z);
+        residual=noise*curveRGB(g.maps.w,base)*dyeWeight(base)*g.light.w*(1.+.15*g.light.z);
     }
     if (g.film.y>=0.) {return vec3f(exp2(-LOG10*(base+residual)[u32(g.film.y)]));}
     if (g.layout0.w!=0u) {
@@ -288,7 +294,7 @@ fn response(q:vec2u) -> vec3f {
     var d=base+residual;
     if (!mono()) {
         let neutral=dot(residual,vec3f(.28,.58,.14));
-        d=base+mix(vec3f(neutral),residual,vec3f(.4,.4,.21));
+        d=base+mix(vec3f(neutral),residual,select(vec3f(.4,.4,.21),vec3f(.64),g.film.z==7.));
     }
     var rgb=vec3f(0.);
     if (mono()) {rgb=vec3f(d.r+table[g.layout0.y]);}
@@ -299,6 +305,21 @@ fn response(q:vec2u) -> vec3f {
         rgb=.0011+exposed/(1.+.925*exposed);
     }
     let y=dot(rgb,LUMA);
+    if (g.film.z==7.) {
+        let t=max(vec3f(0.),mix(vec3f(y),rgb,vec3f(.68,.74,.62))-vec3f(.0046,.00432,.0041));
+        rgb=vec3f(
+            t.r*(.092+1.27*t.r*t.r/(.0144+t.r*t.r))+.87*max(0.,rgb.r-2.1*rgb.g),
+            t.g*(1.06+.95*t.g/(t.g+.015)/(1.+4.8*t.g)),
+            t.b*(1.17+7.0/(1.+12.*t.b+105.*t.b*t.b)));
+    } else if (g.film.z==8.) {
+        let t=max(vec3f(0.),mix(vec3f(y),rgb,vec3f(.52,.79,.68))-vec3f(.0049,.014,.049));
+        rgb=t*vec3f(
+            1.04+1.79/(1.+18.*t.r),
+            .61+.92*t.g*t.g*t.g/(.235+t.g*t.g*t.g),
+            .058+1.6*t.b*t.b/(.15+t.b*t.b));
+        let shoulder=clamp((y-.44)*3.5,0.,1.);
+        rgb.b+=.21*shoulder*shoulder*(3.-2.*shoulder);
+    }
     if (g.film.z<=1.) {
         let shadows=1./(1.+5.*y);
         rgb*=vec3f(1.06-.19*shadows,.92,.92+.58*shadows);
@@ -393,7 +414,7 @@ fn sites(@builtin(global_invocation_id) id:vec3u) {
     let halfHeight=select(select(.05+.015*depth,precursor*(.3+.5*depth),event),.64+depth*.66,isDye);
     let rz=min(halfHeight,.55*(.6+4.8*min(v,1.-v)));
     let massScale=.75/radius;
-    let scale=curve(g.maps.w,d,c)*g.light.w*(1.+.15*g.light.z)*45.*g.film.x*
+    let scale=curve(g.maps.w,d,c)*dyeWeight(vec3f(d)).x*g.light.w*(1.+.15*g.light.z)*45.*g.film.x*
               massScale*massScale*select(.96,1.,mono())*inverseSqrt(p*(1.-p));
     let i=((c*g.size.y+id.y)*g.size.x+id.x)*18;
     result[i]=bitcast<u32>(center.x*g.film.x);

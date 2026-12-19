@@ -24,6 +24,13 @@ typedef struct {
 } Profile;
 
 inline float clip(float x, float a, float b) { return fmin(b,fmax(x,a)); }
+// The creative 640T curves amplify near-black noise. Taper their dye
+// variance near base density in both projected apertures and the microscope.
+inline float dyeWeight(int stock, float d) {
+    if(stock!=7 && stock!=8) return 1.f;
+    float t=clip(d/.19f,0.f,1.f);
+    return t*t*(3.f-2.f*t);
+}
 inline int limit(int n, int size) { return n<0 ? 0 : (n<size ? n : size-1); }
 inline float blend(float x, float y, float f) { return x+(y-x)*f; }
 
@@ -212,7 +219,7 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
     if(g.mode==2) return;
     for(int c=0;c<3;++c) {
         float q=g.stock==5 ? noise[0] : .96f*noise[c]+.28f*noise[(c+1)%3];
-        float residual=q*curve(sigma,base[c],c)*g.grain*(1.f+.15f*g.push);
+        float residual=q*curve(sigma,base[c],c)*dyeWeight(g.stock,base[c])*g.grain*(1.f+.15f*g.push);
         original_d[c]=base[c]+residual;
         if(g.paper && !g.mode && g.layer<0 && g.source_pitch<13.f*g.print_blur)
             base[c]=bilinear(signal,w,h,u,v,c);
@@ -241,7 +248,7 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
     if(g.stock!=5) {
         float common=.28f*(d[0]-base[0])+.58f*(d[1]-base[1])+.14f*(d[2]-base[2]);
         for(int c=0;c<3;++c) {
-            float chroma=c==2 ? .21f : .40f;
+            float chroma=g.stock==7 ? .64f : c==2 ? .21f : .40f;
             d[c]=base[c]+chroma*(d[c]-base[c])+(1.f-chroma)*common;
         }
     }
@@ -256,6 +263,27 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         }
     }
     float y=.2126f*rgb[0]+.7152f*rgb[1]+.0722f*rgb[2];
+    // These artistic scans couple the records around the toe, then
+    // let the dominant channel roll back towards white. All inputs
+    // and gains here are linear. The density and negative stay intact.
+    if(g.stock==7) {
+        float t=fmax(0.f,blend(y,rgb[0],.68f)-.0046f);
+        rgb[0]=t*(.092f+1.27f*t*t/(.0144f+t*t))+.87f*fmax(0.f,rgb[0]-2.1f*rgb[1]);
+        t=fmax(0.f,blend(y,rgb[1],.74f)-.00432f);
+        rgb[1]=t*(1.06f+.95f*t/(t+.015f)/(1.f+4.8f*t));
+        t=fmax(0.f,blend(y,rgb[2],.62f)-.0041f);
+        rgb[2]=t*(1.17f+7.0f/(1.f+12.f*t+105.f*t*t));
+    } else if(g.stock==8) {
+        float t=fmax(0.f,blend(y,rgb[0],.52f)-.0049f);
+        rgb[0]=t*(1.04f+1.79f/(1.f+18.f*t));
+        t=fmax(0.f,blend(y,rgb[1],.79f)-.014f);
+        rgb[1]=t*(.61f+.92f*t*t*t/(.235f+t*t*t));
+        t=fmax(0.f,blend(y,rgb[2],.68f)-.049f);
+        rgb[2]=t*(.058f+1.6f*t*t/(.15f+t*t));
+        // Return warm luminous glass towards ivory without lifting blacks.
+        float shoulder=clip((y-.44f)*3.5f,0.f,1.f);
+        rgb[2]+=.21f*shoulder*shoulder*(3.f-2.f*shoulder);
+    }
     for(int c=0;c<3;++c) {
         float value=rgb[c];
         if(g.stock<=1) {

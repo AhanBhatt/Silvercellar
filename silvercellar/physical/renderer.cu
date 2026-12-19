@@ -164,6 +164,13 @@ public:
 };
 
 DEV inline float clip(float x, float a, float b) { return fminf(b,fmaxf(x,a)); }
+// The creative 640T curves amplify near-black noise. Taper their dye
+// variance near base density in both projected apertures and the microscope.
+DEV inline float dyeWeight(int stock, float d) {
+    if(stock!=7 && stock!=8) return 1.f;
+    float t=clip(d/.19f,0.f,1.f);
+    return t*t*(3.f-2.f*t);
+}
 DEV inline int limit(int n, int size) { return n<0 ? 0 : (n<size ? n : size-1); }
 DEV inline float blend(float x, float y, float f) { return x+(y-x)*f; }
 
@@ -355,23 +362,40 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
                 raw[i*3+c]=fmaxf(0.f,bilinear(chroma,201,201,v,u,c)*sum*g.exposure);
         });
         float sp=float(g.source_pitch);
+        // Sum independent optical and coating variances before convolution.
+        if(g.stock==7 || g.stock==8) {
+            float spread=g.stock==7 ? 16.f : 34.f;
+            for(int k=0;k<6;++k) f.scatter[k]=sqrtf(f.scatter[k]*f.scatter[k]+spread*spread);
+        }
         auto weights=f.scatter+6;
         blur(raw,temp,signal,w,h,Filter(f.scatter,sp),1-weights[0],1-weights[1],1-weights[2]);
         blur(raw,temp,signal,w,h,Filter(f.scatter+3,sp),weights[0],weights[1],weights[2],true);
-        float width=g.stock==4 ? 65.f : 50.f;
+        // Arc favors the blue record. Ember favors red. Broad lobes
+        // carry only strong exposures, before log exposure and development.
+        bool arc=g.stock==7, ember=g.stock==8;
+        float width=arc ? 92.f : ember ? 83.f : g.stock==4 ? 65.f : 50.f;
         float halo[]={width,width,width};
         float a=g.halation*(g.stock<=1 ? .28f : .015f);
         float b=g.halation*(g.stock<=1 ? .059f : .005f);
         float z=g.halation*(g.stock<=1 ? .007f : 0.f);
+        if(arc)   { a=.025f*g.halation; b=.15f*g.halation; z=.31f*g.halation; }
+        if(ember) { a=.55f*g.halation; b=.14f*g.halation; z=.045f*g.halation; }
         if(g.stock==5) b=z=a;
         if(a>0) blur(raw,temp,signal,w,h,Filter(halo,sp),a,b,z,true);
-        // A second warm return from bright sources for the two creative stocks.
-        if(g.stock<=1 && a>0) {
+        if((g.stock<=1 || arc || ember) && a>0) {
             run(count,[=] DEV (int i) {
                 raw[i]=fmaxf(0.f,raw[i]-1.85f);
             });
             float spill[]={103.f,80.f,65.f};
-            blur(raw,temp,signal,w,h,Filter(spill,sp),a*1.65f,b*.8f,0.f,true);
+            float r=a*1.65f, green=b*.8f, blue=0.f;
+            if(arc) {
+                spill[0]=195.f; spill[1]=395.f; spill[2]=520.f;
+                r=.115f*g.halation; green=1.17f*g.halation; blue=2.65f*g.halation;
+            } else if(ember) {
+                spill[0]=295.f; spill[1]=180.f; spill[2]=125.f;
+                r=.92f*g.halation; green=.22f*g.halation; blue=.035f*g.halation;
+            }
+            blur(raw,temp,signal,w,h,Filter(spill,sp),r,green,blue,true);
         }
         run(w*h,[=] DEV (int i) {
             float d[3];
@@ -450,7 +474,7 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
             if(g.mode==2) return;
             for(int c=0;c<3;++c) {
                 float q=g.stock==5 ? noise[0] : .96f*noise[c]+.28f*noise[(c+1)%3];
-                float residual=q*curve(sigma,base[c],c)*g.grain*(1.f+.15f*g.push);
+                float residual=q*curve(sigma,base[c],c)*dyeWeight(g.stock,base[c])*g.grain*(1.f+.15f*g.push);
                 original_d[c]=base[c]+residual;
                 if(g.paper && !g.mode && g.layer<0 && g.source_pitch<13.*g.print_blur)
                     base[c]=bilinear(signal,w,h,u,v,c);
@@ -479,7 +503,7 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
             if(g.stock!=5) {
                 float common=.28f*(d[0]-base[0])+.58f*(d[1]-base[1])+.14f*(d[2]-base[2]);
                 for(int c=0;c<3;++c) {
-                    float chroma=c==2 ? .21f : .40f;
+                    float chroma=g.stock==7 ? .64f : c==2 ? .21f : .40f;
                     d[c]=base[c]+chroma*(d[c]-base[c])+(1.f-chroma)*common;
                 }
             }
@@ -494,6 +518,27 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
                 }
             }
             float y=.2126f*rgb[0]+.7152f*rgb[1]+.0722f*rgb[2];
+            // These artistic scans couple the records around the toe, then
+            // let the dominant channel roll back towards white. All inputs
+            // and gains here are linear. The density and negative stay intact.
+            if(g.stock==7) {
+                float t=fmaxf(0.f,blend(y,rgb[0],.68f)-.0046f);
+                rgb[0]=t*(.092f+1.27f*t*t/(.0144f+t*t))+.87f*fmaxf(0.f,rgb[0]-2.1f*rgb[1]);
+                t=fmaxf(0.f,blend(y,rgb[1],.74f)-.00432f);
+                rgb[1]=t*(1.06f+.95f*t/(t+.015f)/(1.f+4.8f*t));
+                t=fmaxf(0.f,blend(y,rgb[2],.62f)-.0041f);
+                rgb[2]=t*(1.17f+7.0f/(1.f+12.f*t+105.f*t*t));
+            } else if(g.stock==8) {
+                float t=fmaxf(0.f,blend(y,rgb[0],.52f)-.0049f);
+                rgb[0]=t*(1.04f+1.79f/(1.f+18.f*t));
+                t=fmaxf(0.f,blend(y,rgb[1],.79f)-.014f);
+                rgb[1]=t*(.61f+.92f*t*t*t/(.235f+t*t*t));
+                t=fmaxf(0.f,blend(y,rgb[2],.68f)-.049f);
+                rgb[2]=t*(.058f+1.6f*t*t/(.15f+t*t));
+                // Return warm luminous glass towards ivory without lifting blacks.
+                float shoulder=clip((y-.44f)*3.5f,0.f,1.f);
+                rgb[2]+=.21f*shoulder*shoulder*(3.f-2.f*shoulder);
+            }
             for(int c=0;c<3;++c) {
                 float value=rgb[c];
                 if(g.stock<=1) {

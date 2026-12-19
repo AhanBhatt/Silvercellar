@@ -144,16 +144,22 @@ function commands(a,job,tile,u,reuse) {
       blur(triple(115/sp),0,1,triple(.3),true,false,true);
     }
     step('expose');
-    const scales=i=>Array.from(p.params.subarray(i,i+3),v=>v/sp);
+    const spread=stock.native===7?16:stock.native===8?34:0;
+    const scales=i=>Array.from(p.params.subarray(i,i+3),v=>(spread?Math.hypot(v,spread):v)/sp);
     const scatter=Array.from(p.params.subarray(6,9));
     blur(scales(0),0,1,scatter.map(v=>1-v));
     blur(scales(3),0,1,scatter,true);
     if (a.halation>0) {
-      const primary=(stock.native<=1?[.28,.059,.007]:stock.mono?triple(.015):[.015,.005,0]).map(v=>v*a.halation);
-      blur(triple((stock.native===4?65:50)/sp),0,1,primary,true);
-      if (stock.native<=1) {
+      const arc=stock.native===7,ember=stock.native===8;
+      const primary=arc?[.025,.15,.31]:ember?[.55,.14,.045]:
+        stock.native<=1?[.28,.059,.007]:stock.mono?triple(.015):[.015,.005,0];
+      const gain=v=>v*a.halation;
+      blur(triple((arc?92:ember?83:stock.native===4?65:50)/sp),0,1,primary.map(gain),true);
+      if (stock.native<=1||arc||ember) {
         step('spill');
-        blur([103/sp,80/sp,65/sp],0,1,[primary[0]*1.65,primary[1]*.8,0],true);
+        const widths=arc?[195,395,520]:ember?[295,180,125]:[103,80,65];
+        const spill=arc?[.115,1.17,2.65]:ember?[.92,.22,.035]:[.28*1.65,.059*.8,0];
+        blur(widths.map(v=>v/sp),0,1,spill.map(gain),true);
       }
     }
     step('inhibit');

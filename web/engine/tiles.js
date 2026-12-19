@@ -5,7 +5,7 @@ const clipped = (n,lo,hi) => Math.max(lo,Math.min(n,hi));
 
 export function sourceBounds(a,job) {
   const {s,p,stock,sourcePitch:sp,pitch,sampledWidth:w,sampledHeight:h}=a;
-  const halo=Math.max(s.stock<=1?103:stock.native===4?65:50,...p.params.subarray(0,6));
+  const halo=Math.max(stock.native===7?520:stock.native===8?295:stock.native<=1?103:stock.native===4?65:50,...p.params.subarray(0,6));
   const pad=3+Math.ceil(1.9*a.cell/sp)+Math.min(128,Math.ceil(3*halo/sp))+
     Math.min(128,Math.ceil(3*p.params[9]/sp))+(a.paper?Math.min(128,Math.ceil(13.2*a.print_blur/sp)):0)+
     (s.diffusion?Math.min(384,Math.ceil(460/sp)):0);

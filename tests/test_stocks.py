@@ -1,11 +1,12 @@
 """The full catalog uses the same shipping scan and print paths as an edit."""
 from dataclasses import replace
+import json
 
 import numpy as np
 import pytest
 
 from scripts.validate_stocks import checks
-from silvercellar import engine
+from silvercellar import engine, exchange
 from silvercellar.model import Settings
 from silvercellar.stocks import CATALOG, PROFILES, STOCKS, FIT, EST, ART
 
@@ -23,10 +24,28 @@ def test_catalog_identity():
 
 def test_density_interpolation():
     measured = dict(checks())
-    assert set(measured) == {s for s in CATALOG[6:] if not s.source.startswith('proxy:')}
+    # Artistic scans sharing 5219 have no independent density readings.
+    assert set(measured) == {s for s in CATALOG[6:]
+                             if s.source != 'v1' and not s.source.startswith('proxy:')}
     for stock, error in measured.items():
         assert np.mean(error) < .012, stock
         assert np.max(error) < .045, stock
+
+
+@pytest.mark.parametrize('index,key,name', [(53, 'arc', 'Arc 640T'), (54, 'ember', 'Ember 640T')])
+def test_creative_tungsten_recipes(index, key, name, tmp_path):
+    stock = CATALOG[index]
+    assert (stock.key, stock.name, stock.evidence, stock.iso) == (key, name, ART, 640)
+    assert stock.profile == '5219'
+    path = tmp_path / (key + '.silver')
+    settings = Settings(stock=index, seed=123, exposure=-.25, grain=1.2)
+    exchange.save_recipe(path, settings)
+    saved = json.loads(path.read_text(encoding='utf-8'))
+    assert saved['film'] == key and saved['settings']['seed'] == 0
+    # Shared files use the stable key even if the sender used another index.
+    saved['settings']['stock'] = 0
+    path.write_text(json.dumps(saved), encoding='utf-8')
+    assert exchange.load_recipe(path, 417) == replace(settings, seed=417)
 
 
 def test_scanner_paths_and_polarity():
