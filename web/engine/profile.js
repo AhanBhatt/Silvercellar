@@ -53,7 +53,7 @@ export async function profile(stockIndex) {
   return profiles.get(key);
 }
 
-const srgb = Float32Array.from({length:256}, (_, i) => {
+export const srgb = Float32Array.from({length:256}, (_, i) => {
   const v=i/255;
   return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
 });
@@ -112,6 +112,10 @@ export async function plan(image,settings={},opts={}) {
   const x0=region ? region.x-width*pitch/2 : 0, y0=region ? region.y-height*pitch/2 : 0;
   if (![width,height].every(v=>Number.isInteger(v)&&v>=1) || !(pitch>=.001 && pitch<=1e6) ||
       !Number.isFinite(x0+y0) || width*height>128*1024*1024) throw new RangeError('Invalid render geometry.');
+  if (s.calibration?.length && (s.calibration.length!==30 ||
+      !s.calibration.every(v=>Number.isFinite(v)&&Math.abs(v)<=16))) {
+    throw new Error('Invalid personal color response.');
+  }
   const p=await profile(s.stock);
   const ev=opts.meterEV ?? opts.meterEv ?? meter(image);
   const age=s.age*2**((s.storage_c-20)/10);
@@ -133,6 +137,6 @@ export async function plan(image,settings={},opts={}) {
   return {s,stock,p,ev,exposure,wb,balance,push,grain,halation,fog,paper,print_blur,table,
     sourceWidth,sourceHeight,sourceX,sourceY,sampledWidth,sampledHeight,sourcePitch,framePitch,
     frameWidth,frameHeight,width,height,pitch,x0,y0,cell:stock.cell,layers:stock.mono?1:3,
-    preview:!!((opts.maxSize&&!region)||opts.preview||pitch>1000), negative:!!opts.negative,layer,
+    preview:!!((opts.maxSize&&!region)||opts.preview||pitch>1000), negative:!!opts.negative && layer<0,layer,
     scanner:library.devices[s.scanner]};
 }

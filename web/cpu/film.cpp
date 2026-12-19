@@ -16,7 +16,7 @@ void spread(std::vector<float>& img,int w,int h,float sigma) {
     if(sigma<.16f) return;
     sigma=std::min(96.f,sigma);
     std::vector<float> temp(img.size());
-    int radius=int(ceilf(sigma*4));
+    int radius=int(std::nearbyint(sigma*8.f+1.f))/2;
     std::vector<float> kernel(radius+1);
     float sum=0;
     for(int i=0;i<=radius;i++){
@@ -36,7 +36,7 @@ void spread(std::vector<float>& img,int w,int h,float sigma) {
         img.swap(temp);
     }
 }
-void scan(std::vector<float>& out, int w,int h,float pitch,const double* k) {
+void scan(std::vector<float>& out, int w,int h,float pitch,const double* k,const double* cal) {
     if(k[0]){
         auto soft=out;
         spread(soft,w,h,24.f/pitch);
@@ -54,6 +54,18 @@ void scan(std::vector<float>& out, int w,int h,float pitch,const double* k) {
             for(int c=0;c<3;c++){
                 float v=fmaxf(0.f,(y+k[10]*(out[i+c]-y))*k[7+c]);
                 out[i+c]=.18f*powf(v/.18f,k[6])+powf(10.f,-k[5]);
+            }
+        }
+    }
+    if(cal){
+        for(int i=0;i<w*h*3;i+=3){
+            float r=clip(out[i],0,1),g=clip(out[i+1],0,1),b=clip(out[i+2],0,1);
+            float y=.2126f*r+.7152f*g+.0722f*b;
+            float v[]={1,r,g,b,sqrtf(r*g),sqrtf(g*b),sqrtf(b*r),sqrtf(y),y*y,y*y*y};
+            for(int c=0;c<3;c++){
+                float delta=0;
+                for(int j=0;j<10;j++) delta+=v[j]*float(cal[3*j+c]);
+                out[i+c]+=clip(delta,-.4f,.4f);
             }
         }
     }
@@ -85,7 +97,16 @@ extern "C" void tile(const double* p, const uint8_t* pixels, uint8_t* rgba,
         float v=linear(i)*exp2f(p[28]);
         lut[i]=v/(1.f+p[29]*fmaxf(0,v-.18f))+.018f*p[30];
     }
-    for(int i=0;i<n;i++) for(int c=0;c<3;c++) src[i*3+c]=lut[pixels[i*4+c]];
+    if(p[49]){
+        const float* sampled=reinterpret_cast<const float*>(pixels);
+        float gain=exp2f(p[28]);
+        for(int i=0;i<n*3;i++){
+            float v=sampled[i]*gain;
+            src[i]=v/(1.f+p[29]*fmaxf(0,v-.18f))+.018f*p[30];
+        }
+    } else {
+        for(int i=0;i<n;i++) for(int c=0;c<3;c++) src[i*3+c]=lut[pixels[i*4+c]];
+    }
     if(p[31]){
         auto soft=src,halo=src;
         spread(soft,g.w,g.h,30.f/g.source_pitch);
@@ -100,7 +121,8 @@ extern "C" void tile(const double* p, const uint8_t* pixels, uint8_t* rgba,
     std::vector<float> out(m*3),lightbox(p[27]?m*3:0);
     process(&g,f,src.data(),out.data(),p[27]?lightbox.data():nullptr,spectral,density,pre,sigma,table,neg);
     if(p[27]) out.swap(lightbox);
-    else if(g.layer<0) scan(out,g.ow,g.oh,g.pitch,p+32);
+    else if(g.layer<0) scan(out,g.ow,g.oh,g.pitch,p+32,p[50]?p+51:nullptr);
+    if(p[48]){std::memcpy(rgba,out.data(),m*3*sizeof(float));return;}
     for(int i=0;i<m;i++){
         for(int c=0;c<3;c++) rgba[4*i+c]=encoded(out[3*i+c]);
         rgba[4*i+3]=255;

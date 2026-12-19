@@ -1,0 +1,175 @@
+{
+  "backend": "WebGPU",
+  "userAgent": "Silvercellar desktop validation Mobi",
+  "vendor": "nvidia",
+  "architecture": "blackwell",
+  "init_ms": 417.69999999925494,
+  "inputs": "Deterministic synthetic 8-bit RGBA gradient with slanted edges",
+  "cases": [
+    {
+      "name": "8mm development",
+      "worst": [
+        272,
+        345,
+        2
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.000017523765563964844,
+      "mean": 4.898290653192603e-7,
+      "p99": 0.000005125999450683594
+    },
+    {
+      "name": "negative",
+      "worst": [
+        459,
+        299,
+        1
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 7.301568984985352e-7,
+      "mean": 5.2818792456117294e-8,
+      "p99": 3.725290298461914e-7
+    },
+    {
+      "name": "green",
+      "worst": [
+        459,
+        299,
+        0
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.0000022649765014648438,
+      "mean": 1.847798771717969e-7,
+      "p99": 0.0000011920928955078125
+    },
+    {
+      "name": "silver",
+      "worst": [
+        357,
+        138,
+        0
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.000004678964614868164,
+      "mean": 4.437975768072932e-7,
+      "p99": 0.0000024437904357910156
+    },
+    {
+      "name": "projection",
+      "worst": [
+        357,
+        138,
+        2
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.000013172626495361328,
+      "mean": 9.796935973652439e-7,
+      "p99": 0.000006318092346191406
+    },
+    {
+      "name": "square preview",
+      "worst": [
+        169,
+        138,
+        2
+      ],
+      "samples": 468,
+      "tiles": 1,
+      "peak": 0.000018209218978881836,
+      "mean": 0.0000013275247720929865,
+      "p99": 0.000009208917617797852
+    },
+    {
+      "name": "H&D",
+      "worst": [
+        270,
+        69,
+        2
+      ],
+      "samples": 741,
+      "tiles": 1,
+      "peak": 0.0000063478946685791016,
+      "mean": 8.40107949297277e-7,
+      "p99": 0.000004291534423828125
+    },
+    {
+      "name": "profile",
+      "worst": [
+        374,
+        276,
+        2
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.000012874603271484375,
+      "mean": 8.27873636986695e-7,
+      "p99": 0.000004798173904418945
+    },
+    {
+      "name": "cinema",
+      "worst": [
+        496,
+        230,
+        0
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.000004857778549194336,
+      "mean": 2.4129380571870496e-7,
+      "p99": 0.000001341104507446289
+    },
+    {
+      "name": "paper",
+      "worst": [
+        493,
+        253,
+        0
+      ],
+      "samples": 2040,
+      "tiles": 1,
+      "peak": 0.000002592802047729492,
+      "mean": 2.1552740351990888e-7,
+      "p99": 0.0000012516975402832031
+    },
+    {
+      "name": "tile seam",
+      "worst": [
+        1700,
+        588,
+        2
+      ],
+      "samples": 13050,
+      "tiles": 2,
+      "peak": 0.000005781650543212891,
+      "mean": 4.648282553936387e-7,
+      "p99": 0.0000020265579223632812,
+      "scannerProbeError": [
+        0,
+        4.172325134277344e-7,
+        0.000006258487701416016,
+        3.5762786865234375e-7
+      ]
+    }
+  ],
+  "timings": [],
+  "mobileLayoutEmulation": true,
+  "sha256": {
+    "scripts/web_profiles.py": "3a8fe456a0de599eeca975e3ad41f08b3fdf953f0b9470d8c9380a3a318a4806",
+    "web/engine/profile.js": "ac80ef0705de7770e3502a046b8344968e4c13a2d80cd285c13637e00f080ca1",
+    "web/engine/tiles.js": "225071d5b70e4168b9119e55c50a0c2a8ade7428243a9a9b282d07ece4d7903c",
+    "web/engine/tests/reference.py": "e027a80fe1b3b516cf8e06bd28ce20f8f2d4463cb861813455fc4f51fabc5d31",
+    "web/engine/tests/validate.cjs": "dd70687e924d3da81cc5d59581ec7e35e9f8e4190b249ab83e77c2c9e8d3b6d6",
+    "build/site/profiles/catalog.json": "7bfef688b61f1cfbd7bdb50c548e482c6d5b095c8e5eb2c1266c610474db3a3e",
+    "silvercellar/physical/renderer.cu": "2f805333209a0623f48bc9a7d0390fe113c3232731bb62ef516781697f3079c0",
+    "silvercellar/engine.py": "f11f5a59ba2801350b3e4b62ee01eed993abaff957f07ac9c90706aa8fbf9fe3",
+    "silvercellar/darkroom.py": "7a052827ffce78a29e439f1efbbfe2e8fbbeae15bf2c8282a3462b676158d5a9",
+    "silvercellar/scan.py": "798ee0fce3d4dba0c35137c4b47f1b327b770a17612ba7f0a23035e68eced1af",
+    "web/engine/index.js": "b278b663c8403e3381ed585c27aec0c267f74eec534281efb8caa6f7f1b948f2",
+    "web/engine/film.js": "2eda0804ca41db54a1425377ac29c03a5b0ad5448238c2f599ba9205f0fdc443"
+  }
+}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {plan} from '../engine/profile.js';
+import {sourceBounds,compose,siteBox} from '../engine/tiles.js';
+import {plan,srgb} from '../engine/profile.js';
 
 // The reactor has no filesystem, clock, network or thread privileges.
 export async function createCPU() {
@@ -29,44 +30,43 @@ export async function createCPU() {
   // Construct a halo-padded window without duplicating the decoded full frame in WASM.
   function process(image,a,job) {
     return arena(alloc=>{
-      const {p,s,stock,sourcePitch:sp,pitch,sampledWidth:w,sampledHeight:h}=a;
-      const {x,y,width,height,sites}=job;
-      const halo=Math.max(s.stock<=1?103:stock.native===4?65:50,...p.params.subarray(0,6));
-      const pad=3+Math.ceil(1.9*a.cell/sp)+Math.min(128,Math.ceil(3*halo/sp))+
-        Math.min(128,Math.ceil(3*p.params[9]/sp))+(a.paper?Math.min(128,Math.ceil(13.2*a.print_blur/sp)):0)+
-        (s.diffusion?Math.min(384,Math.ceil(460/sp)):0);
-      const left=a.x0+x*pitch,top=a.y0+y*pitch;
-      const bounds=(start,len,limit)=>{
-        const lo=Math.min(limit-1,Math.max(0,Math.floor(start/sp)-pad));
-        const hi=Math.max(1,Math.min(limit,Math.ceil((start+len*pitch)/sp)+pad));
-        return [lo,hi-lo];
-      };
-      const [x0,n]=bounds(left,width,w),[y0,m]=bounds(top,height,h);
+      const {p,s,stock,sourcePitch:sp,pitch}=a;
+      const {width,height,sites}=job;
+      const {left,top,x:x0,y:y0,width:n,height:m}=sourceBounds(a,job);
       if(n*m>3600000 || width*height>2200000) throw new RangeError('Window exceeds the memory budget. Zoom in further.');
-      const input=alloc(n*m*4), data=bytes(input,n*m*4);
+      const channels=image.reduced?3:4;
+      const input=alloc(n*m*(image.reduced?12:4));
+      const data=image.reduced ? new Float32Array(memory(),input,n*m*3) : bytes(input,n*m*4);
       for(let j=0;j<m;j++){
-        const i=((j+y0+image.oy)*image.width+image.ox+x0)*4;
-        data.set(image.data.subarray(i,i+n*4),j*n*4);
+        const i=((j+y0+image.oy)*image.width+image.ox+x0)*channels;
+        data.set(image.data.subarray(i,i+n*channels),j*n*channels);
       }
       const scan=a.scanner;
       let grade=s.grade;
       if(stock.mono||stock.positive) grade+=s.print_mode==='Cinema print'?.65:s.print_mode==='Photographic paper'?.08:0;
-      const params=alloc(48*8),P=new Float64Array(memory(),params,48);
+      const params=alloc(81*8),P=new Float64Array(memory(),params,81);
       P.set([left,top,pitch,sp,n,m,x0,y0,width,height,stock.native,a.layer,+a.paper,+a.preview,
         s.seed>>>0,a.exposure,a.wb,a.push,a.halation,a.grain,s.contrast,a.balance,a.cell,
         a.fog,s.cross_process,s.bleach,a.print_blur,+a.negative,s.hdr_ev,s.highlights,s.flash,s.diffusion,
         +(s.print_mode==='Slide projection'),grade,s.print_ev,
         ...(scan?scan.flat():Array(8).fill(0)),s.hdr_gain]);
       if(sites) P.set(sites.box,44);
+      // Finish writing parameters BEFORE allocating profile memory. A
+      // WebAssembly memory.grow detaches all existing JS typed arrays.
+      P[48]=+!!job.linear;
+      P[49]=+!!image.reduced;
+      P[50]=+!!s.calibration?.length;
+      if(P[50]) P.set(s.calibration,51);
       const arrays=[p.params,p.raw,p.curves,p.pre,p.sigma,a.table,p.neg];
       const pointers=arrays.map(arr=>{
         const ptr=alloc(arr.byteLength);
         new Float32Array(memory(),ptr,arr.length).set(arr);
         return ptr;
       });
-      const output=sites?0:alloc(width*height*4);
+      const output=sites?0:alloc(width*height*(job.linear?12:4));
       const base=sites?alloc(width*height*12):0,logs=sites?alloc(width*height*12):0;
       api.tile(params,input,output,...pointers,base,logs);
+      if(!sites&&job.linear) return new Float32Array(memory(),output,width*height*3).slice();
       if(!sites) return new Uint8ClampedArray(bytes(output,width*height*4));
       const {firstX,firstY,nx,ny,stride}=sites;
       const cap=nx*ny*a.layers;
@@ -83,53 +83,53 @@ export async function createCPU() {
     if(w===sourceWidth&&h===sourceHeight) return {...image,ox,oy};
     if(preview?.source===image&&preview.width===w&&preview.height===h&&preview.crop===sourceWidth)
       return preview;
-    const c=new OffscreenCanvas(image.width,image.height);
-    c.getContext('2d').putImageData(new ImageData(image.data,image.width,image.height),0,0);
-    const dst=new OffscreenCanvas(w,h), ctx=dst.getContext('2d');
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(c,ox,oy,sourceWidth,sourceHeight,0,0,w,h);
-    c.width=1;
-    return preview={source:image,width:w,height:h,ox:0,oy:0,crop:sourceWidth,data:ctx.getImageData(0,0,w,h).data};
+    // Integrate source light before the response curves. Filtering an sRGB
+    // preview in a canvas is biased at edges and clips to eight bits.
+    const rx=sourceWidth/w,ry=sourceHeight/h;
+    const data=new Float32Array(w*h*3);
+    const src=image.data;
+    for(let j=0;j<h;j++){
+      const top=oy+j*ry,bottom=Math.min(oy+sourceHeight,oy+(j+1)*ry);
+      for(let i=0;i<w;i++){
+        const left=ox+i*rx,right=Math.min(ox+sourceWidth,ox+(i+1)*rx);
+        let r=0,g=0,b=0;
+        for(let y=Math.floor(top);y<bottom;y++){
+          const fy=Math.min(y+1,bottom)-Math.max(y,top);
+          let k=4*(y*image.width+Math.floor(left));
+          for(let x=Math.floor(left);x<right;x++,k+=4){
+            const weight=fy*(Math.min(x+1,right)-Math.max(x,left));
+            r+=srgb[src[k]]*weight;
+            g+=srgb[src[k+1]]*weight;
+            b+=srgb[src[k+2]]*weight;
+          }
+        }
+        const dst=(j*w+i)*3;
+        data[dst]=r/(rx*ry);
+        data[dst+1]=g/(rx*ry);
+        data[dst+2]=b/(rx*ry);
+      }
+    }
+    return preview={source:image,width:w,height:h,ox:0,oy:0,crop:sourceWidth,reduced:true,data};
   }
 
   async function develop(image,settings,opts={}){
     const a=await plan(image,settings,opts);
-    const {width,height,pitch,frameWidth,frameHeight,sourceWidth,sourceHeight,cell,layers,ev}=a;
     const src=sampled(image,a);
-    const data=new Uint8ClampedArray(width*height*4);
-    const guard=(a.scanner?Math.min(768,Math.ceil(4*a.scanner[0]/pitch)+Math.ceil(4*Math.max(.6,12/pitch))):0)+
-        (a.s.print_mode==='Slide projection'?Math.min(384,Math.ceil(96/pitch)):0);
-    const side=Math.min(512,Math.max(32,Math.floor(760*a.sourcePitch/pitch)));
-    for(let y=0;y<height;y+=side){
-      for(let x=0;x<width;x+=side){
-        if(opts.cancel?.()) throw new DOMException('Superseded','AbortError');
-        const left=Math.max(0,x-guard),top=Math.max(0,y-guard);
-        const n=Math.min(width,x+side+guard)-left,m=Math.min(height,y+side+guard)-top;
-        const tile=process(src,a,{x:left,y:top,width:n,height:m});
-        for(let j=y;j<Math.min(y+side,height);j++){
-          const i=((j-top)*n+x-left)*4;
-          data.set(tile.subarray(i,i+Math.min(side,width-x)*4),(j*width+x)*4);
-        }
-        if(width>side||height>side) await new Promise(r=>setTimeout(r,0));
-      }
-      opts.progress?.(Math.min(1,(y+side)/height));
-    }
-    last={image,settings,meterEV:ev};
-    return {data,width,height,pitch,frameWidth,frameHeight,sourceWidth,sourceHeight,cell,layers,ev};
+    const side=Math.min(512,Math.max(32,Math.floor(760*a.sourcePitch/a.pitch)));
+    const result=await compose(a,opts,side,async job=>{
+      const block=process(src,a,job);
+      if(a.width>side||a.height>side) await new Promise(r=>setTimeout(r,0));
+      return block;
+    });
+    last={image,settings:a.s,meterEV:a.ev};
+    return result;
   }
 
-  async function sites({x,y,radius,stride=1}){
+  async function sites(opts){
+    if(!last) throw new Error('Develop an image before inspecting sites.');
     const {image,settings}=last;
     const a=await plan(image,settings,{meterEV:last.meterEV});
-    const {sourcePitch:sp,cell}=a;
-    if(!Number.isFinite(x+y+radius+stride)||radius<=0||stride<1) throw new Error('Invalid location');
-    const box=[x-radius,y-radius,x+radius,y+radius];
-    const x0=Math.floor(box[0]/sp)-1,y0=Math.floor(box[1]/sp)-1;
-    const width=Math.ceil(box[2]/sp)-x0+1,height=Math.ceil(box[3]/sp)-y0+1;
-    while((Math.ceil(2*radius/cell/stride)+4)**2*a.layers>300000) stride*=2;
-    const firstX=Math.floor(box[0]/cell/stride)*stride,firstY=Math.floor(box[1]/cell/stride)*stride;
-    const nx=Math.ceil((box[2]/cell-firstX)/stride)+1,ny=Math.ceil((box[3]/cell-firstY)/stride)+1;
-    return process(sampled(image,a),a,{x:x0,y:y0,width,height,sites:{box,firstX,firstY,nx,ny,stride}});
+    return process(sampled(image,a),a,siteBox(a,opts));
   }
   return {backend:'WebAssembly',develop,sites,destroy(){last=null;preview=null;}};
 }
