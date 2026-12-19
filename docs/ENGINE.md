@@ -4,6 +4,8 @@ This chapter describes the original four calibration profiles and their two crea
 
 Silvercellar develops existing photographs. Its negative has a measured density target. Its scan is a viewing interpretation. The [validation report](measurements.md) gives the numerical results and points out where manufacturer data is incomplete.
 
+![Light, transmission, red dye clouds and the 2383 print](gallery/process.png)
+
 ## From photograph to film
 
 The engine receives extended linear sRGB at 32 bits per channel. Negative components can encode colors outside the nominal sRGB primaries. Values over one retain scene highlights. The chromaticity lookup accepts normalized red and green fractions from −⅓ to 4/3 and clamps at its outermost samples. The camera model infers spectra, since many distinct spectra produce the same RGB triplet. Prior clipping, JPEG tone mapping, white balance, sharpening and noise reduction cannot be undone.
@@ -56,7 +58,7 @@ The three 53³ transfer tables integrate spectral transmittance T(λ) = 10^(−D
 
 ## Computational limits
 
-A common C++ source implements CPU threads and CUDA kernels. The optional CUDA library contains native SM 120 code and virtual compute 7.5 code for compatible drivers. Unsupported devices use the CPU path. No CUDA SDK is needed after packaging. The output plane resides in host memory. Overlapping tiles start at 1536 pixels per side. The engine backs off by bisecting tiles after memory failure, with CPU fallback in automatic mode. This cannot recover a failure to allocate the original input or full output plane. Gaussian kernels cover roughly three standard deviations, capped at 128 source pixels per direction. This truncates wide halos for source sampling near or below 1 µm. Camera correction, grain and scanning run on the chosen device. Decode, downscaling, metering and encoding use the CPU.
+A common C++ source implements CPU threads and CUDA kernels. The optional CUDA library contains native SM 120 code and virtual compute 7.5 code for compatible drivers. Unsupported devices use the CPU path. No CUDA SDK is needed after packaging. The output plane resides in host memory. Overlapping tiles start at 2048 pixels per side. The engine backs off by bisecting tiles after memory failure, with CPU fallback in automatic mode. This cannot recover a failure to allocate the original input or full output plane. Gaussian kernels cover roughly three standard deviations, capped at 128 source pixels per direction. This truncates wide halos for source sampling near or below 1 µm. Camera correction, grain and scanning run on the chosen device. Decode, downscaling, metering and encoding use the CPU.
 
 ## Checks against the numerical reference
 

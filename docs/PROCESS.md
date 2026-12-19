@@ -44,7 +44,7 @@ For color negatives, **Photographic paper** selects Kodak Portra Endura and **Ci
 
 For **Invert source negative**, the 99.7th and 0.3rd channel percentiles estimate clear base and dense film. The code computes `log₁₀(base / sample)` and maps each channel’s estimated density span across 6.3 stops at unit contrast. Borders, clipping and dominant colors can bias these estimates. Dust repair uses local median residuals and [OpenCV inpainting](https://docs.opencv.org/4.x/df/d3d/tutorial_py_inpainting.html), which can also remove real fine detail.
 
-The six [scanner presets](../silvercellar/scan.py) combine estimated optical spread, unsharp masking, channel gains, saturation, a contrast curve and a black offset. **Neutral** skips these adjustments. The presets have no device-specific ICC measurements. Output HDR gain smoothly scales all channels together between luminance 0.18 and 1.0. It cannot recover clipped detail.
+The six [scanner presets](../silvercellar/scan.py) combine estimated optical spread, unsharp masking, channel gains, saturation, a contrast curve and a black offset. **Neutral** skips these adjustments. Noritsu and Frontier take the HS-1800 and SP-3000 as stylistic references. Coolscan and V850 refer to Nikon and Epson respectively. The presets have no device-specific ICC measurements. Output HDR gain smoothly scales all channels together between luminance 0.18 and 1.0. It cannot recover clipped detail.
 
 ## Masks and inspection
 

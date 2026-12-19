@@ -1,0 +1,46 @@
+# Change history
+
+[2.0.0 release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) · [Changes since 1.0.0](https://github.com/AhanBhatt/Silvercellar/compare/v1.0.0...v2.0.0)
+
+Versions 1.1 to 1.5 are development milestones on the main branch. Their changes ship together in 2.0.0.
+
+## 2.0 · Motion
+
+- Develop progressive local video with cut detection, shot metering, keyframes, deterministic per-frame grain and a common renderer for photos and video.
+- Export H.264, HEVC or ProRes, with log input, PQ and HLG output, audio handling and resumable checkpoints. NVIDIA encoding is optional.
+- Use the Windows OpenFX bundle with the accompanying desktop worker. The [host harness](../ofx/README.md) covers native rendering. Resolve verification remains open.
+- [Motion guide](MOTION.md) · [Release verification](QA.md)
+
+## 1.5 · Personal film and validation
+
+- Register pairs, fit a base development and color residual, account for bracketed exposure and evaluate a separate holdout. Save or share the resulting profile.
+- Added a real film test set, spectral color chart and spatial diagnostics, matched renderer runs and a randomized blind viewer.
+- [Calibration](advisor.md) · [Benchmark and blind comparison](comparison.md)
+
+## 1.4 · Optics, development and printing
+
+- Added eight film gates, four vintage lens interpretations, aperture and depth controls, photographic defects, process variations and double exposures.
+- Invert existing negatives, adjust enlargement, choose paper or a projection and compare six scanner interpretations. Color negatives support alternate spectral print projections.
+- [Model details and assumptions](PROCESS.md)
+
+## 1.3 · Exchange
+
+- Added TIFF sessions for external editors, sidecars, recipe exchange, LUT export, OpenEXR, ICC soft proofing, OpenCL acceleration and opt-in updates.
+- Catalog migration creates a separate version 2 database. Version 1 keeps its previous database. Changes in the two versions stay separate.
+- [Editor setup](EDITORS.md) · [Updates and rollback](UPDATES.md)
+
+## 1.2 · Reference and roll
+
+- Compare three editable matches, lock settings and apply a recipe across lighting groups. Inspect up to 20 triptychs together.
+- Use local exposure and print adjustments, subject and sky selection, skin protection, a histogram, RGB parade and clipping warnings.
+- [Desktop guide](guide.md)
+
+## 1.1 · Library and performance
+
+- Expanded six choices to 53, preserving the original numeric identifiers and adding profile evidence. Added five scene-based recommendations.
+- Reused native allocations and intermediate results, reduced slider delay, sped up JPEG input and output and retained CPU fallback.
+- [Profile evidence](STOCKS.md) · [Measured performance](performance.md)
+
+## 1.0 · Original darkroom
+
+[The original Windows release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v1.0.0) introduced six developments, print and negative views, the continuous grain microscope, a non-destructive catalog, contact sheet, exposure strips and queued exports.

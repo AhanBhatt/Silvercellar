@@ -1,83 +1,106 @@
-# Silvercellar
+![Silvercellar · An offline film darkroom for Windows](docs/gallery/cover.jpg)
 
-An offline film darkroom for Windows 11 x64. Drop in a photograph, choose a stock, then export the developed frame. The negative, print and microscope all come from the same development settings and frame seed.
+**Silvercellar develops photographs and motion footage on Windows.** Drop in a photograph and choose a film. The first scan appears automatically. Press **N** to turn the negative over to the light, or **M** to inspect the grain at a scale measured in micrometres.
 
-[Download version 1.0.0](https://github.com/AhanBhatt/Silvercellar/releases/tag/v1.0.0) · [Measured results](docs/measurements.md) · [Rendering model](docs/ENGINE.md) · [Image formats](docs/io.md) · [Build and test](docs/BUILD.md)
+[Download for Windows](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) &nbsp; · &nbsp; [Darkroom guide](docs/guide.md) &nbsp; · &nbsp; [Film library](docs/STOCKS.md) &nbsp; · &nbsp; [Motion](docs/MOTION.md) &nbsp; · &nbsp; [Measurements](docs/measurements.md)
 
-![Silvercellar running on Windows with a night street photograph, the adjustment panel and the roll](docs/screens/darkroom.png)
+## First exposure
 
-## Start with a photograph
+Run **Silvercellar-2.0.0-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/QA.md) before opening them.
 
-Run **Silvercellar-1.0.0-Setup-x64.exe** for a per-user installation, or extract the entire portable ZIP and open **Silvercellar.exe**. Keep its adjacent `_internal` folder. Both editions include the runtime, local profiles, sample photos and a CPU renderer. Compatible NVIDIA drivers enable automatic CUDA acceleration. The installer is unsigned. Check SHA-256 against the private release before running it.
+1. Drag a file or folder onto the darkroom. Select the **film canister** to choose a stock.
+2. Try **Contact sheet** to compare stocks at one meter reading. Choose **Test strip** to bracket the exposure. Hold **Space** to see the original.
+3. Press **Ctrl+E** to export. The original stays where you put it. The catalog keeps the recipe and grain seed for every version.
 
-1. Drop a picture or folder into the window. Open and clipboard paste work too. The samples in the roll demonstrate the app before import.
-2. Click the film canister to change stock. **Night 640T** develops automatically. Press **N** to view its actual modeled negative, or hold **Space** to check the source.
-3. Click **Export**. The default writes a full-size sRGB JPEG to a Silvercellar folder in Pictures. Change the destination, scope or encoding in the dialog. Check **Queue** for progress and the saved path.
+[![Recorded desktop session showing the split view, contact sheet, exposure strip and microscope](docs/gallery/develop.gif)](docs/gallery/develop.mp4)
 
-All work stays local. There is no login, telemetry, sync or in-app downloader. The desktop application can run without Python, a CUDA toolkit, administrative rights or a network connection.
+[Watch the full-size recording](docs/gallery/develop.mp4) &nbsp; · &nbsp; [Keyboard shortcuts](docs/guide.md#keyboard-shortcuts) &nbsp; · &nbsp; [Moving from version 1](docs/UPDATES.md#catalog-and-recovery)
 
-## Choose a film
+## Printing notes
 
-**Contact sheet** compares six stocks at one meter reading. Pick a tile to return to the darkroom. **Test strip** sets the exposure adjustment to −2, −1, 0, +1 or +2 EV relative to the same meter. Zoom with the wheel, pan by dragging, or double-click for detail.
+In the Hamburg photograph, look at the fading light on the windows. In Hansaplatz, follow the light from the lamp across the stonework. Each pair starts with the same decoded pixels. The links below open the full-size JPEG proofs.
 
-![Six developments from a single exposure](docs/screens/contact.png)
+[![The glass facade in Hamburg before and after Daylight 50D](docs/gallery/harbor.jpg)](docs/gallery/harbor-film.jpg)
 
-| Key | Stock | Starting point |
+[![Hansaplatz at night before and after Night 640T](docs/gallery/night.jpg)](docs/gallery/night-film.jpg)
+
+| Photograph | Input | Development |
 | --- | --- | --- |
-| 1 | Night 640T | Creative 5219 at EI 640 with stronger warm backing reflection |
-| 2 | Chrome 640T | Creative EI 640 with cooler shadows, deeper blacks and more contrast |
-| 3 | Tungsten 500T | 5219, 3200 K, ECN-2 |
-| 4 | Daylight 50D | 5203, daylight, ECN-2 |
-| 5 | Portrait 400 | Portra 400, C-41, with Portra Endura when Paper print is selected |
-| 6 | Silver 400 | HP5 Plus, ILFOTEC HC 1+31, 6½ minutes at 20 °C, intermittent agitation |
+| Hamburg | [Nikon D40X](docs/gallery/harbor-source.jpg) | [Daylight 50D](docs/gallery/harbor-film.jpg) |
+| Hansaplatz | [HDR panorama crop](docs/gallery/night-source.jpg) | [Night 640T](docs/gallery/night-film.jpg) |
+| Geranium | [Sony DSLR-A500](docs/gallery/flowers-source.jpg) | [Gold 200 on paper](docs/gallery/flowers-film.jpg) |
+| Lakeside | [iPhone ProRAW](docs/gallery/lake-source.jpg) | [Silver 400](docs/gallery/lake-film.jpg) |
 
-Exposure multiplies the metered signal by 2^EV. White balance shifts the input towards blue or amber. Push/pull approximates development changes separately from exposure. Halation sets reflected light, grain scales the density variation, and scan contrast and print balance act on the finished view. Double-click a slider for its default. Reset returns to Night 640T while preserving the frame seed.
+Download **Silvercellar-2.0.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) and open `index.html` to slide between the photographs offline. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
 
-**35 mm** fits the whole photo inside a 36 × 24 mm gate, rotating for portrait orientation. **6 × 6** center-crops to a square and fills 56 × 56 mm. Check the displayed output dimensions before exporting. Paper prints use 2383 for the color cinema stocks, Portra Endura for Portrait and a modeled monochrome paper for Silver.
+<details>
+<summary><strong>View all 53 stocks at a single exposure</strong></summary>
 
-## Inspect the film
+![Contact sheet of all 53 developments of Hamburg](docs/gallery/sheet.jpg)
 
-![Original and developed photograph sharing the same transform at 150 percent Windows scaling](docs/screens/split-150.png)
+[42 fitted profiles, seven estimates and four artistic interpretations](docs/STOCKS.md). The stock browser shows the evidence behind each entry.
 
-**Split** places the source and the development on a shared viewport. Drag the seam. **Microscope** samples the same physical grain field as the full-resolution scan. Drag the view or click the small overview to move from shadows to highlights. The lower scale bar is in micrometres. The top readout is micrometres per logical screen pixel. Red, green and blue isolate layer transmission. Silver uses a single layer.
+</details>
 
-![Continuous grain field with overview locator and physical scale](docs/screens/scope.png)
+<details>
+<summary><strong>Inspect grain, halation and the Helios lens model</strong></summary>
 
-## Keep versions and export safely
+![Red-layer transmission, with and without grain](docs/gallery/grain.jpg)
 
-- **New copy** keeps the source and current seed, then lets you edit the copy independently. **Light table** arranges versions beside each original. Right-click a roll thumbnail to remove a version from the catalog. It leaves the file on disk.
-- **Save** stores a named recipe. **Recipes** applies it using each destination frame’s own seed. Undo and redo persist per version for up to 80 edits.
-- A queue entry records the settings at submission. Current version, all versions of the photo, all imports excluding demos and the entire roll are available. Pause, cancel, retry and move-to-front work at job or tile boundaries. An interrupted render restarts that photograph from its saved settings. Completed files are preserved.
-- JPEG uses 8-bit sRGB. PNG and integer TIFF use 16-bit sRGB. Floating TIFF stores extended linear RGB in 32 bits per channel. Each render has an embedded ICC profile. Existing filenames acquire a numbered suffix. GPS is stripped by default. An exact original copy always keeps its original metadata.
-- Silvercellar reads JPEG, PNG, TIFF, HEIC/HEIF, supported camera RAW and DNG. The tested Apple ProRAW case was an iPhone 12 Pro linear DNG. LibRaw support varies by camera and compression. Apple’s local image adjustments are outside the model. See the [tested input matrix](docs/io.md).
-- The catalog is in `%LOCALAPPDATA%\Silvercellar`. Original files are referenced by absolute path. Keep them in place. Pasted pixels are saved as PNGs in its `Pasted` folder. Back up this directory with the application closed, along with your actual photographs. Uninstalling the program leaves your catalog, clipboard imports and exports alone.
+![Night 640T with the backing reflection turned off and then doubled](docs/gallery/halation.jpg)
 
-## Keyboard
+![Portrait 400 with and without estimated Helios optics](docs/gallery/lens.jpg)
 
-| Command | Shortcut |
+[Optics, chemistry and scanning](docs/PROCESS.md)
+
+</details>
+
+## Carry a look across a roll
+
+Start with **Suggest** for five developments based on the photograph. Or bring a reference. Lock anything you want to keep and compare three editable recipes. The score describes visual similarity. A finished scan rarely reveals the actual camera, film and chemistry that made it.
+
+[![Search for a reference look, make a local adjustment and compare twenty frames](docs/gallery/match.gif)](docs/gallery/match.mp4)
+
+[Watch the matching workflow](docs/gallery/match.mp4) &nbsp; · &nbsp; [Inspect three matches](docs/gallery/match.jpg) &nbsp; · &nbsp; [Compare 60 proofs](docs/gallery/roll.png)
+
+A virtual roll groups frames by light, flags outliers and lets you adjust individual exposures. For a personal profile, bring paired digital photographs and film scans, then reserve a separate pair for validation. The [calibration tutorial](docs/advisor.md) includes a real Gold 200 example and its residual errors.
+
+## Inside the darkroom
+
+Light that spreads across the emulsion changes the exposure of nearby grains. Printing through a developed negative changes how those grain clouds appear. Silvercellar keeps exposure, development and printing separate so you can inspect each step and change the size of the film gate without losing the physical scale of the grain.
+
+![Hansaplatz as incident light, a negative, a microscopic red-layer sample and a cinema print](docs/gallery/process.png)
+
+The engine works in extended linear RGB. It estimates layer exposures from spectral data, models scatter and inhibitor diffusion, develops a seeded grain field, then integrates transmission for the selected output. The [rendering model](docs/ENGINE.md) describes the calibrated stages. The [process guide](docs/PROCESS.md) explains where lens, chemistry and scanner controls rely on estimates.
+
+<details>
+<summary><strong>From the desktop and OpenFX host to the renderer</strong></summary>
+
+![Software architecture connecting stills and video to a common renderer](docs/gallery/architecture.png)
+
+CUDA, OpenCL and CPU paths share the film model. Local processing needs no service or sign-in. [Update checks](docs/UPDATES.md) are optional and disabled by default.
+
+</details>
+
+## What the measurements show
+
+![Digitized density, MTF and RMS granularity readings for Kodak VISION3 500T](docs/gallery/science.png)
+
+On four calibration stocks, the largest channel mean absolute error against held-out density readings was **0.0194 D**. The readings came from the same published charts used for fitting. In a separate test of real Gold 200 scans, mean color differences ranged from **10.39 to 14.65 ΔE00**. Scene alignment, exposure and inversion all affected the results. Matching a chart is a much narrower test than matching a photograph.
+
+[Source readings and residuals](docs/measurements.md) &nbsp; · &nbsp; [Real film and competing renderers](docs/comparison.md) &nbsp; · &nbsp; [Latency and memory](docs/performance.md) &nbsp; · &nbsp; [Blind comparison](docs/comparison.md#reproduction)
+
+## Working with Silvercellar
+
+| | |
 | --- | --- |
-| Open photo, folder, paste | Ctrl+O, Ctrl+Shift+O, Ctrl+V |
-| Previous or next frame | Left or Right when a slider is not active |
-| Select film | 1–6 |
-| Original, negative, split | Hold Space, N, B |
-| Microscope, grid, adjustment panel | M, G, Tab |
-| Zoom in, zoom out, fit | +, −, 0 |
-| New copy, undo, redo | Ctrl+D, Ctrl+Z, Ctrl+Y |
-| Export, queue | Ctrl+E, Ctrl+J |
-| Darkroom, help | Esc, F1 |
+| Photographs | [File formats and profiles](docs/io.md) · [Local adjustments and proofing](docs/guide.md#open-the-studio-controls) · [Film calibration](docs/advisor.md) |
+| Motion | [Log, HDR, keyframes and audio](docs/MOTION.md) · [Resolve OpenFX](ofx/README.md) |
+| Other editors | [Lightroom Classic, Photoshop and Capture One](docs/EDITORS.md) · [Host verification limits](docs/QA.md) |
+| Development | [Build from source](docs/BUILD.md) · [OpenCL](docs/OPENCL.md) · [Research notebook](docs/RESEARCH.md) · [Change history](docs/CHANGELOG.md) |
 
-The **…** menu includes **Reduce motion**. Windows animation preferences supply the initial value.
+## Credits
 
-## What was measured
+Silvercellar is an independent project released under [GPLv3](LICENSE). [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) inspired the drop-in workflow. Andrea Volpato’s [spektrafilm](https://github.com/andreavolpato/spektrafilm) and Jan Lohse’s [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut) provide foundations for the library. [Adapted data](silvercellar/data/profiles/CHANGELOG.txt) carries its own attribution and [CC BY-SA terms](silvercellar/data/licenses/SPEKTRAFILM_LICENSE.txt).
 
-The largest channel mean absolute error on the four held-out neutral wedges was 0.0194 density units. These are interleaved readings from the same published plots used for calibration. The 5219 Status M interpretation is provisional. The largest 95th-percentile ΔE00 against the calibrated spektrafilm paper reference was 0.135 with grain and spatial effects disabled. See [validation](docs/measurements.md), [reference comparison](docs/ENGINE.md) and [verification](docs/QA.md) for conditions and scope.
-
-A processed RGB image does not determine a unique scene spectrum or recover lost highlights. Grain clusters, optical spread, push/pull and scanning contain estimates. The two 640T looks are creative interpretations. There is no claim of measured equivalence to a proprietary app or a particular roll of film.
-
-## Credits and licenses
-
-Silvercellar code is supplied under [GPLv3](LICENSE). **Andrea Volpato** created [spektrafilm](https://github.com/andreavolpato/spektrafilm) and the original color profiles. Silvercellar’s adapted tables are [CC BY-SA 4.0](silvercellar/data/licenses/SPEKTRAFILM_LICENSE.txt). See the [profile changelog](silvercellar/data/profiles/CHANGELOG.txt) for modifications.
-
-[Lucide](https://lucide.dev/) icons carry [ISC and MIT notices](silvercellar/data/licenses/Lucide.txt). The app mark is original. Greg Zaal’s [Hansaplatz](https://polyhaven.com/a/hansaplatz) and Andreas Mischok’s [Urban Street 02](https://polyhaven.com/a/urban_street_02) are CC0. The [runtime notices](silvercellar/data/licenses/ThirdParty.txt) and release source companion describe the included third-party components. The GPU library uses NVIDIA's CUDA runtime under its own terms.
-
-[AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) was a workflow reference. Silvercellar is an independent application.
+[Photographic credits](docs/gallery.md) · [Lucide icons](silvercellar/data/licenses/Lucide.txt) · [Third-party software](silvercellar/data/licenses/ThirdParty.txt) · [Licenses](silvercellar/data/licenses)

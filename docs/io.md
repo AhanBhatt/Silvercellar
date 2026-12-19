@@ -35,7 +35,7 @@ are bundled. Tests that depend on absent files report skips.
   integer clipping are irreversible. Support depends on the installed
   LibRaw camera and compression support.
 * [OpenImageIO](https://openimageio.readthedocs.io/en/latest/stdmetadata.html)
-  reads the JPEG, PNG and TIFF raster and its orientation. An ICC profile
+  reads raster dimensions, profiles and orientation. For three-component 8-bit JPEG, imagecodecs decodes the RGB samples. Other JPEG, PNG and TIFF rasters use OpenImageIO. An ICC profile
   takes precedence over the default sRGB assumption for integer rasters.
   Untagged floating TIFF is treated as linear. PNG also reads cICP, sRGB,
   gAMA and cHRM. Transparency is flattened over black in linear light.
@@ -49,6 +49,7 @@ are bundled. Tests that depend on absent files report skips.
   For PQ we use 203 cd/m² diffuse white. HLG uses scene-linear decoding
   scaled to 75% reference signal. Auxiliary gain maps, masks and depth
   planes are ignored.
+* OpenEXR and Radiance HDR input require RGB channels. The reader uses floating-point samples and converts explicit chromaticities to the working primaries when present. Use a linear Rec. 709 basis for untagged HDR images.
 * Little CMS through imagecodecs handles ICC conversion using relative
   colorimetric intent. The engine receives float32 in a linear D65 sRGB
   basis with an extended range. Negative coordinates encode wider colors
@@ -64,13 +65,13 @@ are bundled. Tests that depend on absent files report skips.
 JPEG uses 8-bit sRGB at quality 97 with 4:4:4 chroma. PNG and integer TIFF
 use 16-bit sRGB. Float TIFF uses 32-bit linear RGB with D65 and Rec. 709
 primaries, preserving signed values and headroom supplied by the renderer.
-Each file embeds the corresponding ICC profile. All edited exports start
+Each of those formats embeds the corresponding ICC profile. OpenEXR writes three 32-bit float channels with D65 Rec. 709 chromaticities and ZIP compression. All edited exports start
 with fresh metadata. Disabling GPS removal permits copying latitude and
 longitude where the source decoder exposes them. Maker notes, XMP and
 other EXIF fields are omitted. **Original** makes a byte-identical copy,
 including GPS and all metadata. It bypasses the renderer.
 
-## Verification on the Windows build laptop
+## Original image I/O verification
 
 All 28 image I/O tests passed with the five CC0 samples present. Tested
 versions include rawpy 0.26.1, LibRaw 0.22.0, OpenImageIO 3.1.20.0,

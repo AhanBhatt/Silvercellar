@@ -4,6 +4,8 @@ The measurements below come from one Windows 11 laptop with an RTX 5070 Laptop G
 
 ## Same photograph, same dimensions
 
+![Portra 400 on Endura GPU and CPU timings, with separate scales](gallery/comparison.png)
+
 All implementations used the same 1,800 × 1,200 Hansaplatz image from [Greg Zaal, Poly Haven](https://polyhaven.com/a/hansaplatz), CC0, converted to 16-bit sRGB PNG. For the three film engines the requested development was Portra 400 on Endura, a 36 mm frame, manual exposure at 0 EV, full image size, grain and halation enabled. The CPU reference used linear sRGB input and output, 53³ enlarger and scanner tables, default sublayer grain and print glare, and no scanner unsharp mask. Silvercellar used its neutral scanner. Negs used the corresponding stock and paper with its default scan settings. Grain models and seeds differ.
 
 | Implementation | Backend | Warm median, ms | Mean ΔE00 from Silvercellar CUDA | p95 ΔE00 | Lightness SSIM |

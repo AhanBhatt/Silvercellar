@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;media-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Silvercellar · Printing notes</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1280px;background:#11110f;color:#f1e9d7;padding:clamp(14px,3vw,42px);font:16px/1.55 "Segoe UI",sans-serif}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #514c41;padding-bottom:16px}strong,h2{font:normal clamp(29px,3.3vw,45px)/1.2 Georgia,serif;letter-spacing:-1.5px}em{font-weight:400}small,button,figcaption{font:14px/1.4 Consolas,monospace}
+small,a,button[aria-pressed=true]{color:#ffb576}small{letter-spacing:1.2px}a{ text-underline-offset:4px}
+nav{justify-content:start;margin:18px 0}button{border:1px solid #4f4d48;border-radius:6px;background:#1c1c1b;color:#eee;padding:10px 16px;cursor:pointer}button[aria-pressed=true]{border-color:#ffad5e;background:#38261b}button:hover{background:#35332d}
+button:focus-visible,a:focus-visible,#stage:focus-within{outline:2px solid #ffad5e;outline-offset:4px}
+figure{margin:0}#stage{position:relative;max-width:100%;width:max-content;margin:auto;--split:50%}
+img,video{display:block;width:100%;height:auto}#source{width:auto;max-width:100%;max-height:70vh}
+#film{position:absolute;inset:0;height:100%;clip-path:inset(0 0 0 var(--split))}
+#divider{position:absolute;inset:0 auto 0 var(--split);width:1px;background:white;box-shadow:0 0 6px #222}
+#divider:after{position:absolute;content:'↔';background:#181715;color:white;border-radius:99px;border:1px solid white;top:50%;left:-18px;width:35px;line-height:35px;text-align:center}
+input{margin:0;opacity:0;position:absolute;inset:0;cursor:ew-resize;width:100%;height:100%}
+figcaption{color:#cbc5b6;margin-top:14px}p{color:#c6c0b2;max-width:76ch}h2{margin:44px 0 16px}
+aside{margin-block:20px}section{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+footer{border-top:1px solid #514c41;margin-top:50px;padding-block:18px;font-size:14px}
+@media(max-width:680px){section{grid-template-columns:1fr}button{padding:9px}small{font-size:12px}}
+</style>
+<header><strong>Silver<em>cellar</em></strong><small>PRINTING NOTES &nbsp; / &nbsp; VOL. 02</small></header>
+<nav aria-label="Select a photograph">
+<button data-name="harbor" aria-pressed="true">01 &nbsp; Hamburg</button>
+<button data-name="night" aria-pressed="false">02 &nbsp; Hansaplatz</button>
+<button data-name="flowers" aria-pressed="false">03 &nbsp; Geranium</button>
+<button data-name="lake" aria-pressed="false">04 &nbsp; Lakeside</button>
+</nav>
+<figure>
+<div id="stage">
+<img id="source" src="harbor-source.jpg" alt="Digital photograph">
+<img id="film" src="harbor-film.jpg" alt="Silvercellar development">
+<div id="divider"></div>
+<input type="range" aria-label="Percentage of digital photograph visible" value="50" min="0" max="100">
+</div>
+<figcaption class="row" aria-live="polite"><a id="before" href="harbor-source.jpg">Digital source</a>
+<span>Drag the divider or use the arrow keys</span>
+<a id="after" href="harbor-film.jpg">Daylight 50D</a></figcaption>
+</figure>
+<p id="note"></p>
+<h2>Under the loupe</h2>
+<p>Compare the bright lamp with and without backing reflection. Below it, the microscope samples the same red layer twice, with grain disabled and enabled. The last pair adds a lens and an estimated depth field.</p>
+<a href="halation.jpg"><img loading="lazy" src="halation.jpg" alt="Night 640T backing return off and at 200 percent"></a>
+<a href="grain.jpg"><img loading="lazy" src="grain.jpg" alt="Red transmission at 0.9 micrometres per sample"></a>
+<a href="lens.jpg"><img loading="lazy" src="lens.jpg" alt="Portrait 400 alone and with Helios 44-2 optics"></a>
+<h2>One reference, three interpretations</h2>
+<p>Here the target is another rendering of the same photograph. The search returns three distinct approaches. Use Exchange → Load recipe in Silvercellar to try each on your own work.</p>
+<a href="match.jpg"><img src="match.jpg" loading="lazy" alt="Monochrome reference and three matches"></a>
+<aside><a download href="match-1.json">Recipe A</a> &nbsp; / &nbsp; <a download href="match-2.json">Recipe B</a> &nbsp; / &nbsp; <a download href="match-3.json">Recipe C</a></aside>
+<h2>At the enlarger</h2>
+<section>
+<figure><video controls preload="none" poster="develop.png" src="develop.mp4"></video><figcaption>01 &nbsp; Film, exposure and microscope</figcaption></figure>
+<figure><video controls preload="none" poster="reference.png" src="match.mp4"></video><figcaption>02 &nbsp; Reference, masks and virtual roll</figcaption></figure>
+</section>
+<h2>All 53 developments</h2>
+<a href="sheet.jpg"><img loading="lazy" src="sheet.jpg" alt="Full stock index at one meter reading"></a>
+<footer>Photography from raw.pixls.us and Poly Haven, CC0. Hansaplatz by Greg Zaal and Urban Street 02 by Andreas Mischok. The comparisons are Silvercellar simulations. Visual matches do not identify a film or establish physical accuracy.</footer>
+<script>
+const items={
+harbor:["Nikon D40X","Daylight 50D","Hamburg at sunset. Look for the warmer glass and brighter faces of the buildings. Exposure +0.35 EV, contrast 1.11 and balance +0.09."],
+night:["Hansaplatz","Night 640T","Compare the lamps and the edge of the building against the sky. The 640T recipe is a creative variation of a cinema negative. Exposure +0.22 EV."],
+flowers:["Sony DSLR-A500","Gold 200 · print","The printed result lifts the stem out of shadow. The translucent petals retain a dark rim. Exposure +0.55 EV."],
+lake:["iPhone 12 Pro","Silver 400","Study the conversion of blue sky and ochre grasses to silver. Contrast 1.12. The original is a ProRAW file."]};
+const find=s=>document.querySelector(s), stage=find('#stage'), range=find('input');
+range.addEventListener('input',()=>stage.style.setProperty('--split',range.value+'%'));
+function change(button){
+ const name=button.dataset.name,[camera,stock,note]=items[name];
+ for(const el of document.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el===button));
+ find('#source').src=find('#before').href=name+'-source.jpg';
+ find('#film').src=find('#after').href=name+'-film.jpg';
+ find('#source').alt=find('#before').textContent='Digital · '+camera;
+ find('#film').alt=find('#after').textContent=stock;
+ find('#note').textContent=note;
+}
+for(const button of document.querySelectorAll('button'))button.addEventListener('click',()=>change(button));
+change(find('button'));
+</script>
+</html>
