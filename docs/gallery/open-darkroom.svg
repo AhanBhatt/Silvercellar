@@ -1,8 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="408" height="64" viewBox="0 0 408 64" role="img" aria-labelledby="title">
   <title id="title">Open Silvercellar in your browser</title>
   <rect x=".75" y=".75" width="406.5" height="62.5" rx="10" fill="#ffb462" stroke="#cd8036" stroke-width="1.5"/>
+  <rect x="10" y="13" width="38" height="38" rx="9.5" fill="#201a18"/>
+  <g transform="translate(11 14) scale(0.140625)">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="amber" x1="0" y1="0" x2="0.7" y2="1"><stop stop-color="#ffda9f"/><stop offset="1" stop-color="#f79a42"/></linearGradient></defs>
+<rect x="4" y="4" width="248" height="248" rx="58" fill="url(#amber)"/>
+<path fill="#201a18" d="M195 48H98a48 48 0 0 0-19 92l71 30H55v38h105a48 48 0 0 0 19-92l-71-30h87z"/>
+<path fill="#ffb75f" d="M111 57h16v9h-16zm29 0h16v9h-16zm29 0h16v9h-16zM65 190h16v9H65zm29 0h16v9H94zm29 0h16v9h-16z"/>
+</svg>
+  </g>
   <g fill="none" stroke="#201810" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M39 21H20v11h19v11H20" stroke-width="3.5"/>
     <path d="M375 39l14-14m-14 0h14v14" stroke-width="2.3"/>
     <path d="M56 15v34" opacity=".32"/>
   </g>

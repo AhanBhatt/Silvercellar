@@ -51,12 +51,9 @@ def hero(image):
     canvas,d=plate(1800,670)
     scene=ImageOps.fit(image,(1170,610),centering=(.5,.43))
     canvas.paste(scene,(600,30))
-    # Original geometric aperture mark, type hand-set over the matte.
-    d.rounded_rectangle((57,77,141,161),16,fill=GOLD)
-    for y in (93,118,143):
-        d.rounded_rectangle((74,y,124,y+7),3,fill=BLACK)
-    d.rectangle((74,96,81,120),fill=BLACK)
-    d.rectangle((117,122,124,147),fill=BLACK)
+    with Image.open(DATA/"Silvercellar.ico") as icon:
+        mark=icon.resize((88,88),Image.Resampling.LANCZOS)
+        canvas.paste(mark,(55,75),mark)
     text(d,165,96,"S I L V E R   /   0 2",22,GOLD)
     text(d,165,130,"DIGITAL DARKROOM",20,MUTED)
     text(d,47,231,"Silver",119,PAPER,1)
@@ -65,6 +62,25 @@ def hero(image):
     text(d,57,554,"FILM    /    PRINT    /    MOTION",23,GOLD)
     text(d,57,599,"Hamburg   ·   Daylight 50D",24,MUTED)
     keep(canvas,"cover")
+
+
+def browser_button():
+    # GitHub renders the button as an image, so embed the web app's SVG inline.
+    mark=(DATA/"mark.svg").read_text(encoding="utf-8").strip()
+    (OUT/"open-darkroom.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" width="408" height="64" viewBox="0 0 408 64" role="img" aria-labelledby="title">
+  <title id="title">Open Silvercellar in your browser</title>
+  <rect x=".75" y=".75" width="406.5" height="62.5" rx="10" fill="#ffb462" stroke="#cd8036" stroke-width="1.5"/>
+  <rect x="10" y="13" width="38" height="38" rx="9.5" fill="#201a18"/>
+  <g transform="translate(11 14) scale({36/256})">
+{mark}
+  </g>
+  <g fill="none" stroke="#201810" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M375 39l14-14m-14 0h14v14" stroke-width="2.3"/>
+    <path d="M56 15v34" opacity=".32"/>
+  </g>
+  <text x="211" y="38.5" fill="#201810" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" text-anchor="middle">Open Silvercellar in your browser</text>
+</svg>
+""",encoding="utf-8",newline="\n")
 
 
 def pair(a,b,name,left,right):
@@ -131,6 +147,7 @@ def main():
     harbor,night,flowers,lake=[read(k) for k in ("804.NEF","Hansaplatz.jpg","2088.ARW","4264.DNG")]
     day=render(harbor,style("5203",exposure=.35,contrast=1.11,balance=.09))
     hero(day)
+    browser_button()
     shots=[("harbor",harbor,day,"Hamburg   /   D40X","Daylight 50D"),
            ("night",night,render(night,style("night",exposure=.22)),"Hansaplatz   /   digital","Night 640T"),
            ("flowers",flowers,render(flowers,style("gold",exposure=.55,paper=True)),"Geranium   /   Sony DSLR-A500","Gold 200   /   print"),
