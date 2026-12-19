@@ -63,7 +63,7 @@ async function cast({side,png}){
       const result=await p.evaluate(cast,{png:bytes.toString('base64')});
       assert.ok(Math.abs(result-preview)<2,key+' export and preview color');
       const recipe=await download(()=>p.getByText('Save .silver recipe',{exact:true}).tap(),dir+'/'+key+'.silver',
-        'wedge-'+(key==='ember'?'equinox':key)+'.silver');
+        'wedge-'+(key==='ember'?'aura':key)+'.silver');
       const data=JSON.parse(recipe);
       assert.equal(data.film,key);assert.equal(data.settings.seed,0);
       await p.tap('#close');
@@ -73,13 +73,13 @@ async function cast({side,png}){
     await p.setInputFiles('#file',{name:'wedge.png',mimeType:'image/png',buffer:Buffer.from(await p.evaluate(chart),'base64')});
     await idle();await p.tap('#compare');await idle();
     const night=await select('A','Night 640T'),chrome=await select('B','Chrome 640T');
-    const arc=await select('A','Arc 640T'),equinox=await select('B','Equinox 640T');
+    const arc=await select('A','Arc 640T'),aura=await select('B','Aura 640T');
     const backend=await p.innerText('#device');
-    console.log(backend,'mean blue minus red',{night,chrome,arc,equinox});
+    console.log(backend,'mean blue minus red',{night,chrome,arc,aura});
     assert.equal(backend,cpu?'WebAssembly':'WebGPU');
-    assert.ok(arc>15&&equinox< -15,'opposing casts on the same neutral steps');
-    for(const older of [night,chrome])assert.ok(Math.abs(arc-older)>10&&Math.abs(equinox-older)>10);
-    const a=await print('A','arc','Arc 640T',arc),b=await print('B','ember','Equinox 640T',equinox);
+    assert.ok(arc>15&&aura< -15,'opposing casts on the same neutral steps');
+    for(const older of [night,chrome])assert.ok(Math.abs(arc-older)>10&&Math.abs(aura-older)>10);
+    const a=await print('A','arc','Arc 640T',arc),b=await print('B','ember','Aura 640T',aura);
     await p.tap('#more');
     const path=dir+'/pair.silverframe';
     const frame=await download(()=>p.getByText('Save frame with original',{exact:true}).tap(),path);
@@ -88,7 +88,7 @@ async function cast({side,png}){
     await p.reload();await idle();await p.setInputFiles('#file',path);await p.locator('#sides').waitFor();await idle();
     assert.equal(await p.getAttribute('#sideB','aria-pressed'),'true');
     assert.ok(a.equals(await print('A','arc','Arc 640T',arc)),'Arc replay');
-    assert.ok(b.equals(await print('B','ember','Equinox 640T',equinox)),'Equinox replay');
+    assert.ok(b.equals(await print('B','ember','Aura 640T',aura)),'Aura replay');
     assert.deepEqual(errors,[]);
     console.log('PASS paired 640T stocks, neutral wedge, portable recipes and exact PNG replay');
   }finally{await browser.close();}

@@ -12,7 +12,7 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 
 ## First photograph
 
-1. Use **Open**, drop files or paste a photograph. New imports start on **Equinox 640T**. The film name above the controls opens all 56 films. Double-click a slider or tap its value to restore the default.
+1. Use **Open**, drop files or paste a photograph. New imports start on **Aura 640T**. The film name above the controls opens all 56 films. Double-click a slider or tap its value to restore the default.
 2. Use the mouse wheel or spread two fingers over the detail you want. Silvercellar [develops the area under your fingers](#zooming-into-the-print) at progressively finer scales. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
@@ -32,7 +32,7 @@ The [viewer](../web/ui/print.js) compares the overview's film aperture to the re
 
 Fast gestures can briefly look soft while the next region develops, especially on the WebAssembly fallback. **1:1** still aligns the print to the source grid. **Original** has no simulated grain. Zoom cannot restore detail absent from the camera file.
 
-The [zoom test](../web/tests/zoom.cjs) pinches to 1.35× and 2.7× fit on Equinox 640T and Portrait 400. Each film must paint its own 1:1 tile exactly in the sampled window, restore Fit exactly and agree with a crop of its full print at matching pitch. The stripe contrast check uses Portrait 400. Equinox’s 34 µm diffusion attenuates the 60 µm stripes.
+The [zoom test](../web/tests/zoom.cjs) pinches to 1.35× and 2.7× fit on Aura 640T and Portrait 400. Each film must paint its own 1:1 tile exactly in the sampled window, restore Fit exactly and agree with a crop of its full print at matching pitch. The stripe contrast check uses Portrait 400. Aura’s 34 µm diffusion attenuates the 60 µm stripes.
 
 ## Compare on a phone
 
@@ -40,7 +40,7 @@ Tap **Compare**. A shows your print on the left and B shows the original on the 
 
 | Start with the original | Tap **Original** beside B and choose Silver 400 |
 | --- | --- |
-| [![Equinox 640T on the left and the original on the right](gallery/compare-original.png)](gallery/compare-original.png) | [![Silver 400 selected for B, with Equinox 640T still on A](gallery/compare-film.png)](gallery/compare-film.png) |
+| [![Aura 640T on the left and the original on the right](gallery/compare-original.png)](gallery/compare-original.png) | [![Silver 400 selected for B, with Aura 640T still on A](gallery/compare-film.png)](gallery/compare-film.png) |
 
 Tap either film name to change just that film. To bring back the source, tap B’s film name and choose **Original photo**. The original stays photographic as you zoom. Choose a film on both sides to compare the grains. The two captures above use the bundled [Hansaplatz](gallery.md) photograph in Edge touch emulation.
 
@@ -48,21 +48,22 @@ Swipe vertically over the fitted picture or the controls to scroll the whole pag
 
 ## Picking a film
 
-**Equinox 640T**, **Arc 640T** and **[Disposable](STOCKS.md#disposable)** carry Recommended ribbons and appear first. Tap **ⓘ** beside the current film for a guide. In the library, press **ⓘ** on desktop or hold a film for about half a second on a phone. With a keyboard, focus a film and press **Shift+F10**. Close the guide to return to the same list and search. A short tap selects a film.
+**Aura 640T**, **Arc 640T** and **[Disposable](STOCKS.md#disposable)** carry Recommended ribbons and appear first. Tap **ⓘ** beside the current film for a guide. In the library, press **ⓘ** on desktop or hold a film for about half a second on a phone. With a keyboard, focus a film and press **Shift+F10**. Close the guide to return to the same list and search. A short tap selects a film.
 
 The **Export** panel can stay open. Changing the format or switching between print and negative clears the last file and cancels any pending save. Press **Develop and save** for the new file. **Save again** repeats an unchanged export. If your browser cannot encode WebP, choose JPEG or PNG.
 
 <a id="arc-and-ember-640t"></a>
+<a id="arc-and-equinox-640t"></a>
 
-## Arc and Equinox 640T
+## Arc and Aura 640T
 
-Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and cool light around screens, or **Equinox 640T** for cool window light and a soft red glow around lamps. Equinox was previously called Ember. Older frames and recipes still open. Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos.
+Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and cool light around screens, or **Aura 640T** for cool window light and a soft red glow around lamps. Frames and recipes saved as Equinox or Ember open as Aura. Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos.
 
-Choosing either film on A immediately after an automatic Lamplight print starts with clean development controls. If you adjusted the print first, the film change keeps those edits. For a bright night-mode capture, try reducing exposure while watching the darkest part of the frame. [How the two films work](STOCKS.md#arc-and-equinox-640t)
+Choosing either film on A immediately after an automatic Lamplight print starts with clean development controls. If you adjusted the print first, the film change keeps those edits. For a bright night-mode capture, try reducing exposure while watching the darkest part of the frame. [How the two films work](STOCKS.md#arc-and-aura-640t)
 
 ## Warm light after dark
 
-Turn on **… → Auto-apply Lamplight to warm night photos on import** if you want an automatic night print. The browser remembers this preference locally when storage is available. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Equinox 640T print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
+Turn on **… → Auto-apply Lamplight to warm night photos on import** if you want an automatic night print. The browser remembers this preference locally when storage is available. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Aura 640T print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
 
 The [lighting check](../web/ui/lamplight.js) samples the unedited image for deep shadows, bright areas and amber midtones. It adapts exposure, white balance, paper contrast and falloff around a [16 mm Night 640T recipe](../silvercellar/data/Lamplight.silver). The smaller gate makes optical spread and grain more visible at a given print size. This is an artistic interpretation. The thresholds are estimates. Reopening a saved frame preserves the choice you made. Offline, the standard print remains available if the tungsten film table has yet to download.
 
@@ -122,7 +123,7 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 
 ### Public deployment
 
-The [Equinox deployment](https://github.com/AhanBhatt/Silvercellar/actions/runs/50547717712) passed the [film picker](../web/tests/film-guide.cjs), [phone comparison](../web/tests/phone.cjs), [640T comparison](../web/tests/tungsten.cjs) and [export checks](../web/tests/export-switch.cjs) in Edge against GitHub Pages. The picker also passed in WebKit with the WebAssembly fallback. Existing recipes retain the `ember` key for Equinox.
+The [Equinox deployment](https://github.com/AhanBhatt/Silvercellar/actions/runs/50547717712) passed the [film picker](../web/tests/film-guide.cjs), [phone comparison](../web/tests/phone.cjs), [640T comparison](../web/tests/tungsten.cjs) and [export checks](../web/tests/export-switch.cjs) in Edge against GitHub Pages. The picker also passed in WebKit with the WebAssembly fallback. The film tested as Equinox is now called Aura. The recipe key remains `ember`.
 
 The [56-film build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50544974696) at [1f51a53](https://github.com/AhanBhatt/Silvercellar/tree/1f51a53) passed the [film guide](../web/tests/film-guide.cjs), [same-dialog export](../web/tests/export-switch.cjs) and [phone comparison](../web/tests/phone.cjs) checks on GitHub Pages in Edge. After Ember gained ambient compensation, the [wedge test](../web/tests/tungsten.cjs) measured a mean blue minus red of +48.21 for Arc and −15.84 for Ember on WebGPU, +48.20 and −15.84 on WebAssembly (8-bit sRGB codes). The WebKit tests use simulated holds and sharing. Physical iPhone testing is still open.
 

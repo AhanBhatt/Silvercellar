@@ -441,7 +441,7 @@ function librarySheet(index=work.active){
     grid.replaceChildren();let n=0;
     films.forEach(({f,i,rank})=>{
       if(category.value!=='All films'&&f.category!==category.value)return;
-      const aliases=f.key==='ember'?'Ember 640T Amber 640T':'';
+      const aliases=f.key==='ember'?'Equinox 640T Ember 640T Amber 640T':'';
       if(![f.name,f.brand,f.description,f.process,f.iso,aliases].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))return;
       const b=action('',()=>{
         // A fresh automatic Lamplight print already carries its own gate,

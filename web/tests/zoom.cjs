@@ -31,7 +31,7 @@ function observe(){
   };
 }
 
-// Equinox's 34 µm diffusion nearly erases the 60 µm stripe period. Its
+// Aura's 34 µm diffusion nearly erases the 60 µm stripe period. Its
 // developed grain still has to land pixel for pixel on the 1:1 canvas.
 function nativePainted(){
   const c=document.querySelector('#a .photo'),tile=window.nativeTile;

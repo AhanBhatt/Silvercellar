@@ -53,8 +53,8 @@ async function exercise(browser,mobile){
     await dialog.waitFor({state:'hidden'});
   }
 
-  assert.equal(await active(''),'Equinox 640T');
-  assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Equinox 640T');
+  assert.equal(await active(''),'Aura 640T');
+  assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Aura 640T');
   const title=await page.locator('#stock strong').boundingBox(),icon=await page.locator('#stockInfo').boundingBox();
   assert.ok(icon.x>=title.x+title.width-1&&icon.y<title.y+title.height&&icon.y+icon.height>title.y,
     'information button sits to the right of the film name');
@@ -69,7 +69,7 @@ async function exercise(browser,mobile){
   for(const key of picks)assert.ok(await stock(key).locator('.ribbon').isVisible());
   assert.equal(name('portra'),'Portrait 400');
   assert.equal(await stock('portra').locator('.ribbon').count(),0);
-  for(const query of ['Equinox 640T','Ember 640T','Amber 640T']){
+  for(const query of ['Aura 640T','Equinox 640T','Ember 640T','Amber 640T']){
     await page.fill('#search',query);
     assert.deepEqual(await keys(),['ember']);
   }
@@ -85,7 +85,7 @@ async function exercise(browser,mobile){
     assert.ok(await info('ember').evaluate(b=>b===document.activeElement),'Escape restores focus');
     await stock('arc').press('Shift+F10');await checkGuide('arc',true);
     assert.equal(await page.inputValue('#search'),'Silvercellar');
-    assert.equal(await active(''),'Equinox 640T');
+    assert.equal(await active(''),'Aura 640T');
     await page.fill('#search','');
     await page.selectOption('#content select','Monochrome');
     assert.deepEqual(await keys(),stocks.filter(f=>f.category==='Monochrome').map(f=>f.key));
@@ -106,7 +106,7 @@ async function exercise(browser,mobile){
     }
     await hold('ember',true);
     await hold('disposable');await checkGuide('disposable');
-    assert.equal(await active(''),'Equinox 640T');
+    assert.equal(await active(''),'Aura 640T');
     assert.equal(await stock('ember').getAttribute('aria-pressed'),'true');
   }
   await press(stock('arc'));await idle();
@@ -122,11 +122,11 @@ async function exercise(browser,mobile){
     else await info(key).click();
     await checkGuide(key);
     assert.equal(await active('A'),'Arc 640T');
-    assert.equal(await active('B'),side==='B'?'Original':'Equinox 640T');
+    assert.equal(await active('B'),side==='B'?'Original':'Aura 640T');
     await press(stock(key));await idle();
     assert.equal(await active(side),name(key),'a fresh tap after a hold selects the film');
   }
-  assert.equal(await active('B'),'Equinox 640T');
+  assert.equal(await active('B'),'Aura 640T');
   assert.deepEqual(errors,[]);
   console.log('PASS',browser.browserType().name(),mobile?'phone':'desktop',await page.innerText('#device'),'film guide, ribbons, default, A/B');
   await page.close();

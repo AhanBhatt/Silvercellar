@@ -6,7 +6,7 @@
 
 Choose **Browse 56 individual proofs** below the contact sheet or open [library.html](gallery/library.html) locally. Filter by maker, stock family or evidence, then choose two cards. The first selection stays active when changing filters. Use the two menus above the comparison to switch stock independently. Click a photograph for its 1280 px proof, or press Escape to return to the library. Each proof uses the same 35 mm gate, meter reading and seed. The printed speed is the catalog exposure index.
 
-The [Arc](gallery/arc-print.jpg), [Equinox](gallery/ember-print.jpg) and [Disposable](gallery/disposable-print.jpg) prints use the same [Hansaplatz frame](gallery/night-source.jpg). The stock gallery script renders all three with the default settings and seed 212067. Look at the sky around the streetlamp and the light reflected on the paving. The original Windows 2.2.0 gallery contains 53 proofs and predates these additions.
+The [Arc](gallery/arc-print.jpg), [Aura](gallery/ember-print.jpg) and [Disposable](gallery/disposable-print.jpg) prints use the same [Hansaplatz frame](gallery/night-source.jpg). The stock gallery script renders all three with the default settings and seed 212067. Look at the sky around the streetlamp and the light reflected on the paving. The original Windows 2.2.0 gallery contains 53 proofs and predates these additions.
 
 ## The photographs
 
@@ -34,7 +34,7 @@ The digital side is Silvercellar's decoded, display-encoded photograph. The deve
 
 ### Browser recordings
 
-The [desktop zoom](gallery/browser.mp4) and [phone microscope](gallery/phone-strata.mp4) show the browser editor developing the bundled Hansaplatz photograph with Equinox 640T. The phone view uses a 390 × 844 touch viewport in Edge. In scientific mode, the colors identify sensitivity records. The final light transport view shows estimated absorption through the coating. These are compositor recordings with the original frame timestamps and a short hold at the end. The MP4s preserve more detail than the looping GIFs.
+The [desktop zoom](gallery/browser.mp4) and [phone microscope](gallery/phone-strata.mp4) show the browser editor developing the bundled Hansaplatz photograph with Aura 640T. The phone view uses a 390 × 844 touch viewport in Edge. In scientific mode, the colors identify sensitivity records. The final light transport view shows estimated absorption through the coating. These are compositor recordings with the original frame timestamps and a short hold at the end. The MP4s preserve more detail than the looping GIFs.
 
 Serve the [browser build](BROWSER.md#reproduce) on port 7142. With Playwright Core, Edge and the Python environment installed, run these commands in a second terminal.
 

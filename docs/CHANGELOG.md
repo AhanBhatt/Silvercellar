@@ -2,15 +2,15 @@
 
 ## Browser preview after the 2.2.0 Windows release
 
-Equinox 640T (formerly Ember) is the default for new imports. Equinox, Arc and Disposable lead the [56-film picker](BROWSER.md#picking-a-film). Portrait 400 stays available and existing edits keep their film. Every film has a guide. On phones, hold a film in the list to read it. Automatic Lamplight imports are now optional.
+Equinox 640T is now **Aura 640T**. It remains the default for new imports. The name change preserves the film response and compatibility with older recipes, including those saved as Ember. Aura, Arc and Disposable lead the [56-film picker](BROWSER.md#picking-a-film). Portrait 400 stays available and existing edits keep their film. Every film has a guide. On phones, hold a film in the list to read it. Automatic Lamplight imports are now optional.
 
-[Disposable](STOCKS.md#disposable) adds soft optics, olive shadows and cool daylight. Equinox keeps bright rooms closer to neutral while preserving the copper glow around isolated lamps. These updates apply to the browser and Windows source.
+[Disposable](STOCKS.md#disposable) adds soft optics, olive shadows and cool daylight. Aura keeps bright rooms closer to neutral while preserving the copper glow around isolated lamps. These updates apply to the browser and Windows source.
 
 Changing format or print type in the browser clears the previous export and cancels pending saves. Releasing Space after viewing the original keeps Compare active.
 
 The [zoomed print](BROWSER.md#zooming-into-the-print) now resolves film detail during a pinch and refines it when you pause. Panning requests the next region before you reach the edge. Fit clears the enlarged view, and high-density screens enter Strata sooner.
 
-[Arc and Equinox 640T](STOCKS.md#arc-and-equinox-640t) join the browser and Windows source as films 54 and 55. Arc scatters blue light around bright edges. Equinox gives lamps a red halo and keeps the shadows dark. Both support comparison, editable frames, Strata and reference matching. The first 53 stock IDs are unchanged.
+[Arc and Aura 640T](STOCKS.md#arc-and-aura-640t) join the browser and Windows source as films 54 and 55. Arc scatters blue light around bright edges. Aura gives lamps a red halo and keeps the shadows dark. Both support comparison, editable frames, Strata and reference matching. The first 53 stock IDs are unchanged.
 
 Phone users can [scroll the whole editor and drag a comparison line](BROWSER.md#compare-on-a-phone). B starts on the original. Pick a film for either side and save the comparison with the frame.
 

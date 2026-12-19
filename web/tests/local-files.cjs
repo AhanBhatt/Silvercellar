@@ -52,12 +52,12 @@ async function main() {
       await page.setInputFiles('#file',{name:name+'.png',mimeType:'image/png',buffer});
       await page.waitForFunction(n=>document.querySelector('#filename').textContent.includes(n),name);
       await ready();
-      assert.equal(await page.innerText('#stock strong'),'Equinox 640T');
+      assert.equal(await page.innerText('#stock strong'),'Aura 640T');
       await page.tap('#export');
       await page.getByLabel('File format').selectOption('png');
       const [download]=await Promise.all([page.waitForEvent('download'),
         page.getByText('Develop and save',{exact:true}).tap()]);
-      assert.equal(download.suggestedFilename(),name+'-equinox.png');
+      assert.equal(download.suggestedFilename(),name+'-aura.png');
       const png=fs.readFileSync(await download.path());
       assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[363,241]);

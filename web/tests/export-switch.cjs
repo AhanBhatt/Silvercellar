@@ -45,7 +45,7 @@ const cpu=process.argv.includes('--cpu'),wk=process.argv.includes('--webkit'),fa
     };
     const save=async(ext,action=develop)=>{
       const [file]=await Promise.all([page.waitForEvent('download'),action.tap()]);
-      assert.equal(file.suggestedFilename(),'test-equinox.'+ext);
+      assert.equal(file.suggestedFilename(),'test-aura.'+ext);
       const bytes=fs.readFileSync(await file.path());
       const signature={jpg:'ffd8ff',png:'89504e470d0a1a0a',webp:'52494646',tif:'49492a00',exr:'762f3101'}[ext];
       assert.equal(bytes.toString('hex',0,signature.length/2),signature);

@@ -16,14 +16,14 @@ Start with the [street scene](https://ahanbhatt.github.io/Silvercellar/) or open
 ## In your pocket
 
 <p align="center">
-  <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Phone library with Equinox, Arc and Disposable pinned first"></a>
-  <a href="docs/gallery/phone-split.png"><img width="248" src="docs/gallery/phone-split.png" alt="The same streetlamp on Equinox at left and Arc at right"></a>
+  <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Phone library with Aura, Arc and Disposable pinned first"></a>
+  <a href="docs/gallery/phone-split.png"><img width="248" src="docs/gallery/phone-split.png" alt="The same streetlamp on Aura at left and Arc at right"></a>
   <a href="docs/gallery/phone-strata.mp4"><img width="248" src="docs/gallery/phone-strata.gif" alt="Rotating the same photograph to see the emulsion in cross-section on a phone"></a>
 </p>
 
 Touch and hold a film for a shooting tip. In **Compare**, B starts with the original. Tap its name to try another stock. Drag the divider across the streetlamp, then pinch into the light to inspect the grain.
 
-[Phone editor](docs/gallery/phone-equinox.png) · [Cross-section](docs/gallery/phone-section.png) · [Watch the mobile microscope](docs/gallery/phone-strata.mp4) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
+[Phone editor](docs/gallery/phone-aura.png) · [Cross-section](docs/gallery/phone-section.png) · [Watch the mobile microscope](docs/gallery/phone-strata.mp4) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
 
 These are real browser captures in Edge’s phone layout with touch emulation. Performance on physical phones still needs testing.
 
@@ -58,21 +58,21 @@ The [film engine](docs/ENGINE.md) uses linear RGB and the film’s spectral resp
 
 **Two slide films came out finer than expected.** Through a simulated 48 µm aperture, the Velvia 100 and Ektachrome E100 profiles measured 6.66 and 6.92 on the RMS granularity scale. Both manufacturers report 8. The [test](docs/STRATA_SCIENCE.md#two-held-out-granularity-measurements) approximates the measuring instrument. Individual grain shapes and depths are estimates.
 
-The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Equinox, Arc and Disposable are creative films. The measurements above apply to the named stocks.
+The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Aura, Arc and Disposable are creative films. The measurements above apply to the named stocks.
 
 [Source readings](docs/measurements.md) · [Real film and other renderers](docs/comparison.md) · [Blind comparison](docs/comparison.md#reproduction) · [Latency and memory](docs/performance.md)
 
 ## Choosing a film
 
-**[Equinox 640T](docs/gallery/proofs/55-ember.jpg)** opens on new photographs. Window light gives it quieter whites and cooler shadows. A small lamp in a dark room brings out copper tones. Earlier Ember recipes open as Equinox. **Arc 640T** takes the same light toward cobalt and cyan. **Disposable** pairs soft edges with visible grain and olive shadows.
+**[Aura 640T](docs/gallery/proofs/55-ember.jpg)** opens on new photographs. Window light gives it quieter whites and cooler shadows. A small lamp in a dark room brings out copper tones. **Arc 640T** takes the same light toward cobalt and cyan. **Disposable** pairs soft edges with visible grain and olive shadows.
 
 ### Two films after dark
 
 Both prints use the same [Hansaplatz photograph](docs/gallery/night-source.jpg) and meter reading. Look at the paving below the streetlamp.
 
-| Equinox 640T | Arc 640T |
+| Aura 640T | Arc 640T |
 | --- | --- |
-| [![Copper street light and illuminated windows on Equinox](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) | [![Blue shadows and cyan spill around shop windows on Arc](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) |
+| [![Copper street light and illuminated windows on Aura](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) | [![Blue shadows and cyan spill around shop windows on Arc](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) |
 | Try a single lamp or a portrait beside a window. | Try neon, screens and fluorescent strips. |
 
 ### Disposable, day and night

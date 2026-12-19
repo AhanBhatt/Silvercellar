@@ -30,12 +30,12 @@ async function main() {
     };
     await page.goto(site+'?nosw');
     await ready();
-    assert.equal(await page.innerText('#stock strong'),'Equinox 640T');
-    await shoot('phone-equinox');
+    assert.equal(await page.innerText('#stock strong'),'Aura 640T');
+    await shoot('phone-aura');
     await page.tap('#stock');
     assert.deepEqual(await page.locator('.filmCard .ribbon').evaluateAll(labels=>
       labels.map(r=>r.parentElement.querySelector('strong').textContent)),
-      ['Equinox 640T','Arc 640T','Disposable']);
+      ['Aura 640T','Arc 640T','Disposable']);
     await shoot('phone-library');
     await page.tap('#close');
     await page.tap('#compare');
@@ -48,7 +48,7 @@ async function main() {
     await shoot('phone-split');
     await page.tap('#compare');
     await ready();
-    assert.equal(await page.innerText('#stock strong'),'Equinox 640T');
+    assert.equal(await page.innerText('#stock strong'),'Aura 640T');
     const dev = await page.context().newCDPSession(page);
     const frames = [];
     dev.on('Page.screencastFrame', ({sessionId,data,metadata})=>{
@@ -90,7 +90,7 @@ async function main() {
     fs.writeFileSync(path.join(out,'frames.json'),JSON.stringify(frames));
     console.log(frames.length,'frames over',frames.at(-1)[0]-frames[0][0],'s');
     assert.deepEqual(errors,[]);
-    console.log('Captured Equinox, library, original, Silver, Arc and cross-section in',out);
+    console.log('Captured Aura, library, original, Silver, Arc and cross-section in',out);
   } finally {
     await browser.close();
   }

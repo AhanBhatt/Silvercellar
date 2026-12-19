@@ -67,7 +67,7 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
     assert isinstance(library, FilmLibrary)
     qt.processEvents()
     cards = library.cards
-    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Equinox 640T", "Arc 640T", "Disposable"]
+    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Aura 640T", "Arc 640T", "Disposable"]
     assert all(c.recommended for c in cards[:3])
     assert sorted(c.stock for c in cards) == list(range(len(CATALOG)))
     assert [c.stock for c in cards[3:]] == sorted(c.stock for c in cards[3:])
@@ -75,7 +75,7 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
     for card in cards:
         check_guide(card)
     assert window.settings.stock == DEFAULT_STOCK and library.isVisible()
-    for query in ("Equinox 640T", "Ember 640T", "amber"):
+    for query in ("Aura 640T", "Equinox 640T", "Ember 640T", "amber"):
         library.search.setText(query)
         assert [c for c in cards if c.isVisible()] == [cards[0]]
     library.search.setText("Portrait 400")
@@ -142,7 +142,7 @@ def test_sheets_and_microscope(window,qt):
     w.nav.buttons[1].click()
     wait(qt,lambda:len(w.comparison.tiles)==6)
     assert w.comparison.names == tuple(stock.name for stock in CATALOG[-6:])
-    assert w.comparison.names[w.comparison.active] == "Equinox 640T"
+    assert w.comparison.names[w.comparison.active] == "Aura 640T"
     w.apply_tile(3)
     assert w.settings.stock==53
     w.nav.buttons[2].click()

@@ -53,7 +53,7 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
       const data=fs.readFileSync(file);
       return JSON.parse(data.subarray(16,16+data.readUInt32BE(12)));
     };
-    // Night and Equinox share a cached table. Give Night a separate cache
+    // Night and Aura share a cached table. Give Night a separate cache
     // identity during the failure case so only its optional download fails.
     const manifest=site+'profiles/catalog.json';
     const url=site+'profiles/'+library.profiles[library.stocks[stock].profile].file+'?optional';
@@ -72,13 +72,13 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     },Array.from(scene().data));
     const file={name:'chart.png',mimeType:'image/png',buffer:Buffer.from(buffer,'base64')};
     await open(file);
-    assert.equal(await film(),'Equinox 640T','even warm new photos start with the default');
+    assert.equal(await film(),'Aura 640T','even warm new photos start with the default');
     await page.tap('#more');await page.check('#autoLight');await page.tap('#close');
     let attempted=false;
     await page.route(url,r=>{attempted=true;return r.abort();});
     await open(file);
     assert.ok(attempted,'the optional film fetch must have failed');
-    assert.equal(await film(),'Equinox 640T','optional stock missing');
+    assert.equal(await film(),'Aura 640T','optional stock missing');
     await page.unroute(url);await page.unroute(manifest);
     await page.reload();await idle();
     await open(file);
@@ -87,7 +87,7 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     assert.equal(await page.innerText('#device'),cpu?'WebAssembly':'WebGPU');
     const developed=await capture();
     await page.tap('#undo');await idle();
-    assert.equal(await film(),'Equinox 640T');assert.equal(await page.inputValue('#choice-format'),'35mm');
+    assert.equal(await film(),'Aura 640T');assert.equal(await page.inputValue('#choice-format'),'35mm');
     assert.ok(developed!==await capture());
     const baseline=dir+'/undone.silverframe';
     await archive(baseline);
@@ -101,7 +101,7 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     const automatic=await capture();
     await page.tap('#stockA');await page.fill('#search','Ember 640T');
     await page.locator('#content button.stock').tap();await idle();
-    assert.equal(await page.innerText('#stockA strong'),'Equinox 640T');
+    assert.equal(await page.innerText('#stockA strong'),'Aura 640T');
     assert.equal(await page.innerText('#stockB strong'),'Original');
     assert.equal(await page.inputValue('#choice-format'),'35mm');
     const ember=await archive(dir+'/ember.silverframe');
@@ -122,8 +122,8 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     assert.equal(await page.innerText('#stockA strong'),name);
     assert.equal(await page.innerText('#stockB strong'),'Original');
     await open(baseline);
-    assert.equal(await film(),'Equinox 640T','reopening an edit must not reapply Lamplight');
+    assert.equal(await film(),'Aura 640T','reopening an edit must not reapply Lamplight');
     assert.deepEqual(errors,[]);
-    console.log('PASS',cpu?'WASM':'WebGPU','adaptive night print, missing stock, clean Equinox controls, one-step undo, seed, B and project replay');
+    console.log('PASS',cpu?'WASM':'WebGPU','adaptive night print, missing stock, clean Aura controls, one-step undo, seed, B and project replay');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

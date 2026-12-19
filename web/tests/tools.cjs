@@ -10,7 +10,7 @@ fs.mkdirSync(dir,{recursive:true});
 function checkCube(buffer){
   const lines=buffer.toString().trim().split(/\r?\n/);
   assert.equal(lines.length,4+33**3);
-  assert.match(lines[0],/^TITLE "Silvercellar-equinox sRGB"$/);
+  assert.match(lines[0],/^TITLE "Silvercellar-aura sRGB"$/);
   assert.deepEqual(lines.slice(1,4),['LUT_3D_SIZE 33','DOMAIN_MIN 0 0 0','DOMAIN_MAX 1 1 1']);
   for(const row of lines.slice(4)){
     const rgb=row.split(' ').map(Number);
@@ -101,7 +101,7 @@ async function checkRoll(browser,zip){
     await cards.first().click();
     assert.equal(await modal.isVisible(),false);
     await page.locator('#undo').click();
-    assert.equal(await page.locator('#stock strong').textContent(),'Equinox 640T');
+    assert.equal(await page.locator('#stock strong').textContent(),'Aura 640T');
 
     await open('Export a .cube LUT');
     await click('Build LUT');
@@ -119,7 +119,7 @@ async function checkRoll(browser,zip){
     await click('Stop');
     await click('Find three recipes');
     await ready(3,'match');
-    if(cpu&&!deep) assert.deepEqual(await cards.locator('strong').allTextContents(),Array(3).fill('Equinox 640T'));
+    if(cpu&&!deep) assert.deepEqual(await cards.locator('strong').allTextContents(),Array(3).fill('Aura 640T'));
     await click('Compare across the roll');
     const comparisons=n=>page.waitForFunction(n=>document.querySelectorAll('.rollProof canvas').length===n,n,{timeout:180000});
     await comparisons(deep?60:12);

@@ -311,7 +311,7 @@ class FilmLibrary(QDialog):
         query = query.strip().casefold()
         for card in self.cards:
             film = CATALOG[card.stock]
-            aliases = " Ember 640T Amber 640T" if film.key == "ember" else ""
+            aliases = " Equinox 640T Ember 640T Amber 640T" if film.key == "ember" else ""
             match = query in f"{film.name} {film.brand} {film.process} {film.iso} {film.category}{aliases}".casefold()
             if match:
                 self.grid.addWidget(card, *divmod(self.grid.count(), 2))

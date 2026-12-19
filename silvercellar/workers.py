@@ -109,7 +109,7 @@ class Lane(QObject):
         self.pool.shutdown(wait=True, cancel_futures=True)
 
 def sheet_offset(stock):
-    """Keep the last page full, including when the current stock is Equinox."""
+    """Keep the last page full, including when the current stock is Aura."""
     return min(stock // 6 * 6, max(0, len(STOCKS) - 6))
 
 

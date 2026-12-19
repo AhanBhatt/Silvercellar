@@ -4,7 +4,7 @@ from silvercellar.model import Settings
 from silvercellar.catalog import Catalog, atomic_output, destination
 
 
-def test_equinox_default_keeps_existing_portrait_and_ember_edits(tmp_path):
+def test_aura_default_keeps_existing_portrait_and_ember_edits(tmp_path):
     c = Catalog(tmp_path)
     src = tmp_path / "prior.jpg"
     portrait = Settings(stock=4, seed=181)
