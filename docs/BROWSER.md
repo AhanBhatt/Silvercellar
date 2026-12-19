@@ -12,7 +12,7 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 
 ## First photograph
 
-1. Use **Open**, drop files or paste a photograph. The first print develops automatically. The stock above the controls opens all 53 films. Double-click a slider or tap its value to restore the default.
+1. Use **Open**, drop files or paste a photograph. The first print develops automatically. The stock above the controls opens all 55 films. Double-click a slider or tap its value to restore the default.
 2. Use the mouse wheel or spread two fingers over the detail you want. Between the whole print and the microscope, Silvercellar renders smaller film areas at a finer pitch. On the GPU this starts during the gesture. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
@@ -31,6 +31,12 @@ Tap **Compare**. A shows your print on the left and B shows the original on the 
 Tap either film name to change just that film. To bring back the source, tap B’s film name and choose **Original photo**. The original stays photographic as you zoom. Choose a film on both sides to compare the grains. The two captures above use the bundled [Hansaplatz](gallery.md) photograph in Edge touch emulation.
 
 Swipe vertically over the fitted picture or the controls to scroll the whole page. Pinch to zoom. Once zoomed in, drag the image to navigate, or use **Fit** to resume page scrolling over the print.
+
+## Arc and Ember 640T
+
+Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and cool light around screens, or **Ember 640T** for copper tones and a soft red glow around lamps. Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos.
+
+Choosing either film on A immediately after an automatic Lamplight print starts with clean development controls. If you adjusted the print first, the film change keeps those edits. For a bright night-mode capture, try reducing exposure while watching the darkest part of the frame. [How the two films work](STOCKS.md#arc-and-ember-640t)
 
 ## Warm light after dark
 
@@ -73,7 +79,7 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 
 | Experiment | Observed result | Scope |
 | --- | --- | --- |
-| [WebGPU](../validation/browser-gpu.json) and [WebAssembly](../validation/browser-wasm.json) vs native | All 53 RGB8 windows matched. 16,146 site identities and states agreed per backend. | 20 × 14 windows on a synthetic 384 × 272 chart. No assertion of whole-image equality on arbitrary devices. |
+| [WebGPU](../validation/browser-gpu.json) and [WebAssembly](../validation/browser-wasm.json) vs native | All 55 RGB8 windows matched. 16,477 site identities and states agreed per backend. | 20 × 14 windows on a synthetic 384 × 272 chart. No assertion of whole-image equality on arbitrary devices. |
 | [Extended GPU](../web/engine/tests/gpu.json) and [CPU](../web/engine/tests/cpu.json) comparisons | Maximum absolute linear errors of 0.00001821 and 0.00000114 | 30,579 sampled channel values across eleven cases. |
 | [Projection](../web/scope/tests/README.md) | [Per-mode differences](../web/scope/tests/results.json) | Same 8,526 sites supplied to Qt OpenGL and WebGL 2, including the reduced-precision path. |
 | [Camera decoding](../web/tests/raw.json) | Peak difference of one 8-bit code, p99 of zero on each file | 990,735 sampled channels on five RAWs, compared with native display conversion. |
@@ -87,6 +93,8 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 - The [calibration experiment](BROWSER_CALIBRATION.md) used synthetic scans. Its independent second scene tests whether the fitter can recover a known change. It supplies no real-film accuracy claim.
 
 ### Public deployment
+
+The [55-film build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50533837989) at [0cfdc77](https://github.com/AhanBhatt/Silvercellar/tree/0cfdc77) passed the [640T comparison](../web/tests/tungsten.cjs) in Edge with a 390 × 844 touch viewport. Each backend exported both films, saved the pair and reproduced its own PNG files byte for byte after a reload. On the synthetic wedge, the preview's mean blue minus red was +48.22 for Arc and −49.88 for Ember with WebGPU, +48.22 and −49.95 with WebAssembly (8-bit sRGB codes). This checks the direction of the color shifts. It does not measure fidelity to another camera or test an iPhone.
 
 The [phone update](https://github.com/AhanBhatt/Silvercellar/actions/runs/50530165236) at [8aad7a8](https://github.com/AhanBhatt/Silvercellar/tree/8aad7a8) passed the [comparison](../web/tests/phone.cjs), [Lamplight](../web/tests/lamplight.cjs) and [reference lighting](../web/tests/match-light.cjs) tests on the live site with both WebGPU and WebAssembly. Edge touch emulation covered widths of 320, 375, 390 and 430 CSS pixels in portrait and 844 in landscape. The comparison test scrolls over the fitted photograph and controls, changes each side independently, moves the divider, checks the selected export and reopens a saved frame. Synthetic lighting tests exercise warm and cool targets, displaced highlights, missing film data and undo. They test behavior without ranking the appearance of a print.
 
@@ -195,6 +203,8 @@ node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
 node web/tests/phone.cjs
 node web/tests/phone.cjs --cpu
+node web/tests/tungsten.cjs
+node web/tests/tungsten.cjs --cpu
 node web/tests/lamplight.cjs
 node web/tests/lamplight.cjs --cpu
 node web/tests/match-light.cjs

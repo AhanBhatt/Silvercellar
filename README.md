@@ -18,6 +18,17 @@ On a phone, tap **[Compare](docs/BROWSER.md#compare-on-a-phone)** and drag the l
 
 You can [invert a negative](docs/BROWSER.md#darkroom-tools), choose a lens and [calibrate a look against two film scans](docs/BROWSER_CALIBRATION.md). The browser accepts 8-bit sRGB at the film engine, even for RAW. Save the computed result as a 16-bit PNG, float TIFF or OpenEXR for further editing. Use Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations.
 
+## Two films after dark
+
+Open the film picker in the [browser darkroom](https://ahanbhatt.github.io/Silvercellar/) and search for **640T**. Compare the light around the streetlamp in these two prints of [Hansaplatz](docs/gallery/night-source.jpg). Both use the same meter reading.
+
+| Arc 640T | Ember 640T |
+| --- | --- |
+| [![Cool blue shadows and cyan spill around shop windows](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) | [![Amber paving and a red halo around the streetlamp](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) |
+| Try it with neon, screens and fluorescent strips. | Try it with a face lit by a lamp or a single window. |
+
+These [two artistic stocks](docs/STOCKS.md#arc-and-ember-640t) are in the live browser and current source. The Windows 2.2.0 downloads predate them.
+
 ## First exposure on Windows
 
 Run **Silvercellar-2.2.0-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/STRATA_QA.md) before opening them.
@@ -76,11 +87,11 @@ In the Hamburg photograph, look at the fading light on the windows. In Hansaplat
 Download **Silvercellar-2.2.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
 
 <details>
-<summary><strong>View all 53 stocks at a single exposure</strong></summary>
+<summary><strong>View all 55 stocks at a single exposure</strong></summary>
 
-![Contact sheet of all 53 developments of Hamburg](docs/gallery/sheet.jpg)
+![Contact sheet of all 55 developments of Hamburg](docs/gallery/sheet.jpg)
 
-[42 fitted profiles, seven estimates and four artistic interpretations](docs/STOCKS.md). The stock browser shows the evidence behind each entry.
+[42 fitted profiles, seven estimates and six artistic interpretations](docs/STOCKS.md). The stock browser shows the evidence behind each entry.
 
 </details>
 

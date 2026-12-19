@@ -531,15 +531,35 @@
       "wrongState": 0,
       "logH": 1.7881393432617188e-7,
       "density": 3.725290298461914e-8
+    },
+    {
+      "stock": "Arc 640T",
+      "sites": 145,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 1.1920928955078125e-7
+    },
+    {
+      "stock": "Ember 640T",
+      "sites": 186,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 5.960464477539063e-8
     }
   ],
   "sums": {
-    "sites": 16146,
+    "sites": 16477,
     "missing": 0,
     "wrongState": 0,
     "peak": 0,
     "mae": 0,
     "logH": 2.980232238769531e-7,
-    "density": 1.043081283569336e-7
+    "density": 1.1920928955078125e-7
   }
 }

@@ -1,14 +1,29 @@
 # How Silvercellar models the film library
 
-The 53 entries have stable numeric IDs. The first six retain their original tables, in the same order. The [catalog](../silvercellar/stocks.py) records the evidence label, ISO or working exposure index, process, discontinuation flag, numeric table, and provenance for every entry.
+The 55 entries have stable numeric IDs. The first six retain their original tables, in the same order. The [catalog](../silvercellar/stocks.py) records the evidence label, ISO or working exposure index, process, discontinuation flag, numeric table, and provenance for every entry.
 
 | Evidence in the browser | Count | What it means |
 |---|---:|---|
 | Fitted | 42 | Each has its own numerical exposure–density characterization and spectral response. This includes two fits to previously modeled profiles. |
 | Estimated | 7 | Four have uncertain historical data. Three use a related cinema stock as an approximation. |
-| Artistic | 4 | Two original 640T variants, one false-color adaptation, and one infrared interpretation. |
+| Artistic | 6 | Four original 640T variants, one false-color adaptation, and one infrared interpretation. |
 
 Open [the local film gallery](gallery/library.html) from the source or extracted Gallery ZIP to filter the proof photographs by maker, category and evidence. Select two frames for an A/B comparison. [Reproduction and viewing notes](gallery.md#compare-films)
+
+## Arc and Ember 640T
+
+Both start with the 5219 tungsten negative tables. EI 640 is a creative working index. **Arc** (ID 53) gives intense lights a wide blue fringe, carries cyan into the midtones and lets the brightest cores approach white. **Ember** (ID 54) softens hard edges, spreads more red light into the surrounding shadows and rolls copper tones toward ivory. [Compare the prints](../README.md#two-films-after-dark).
+
+The [renderer](../silvercellar/physical/renderer.cu) adds diffusion in quadrature with the stock's scatter widths. A narrow return acts on the layer exposures. A second, broader return acts only on exposure above 1.85 in internal linear units. Both precede the density curves. **Halation** controls both returns. The density fluctuations taper smoothly near the base over 0.19 density units in both the image and Strata.
+
+| Artistic setting | Arc | Ember |
+| --- | ---: | ---: |
+| Site spacing (µm) | 4.65 | 4.05 |
+| Additional diffusion σ (µm) | 16 | 34 |
+| Narrow return σ (µm) | 92 | 83 |
+| Bright return σ by R / G / B record (µm) | 195 / 395 / 520 | 295 / 180 / 125 |
+
+These values describe Silvercellar's model. The visual references were one pair of differently framed exposures per look. [PetaPixel's account of AaronFilm](https://petapixel.com/2026/12/15/this-film-loving-iphone-camera-app-simulates-14-7-billion-silver-halide-crystals/) describes Liminal's tungsten response and strong halation, and Impossible's hypothetical reversal of film properties. The [app listing](https://apps.apple.com/us/app/aaronfilm/id6834455803) describes RAW capture. We found no published response curves for these two looks. An already processed photograph can have a different white balance, tone curve and highlight detail. The comparisons guide artistic choices and cannot establish physical accuracy or an exact match.
 
 ## Where the numbers come from
 

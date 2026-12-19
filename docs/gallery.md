@@ -4,7 +4,9 @@
 
 ## Compare films
 
-Choose **Browse 53 individual proofs** below the contact sheet or open [library.html](gallery/library.html) locally. Filter by maker, stock family or evidence, then choose two cards. The first selection stays active when changing filters. Use the two menus above the comparison to switch stock independently. Click a photograph for its 1280 px proof, or press Escape to return to the library. Each proof uses the same 35 mm gate, meter reading and seed. The printed speed is the catalog exposure index.
+Choose **Browse 55 individual proofs** below the contact sheet or open [library.html](gallery/library.html) locally. Filter by maker, stock family or evidence, then choose two cards. The first selection stays active when changing filters. Use the two menus above the comparison to switch stock independently. Click a photograph for its 1280 px proof, or press Escape to return to the library. Each proof uses the same 35 mm gate, meter reading and seed. The printed speed is the catalog exposure index.
+
+The [Arc](gallery/arc-print.jpg) and [Ember](gallery/ember-print.jpg) prints use the same [Hansaplatz frame](gallery/night-source.jpg). The stock gallery script renders both with the default settings and seed 212067. Look at the sky around the streetlamp and the light reflected on the paving. The original Windows 2.2.0 gallery contains 53 proofs and predates this pair.
 
 ## The photographs
 

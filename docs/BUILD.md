@@ -22,7 +22,7 @@ $py = '.\.venv\Scripts\python.exe'
 
 ## Regenerate profiles when source data or the model changes
 
-The checkout includes fitted data for 53 stock choices, including named donor adaptations and creative looks. Building the app uses these files directly. Regeneration uses the full development environment, pinned [spektrafilm](https://github.com/andreavolpato/spektrafilm/tree/3bb2c2d2801ff68b92019cf1dbcbb133d60832bc), [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut/tree/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c), Colour, SciPy and PyMuPDF.
+The checkout includes the data for 55 stock choices, including named donor adaptations and creative looks. Building the app uses these files directly. Regeneration uses the full development environment, pinned [spektrafilm](https://github.com/andreavolpato/spektrafilm/tree/3bb2c2d2801ff68b92019cf1dbcbb133d60832bc), [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut/tree/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c), Colour, SciPy and PyMuPDF.
 
 ~~~powershell
 $py = '.\.venv\Scripts\python.exe'
