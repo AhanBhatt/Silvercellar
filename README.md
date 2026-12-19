@@ -31,7 +31,7 @@ In the Hamburg photograph, look at the fading light on the windows. In Hansaplat
 | Geranium | [Sony DSLR-A500](docs/gallery/flowers-source.jpg) | [Gold 200 on paper](docs/gallery/flowers-film.jpg) |
 | Lakeside | [iPhone ProRAW](docs/gallery/lake-source.jpg) | [Silver 400](docs/gallery/lake-film.jpg) |
 
-Download **Silvercellar-2.0.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) and open `index.html` to slide between the photographs offline. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
+Download **Silvercellar-2.0.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
 
 <details>
 <summary><strong>View all 53 stocks at a single exposure</strong></summary>

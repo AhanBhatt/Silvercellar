@@ -2,6 +2,10 @@
 
 [Open the comparison page from a local copy](gallery/index.html) or extract the Gallery ZIP and open **index.html** in your browser. The page uses local images and works offline. Move the divider with a finger, mouse or arrow keys. The two links under the photograph open the full-size JPEGs.
 
+## Compare films
+
+Choose **Browse 53 individual proofs** below the contact sheet or open [library.html](gallery/library.html) locally. Filter by maker, stock family or evidence, then choose two cards. The first selection stays active when changing filters. Use the two menus above the comparison to switch stock independently. Click a photograph for its 1280 px proof, or press Escape to return to the library. Each proof uses the same 35 mm gate, meter reading and seed. The printed speed is the catalog exposure index.
+
 ## The photographs
 
 The [source inventory](../scripts/photos.json) records the download URL, version, license, camera and SHA-256 of each original. The camera files come from [raw.pixls.us](https://raw.pixls.us/) under CC0. Greg Zaal made [Hansaplatz](https://polyhaven.com/a/hansaplatz) and Andreas Mischok made [Urban Street 02](https://polyhaven.com/a/urban_street_02) for Poly Haven, also CC0. Silvercellar projects the panoramas into rectilinear views for its desktop samples. The Urban Street sample appears in the roll.
@@ -30,6 +34,7 @@ Run in the [locked Windows development environment](BUILD.md) from the source ro
 ```powershell
 .venv/Scripts/python.exe scripts/fetch_photos.py --raw --demos
 .venv/Scripts/python.exe -m scripts.gallery
+.venv/Scripts/python.exe -m scripts.stock_gallery
 .venv/Scripts/python.exe -m scripts.record
 .venv/Scripts/python.exe -m scripts.motion_gallery
 .venv/Scripts/python.exe -m scripts.plates

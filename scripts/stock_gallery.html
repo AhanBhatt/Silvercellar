@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Silvercellar · Film library</title>
+<style>
+*{box-sizing:border-box}
+body,dialog{color:#f5eddc;background:#121210;font:16px/1.5 'Segoe UI',sans-serif}
+body{max-width:1560px;margin:auto;padding:clamp(16px,3vw,46px)}
+header,.row,.filters{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid #4b473f}header a{font:31px/1.3 Georgia,serif;color:inherit;text-decoration:none;letter-spacing:-1px}
+h1{font:clamp(30px,4vw,56px)/1.15 Georgia,serif;letter-spacing:-1px;margin:30px 0 8px}
+small,label,output{color:#ffb576;font:14px/1.4 Consolas,monospace;letter-spacing:.6px}
+a,button,select{cursor:pointer}a{color:#ffb576;text-underline-offset:4px}
+p{color:#c5bfb3;max-width:88ch;margin-top:8px}
+button,input,select{font:inherit;padding:9px 12px;color:inherit;background:#201f1d;border-radius:5px;border:1px solid #504d45;max-width:100%}
+select,input{color:#fcf2df;width:100%;font:16px/1.35 'Segoe UI',sans-serif;margin-top:6px}
+button:hover{border-color:#ffb576}
+:focus-visible{outline:2px solid #ffb576;outline-offset:3px}
+.filters{align-items:end;justify-content:start;gap:12px;margin:24px 0}
+label{flex:1 1 175px;min-width:0}label:first-child{flex-grow:1.4}
+.primary{color:#181612;background:#ffb576;border-color:#ffb576;font-weight:600}
+main,.pair{display:grid;gap:24px 18px}
+main{margin-top:22px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.card{padding:0;text-align:left;background:#1b1b19;overflow:hidden;position:relative}
+.card[aria-pressed=true]{border-color:#eda95e;box-shadow:0 0 0 2px #eda95e}
+.card img{aspect-ratio:3900/2613;object-fit:cover}
+img{width:100%;display:block}
+.card div{padding:12px 16px 16px}
+.card span{position:absolute;left:10px;top:10px;border-radius:4px;padding:4px 8px;background:#11110fe8;color:#ffe2b3;font:14px Consolas,monospace}
+.card strong,h2{display:block;font:25px/1.3 Georgia,serif;margin:2px 0 6px}
+.card small{display:block;font-size:13px;letter-spacing:0}
+output{display:block;margin:15px 0}
+dialog{width:min(96vw,1900px);max-width:96vw;padding:20px;border-radius:12px;border:1px solid #5b5449}
+dialog::backdrop{background:#0a0a09e8}
+.pair{margin-top:22px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair select{margin-bottom:16px}
+.pair img{margin-bottom:16px}
+footer{border-top:1px solid #4b473f;margin-top:36px;padding:18px 0}
+#empty{margin:22px 0}
+@media(max-width:680px){.pair{grid-template-columns:1fr}label{flex-basis:43%}dialog{padding:12px}.row{gap:8px}.pair img{max-height:33vh;object-fit:contain;background:#0c0c0b}}
+</style>
+<header><a href="index.html">Silver<em>cellar</em></a><small>FILM LIBRARY &nbsp; / &nbsp; VOL. 02</small></header>
+<h1>One frame, {{stock_count}} developments</h1>
+<p>Every proof uses the same Hamburg photograph, meter reading and 35 mm gate. Choose any two photographs to see them side by side. Each label describes the source of the stock model.</p>
+<div class="filters">
+<label>SEARCH<input id="query" placeholder="Name or process" type="search"></label>
+<label>MAKER<select id="brand"><option value="">All makers</option></select></label>
+<label>TYPE<select id="category"><option value="">All types</option></select></label>
+<label>EVIDENCE<select id="evidence"><option value="">All sources</option></select></label>
+<button id="reset">Reset</button>
+</div>
+<div class="row"><output aria-live="polite" id="count"></output><button id="compare" class="primary">Compare A / B</button></div>
+<main></main>
+<p hidden id="empty">There are no matching stocks. Try a different search or reset the filters.</p>
+<footer><a href="index.html">Back to printing notes</a>
+<p>Fitted stocks use individual response data. Estimated stocks have uncertain data or share a related emulsion. Artistic looks include creative departures from the source. These images show simulated developments. Source photograph from raw.pixls.us, CC0.</p></footer>
+<dialog aria-label="Compare two developments">
+<div class="row"><small>HAMBURG &nbsp; / &nbsp; 35 MM</small><button id="close">Close</button></div>
+<div class="pair"></div>
+</dialog>
+<script>
+const films=/* STOCK_DATA */;
+const q=s=>document.querySelector(s), dlg=q('dialog'), fields=['brand','category','evidence'];
+const el=(tag,label='')=>Object.assign(document.createElement(tag),{textContent:label});
+let first=null, second=null;
+function options(select,keys){for(const value of keys)select.add(new Option(value,value))}
+for(const key of fields)options(q('#'+key),[...new Set(films.map(f=>f[key]))].sort());
+function name(f){return f.brand+' · '+f.name}
+function display(){
+ const term=q('#query').value.trim().toLowerCase();
+ const matches=films.filter(f=>fields.every(key=>!q('#'+key).value||f[key]===q('#'+key).value)&&[name(f),f.iso,f.process,f.description].join(' ').toLowerCase().includes(term));
+ q('main').replaceChildren();
+ q('#empty').hidden=matches.length!==0;
+ q('#count').textContent=matches.length+' / '+films.length+' films'+(first?'    ·    A   '+name(first)+'    /    Choose B':'');
+ for(const film of matches){
+  const button=el('button'),img=el('img'),meta=el('div');
+  button.className='card'; button.setAttribute('aria-pressed',String(film===first));
+  img.src=film.file;img.alt='Hamburg on '+name(film);img.loading='lazy';
+  const caption=el('small',film.brand+'    /    '+film.category);caption.style.color=film.color;
+  meta.append(caption,el('strong',film.name),el('small',film.process+'    ·    '+film.evidence));
+  button.append(img,el('span',(film===first?'A   /   ':'')+film.n),meta);
+  button.onclick=()=>{
+    if(!first||first===film){
+      first=first===film?null:film;display();
+      q('main').children[matches.indexOf(film)].focus({preventScroll:true});
+    }else{second=film;compare()}
+  };
+  q('main').append(button);
+ }
+ q('#compare').disabled=!matches.length;
+ return matches;
+}
+function compare(){
+ const matches=display();
+ const left=first||matches[0];
+ const right=second||matches.find(f=>f!==left)||films.find(f=>f!==left);
+ q('.pair').replaceChildren();
+ for(const [i,f] of [left,right].entries()){
+  const panel=el('section'),sel=el('select'),photo=el('img'),link=el('a'),title=el('h2'),meta=el('small'),desc=el('p');
+  link.append(photo);
+  sel.setAttribute('aria-label','Development '+(i?'B':'A'));
+  for(const movie of films)sel.add(new Option(movie.n+'   '+name(movie),movie.n));
+  sel.value=f.n;
+  sel.onchange=()=>{
+    const stock=films[sel.selectedIndex];
+    link.href=photo.src=stock.file;
+    photo.alt=title.textContent=name(stock);
+    meta.textContent='EI '+stock.iso+'    /    '+stock.process+'    /    '+stock.evidence+(stock.retired?'    /    Discontinued':'');
+    desc.textContent=stock.description;
+  };
+  sel.onchange();panel.append(sel,link,title,meta,desc);q('.pair').append(panel);
+ }
+ dlg.showModal();
+}
+q('#query').oninput=display;
+for(const key of fields)q('#'+key).onchange=display;
+q('#reset').onclick=()=>{for(const k of [...fields,'query'])q('#'+k).value='';first=second=null;display()};
+q('#compare').onclick=compare;
+q('#close').onclick=()=>dlg.close();
+dlg.onclose=()=>{first=second=null;display();q('#compare').focus({preventScroll:true})};
+display();
+</script>
+</html>

@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Silvercellar · Film library</title>
+<style>
+*{box-sizing:border-box}
+body,dialog{color:#f5eddc;background:#121210;font:16px/1.5 'Segoe UI',sans-serif}
+body{max-width:1560px;margin:auto;padding:clamp(16px,3vw,46px)}
+header,.row,.filters{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid #4b473f}header a{font:31px/1.3 Georgia,serif;color:inherit;text-decoration:none;letter-spacing:-1px}
+h1{font:clamp(30px,4vw,56px)/1.15 Georgia,serif;letter-spacing:-1px;margin:30px 0 8px}
+small,label,output{color:#ffb576;font:14px/1.4 Consolas,monospace;letter-spacing:.6px}
+a,button,select{cursor:pointer}a{color:#ffb576;text-underline-offset:4px}
+p{color:#c5bfb3;max-width:88ch;margin-top:8px}
+button,input,select{font:inherit;padding:9px 12px;color:inherit;background:#201f1d;border-radius:5px;border:1px solid #504d45;max-width:100%}
+select,input{color:#fcf2df;width:100%;font:16px/1.35 'Segoe UI',sans-serif;margin-top:6px}
+button:hover{border-color:#ffb576}
+:focus-visible{outline:2px solid #ffb576;outline-offset:3px}
+.filters{align-items:end;justify-content:start;gap:12px;margin:24px 0}
+label{flex:1 1 175px;min-width:0}label:first-child{flex-grow:1.4}
+.primary{color:#181612;background:#ffb576;border-color:#ffb576;font-weight:600}
+main,.pair{display:grid;gap:24px 18px}
+main{margin-top:22px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.card{padding:0;text-align:left;background:#1b1b19;overflow:hidden;position:relative}
+.card[aria-pressed=true]{border-color:#eda95e;box-shadow:0 0 0 2px #eda95e}
+.card img{aspect-ratio:3900/2613;object-fit:cover}
+img{width:100%;display:block}
+.card div{padding:12px 16px 16px}
+.card span{position:absolute;left:10px;top:10px;border-radius:4px;padding:4px 8px;background:#11110fe8;color:#ffe2b3;font:14px Consolas,monospace}
+.card strong,h2{display:block;font:25px/1.3 Georgia,serif;margin:2px 0 6px}
+.card small{display:block;font-size:13px;letter-spacing:0}
+output{display:block;margin:15px 0}
+dialog{width:min(96vw,1900px);max-width:96vw;padding:20px;border-radius:12px;border:1px solid #5b5449}
+dialog::backdrop{background:#0a0a09e8}
+.pair{margin-top:22px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair select{margin-bottom:16px}
+.pair img{margin-bottom:16px}
+footer{border-top:1px solid #4b473f;margin-top:36px;padding:18px 0}
+#empty{margin:22px 0}
+@media(max-width:680px){.pair{grid-template-columns:1fr}label{flex-basis:43%}dialog{padding:12px}.row{gap:8px}.pair img{max-height:33vh;object-fit:contain;background:#0c0c0b}}
+</style>
+<header><a href="index.html">Silver<em>cellar</em></a><small>FILM LIBRARY &nbsp; / &nbsp; VOL. 02</small></header>
+<h1>One frame, 53 developments</h1>
+<p>Every proof uses the same Hamburg photograph, meter reading and 35 mm gate. Choose any two photographs to see them side by side. Each label describes the source of the stock model.</p>
+<div class="filters">
+<label>SEARCH<input id="query" placeholder="Name or process" type="search"></label>
+<label>MAKER<select id="brand"><option value="">All makers</option></select></label>
+<label>TYPE<select id="category"><option value="">All types</option></select></label>
+<label>EVIDENCE<select id="evidence"><option value="">All sources</option></select></label>
+<button id="reset">Reset</button>
+</div>
+<div class="row"><output aria-live="polite" id="count"></output><button id="compare" class="primary">Compare A / B</button></div>
+<main></main>
+<p hidden id="empty">There are no matching stocks. Try a different search or reset the filters.</p>
+<footer><a href="index.html">Back to printing notes</a>
+<p>Fitted stocks use individual response data. Estimated stocks have uncertain data or share a related emulsion. Artistic looks include creative departures from the source. These images show simulated developments. Source photograph from raw.pixls.us, CC0.</p></footer>
+<dialog aria-label="Compare two developments">
+<div class="row"><small>HAMBURG &nbsp; / &nbsp; 35 MM</small><button id="close">Close</button></div>
+<div class="pair"></div>
+</dialog>
+<script>
+const films=[
+ {
+  "n": "01",
+  "file": "proofs/01-night.jpg",
+  "brand": "Silvercellar",
+  "name": "Night 640T",
+  "category": "Experimental",
+  "evidence": "Artistic",
+  "process": "Creative",
+  "iso": 640,
+  "description": "Reduced anti-halation and a second warm reflection around bright lights.",
+  "retired": false,
+  "color": "#f8a458"
+ },
+ {
+  "n": "02",
+  "file": "proofs/02-chrome.jpg",
+  "brand": "Silvercellar",
+  "name": "Chrome 640T",
+  "category": "Experimental",
+  "evidence": "Artistic",
+  "process": "Creative",
+  "iso": 640,
+  "description": "Cool shadows and a steeper scan curve on the night emulsion.",
+  "retired": false,
+  "color": "#88bbe0"
+ },
+ {
+  "n": "03",
+  "file": "proofs/03-5219.jpg",
+  "brand": "Kodak",
+  "name": "Tungsten 500T",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 500,
+  "description": "VISION3 5219 at 3200 K. Standard backing and a long highlight shoulder.",
+  "retired": false,
+  "color": "#e88265"
+ },
+ {
+  "n": "04",
+  "file": "proofs/04-5203.jpg",
+  "brand": "Kodak",
+  "name": "Daylight 50D",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 50,
+  "description": "VISION3 5203 balanced for daylight with fine, low-variance grain.",
+  "retired": false,
+  "color": "#f3d368"
+ },
+ {
+  "n": "05",
+  "file": "proofs/05-portra.jpg",
+  "brand": "Kodak",
+  "name": "Portrait 400",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 400,
+  "description": "Portra 400 with a Portra Endura paper option.",
+  "retired": false,
+  "color": "#edaba5"
+ },
+ {
+  "n": "06",
+  "file": "proofs/06-hp5.jpg",
+  "brand": "Ilford",
+  "name": "Silver 400",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "ILFOTEC HC",
+  "iso": 400,
+  "description": "HP5 Plus, developed 6½ min at 20 °C in 1+31 dilution.",
+  "retired": false,
+  "color": "#d6d6d4"
+ },
+ {
+  "n": "07",
+  "file": "proofs/07-portra160.jpg",
+  "brand": "Kodak",
+  "name": "Portra 160",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 160,
+  "description": "A fine-grained daylight portrait negative with restrained contrast.",
+  "retired": false,
+  "color": "#eca884"
+ },
+ {
+  "n": "08",
+  "file": "proofs/08-portra800.jpg",
+  "brand": "Kodak",
+  "name": "Portra 800",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 800,
+  "description": "Fast daylight portrait emulsion with a more visible grain structure.",
+  "retired": false,
+  "color": "#cb829a"
+ },
+ {
+  "n": "09",
+  "file": "proofs/09-gold.jpg",
+  "brand": "Kodak",
+  "name": "Gold 200",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 200,
+  "description": "Daylight consumer negative with warm color and a broad toe.",
+  "retired": false,
+  "color": "#f4be56"
+ },
+ {
+  "n": "10",
+  "file": "proofs/10-ektar.jpg",
+  "brand": "Kodak",
+  "name": "Ektar 100",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 100,
+  "description": "Low-grain color negative for detailed, saturated daylight scenes.",
+  "retired": false,
+  "color": "#ec7e72"
+ },
+ {
+  "n": "11",
+  "file": "proofs/11-ultra.jpg",
+  "brand": "Kodak",
+  "name": "UltraMax 400",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 400,
+  "description": "Faster consumer negative, with distinct red and blue layer responses.",
+  "retired": false,
+  "color": "#91c4ef"
+ },
+ {
+  "n": "12",
+  "file": "proofs/12-5213.jpg",
+  "brand": "Kodak",
+  "name": "VISION3 200T",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 200,
+  "description": "5213 tungsten motion-picture negative, balanced to 3200 K.",
+  "retired": false,
+  "color": "#ce8ab7"
+ },
+ {
+  "n": "13",
+  "file": "proofs/13-5207.jpg",
+  "brand": "Kodak",
+  "name": "VISION3 250D",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 250,
+  "description": "5207 daylight motion-picture negative with broad exposure latitude.",
+  "retired": false,
+  "color": "#8cbcda"
+ },
+ {
+  "n": "14",
+  "file": "proofs/14-5206.jpg",
+  "brand": "Kodak",
+  "name": "Verita 200D",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 200,
+  "description": "5206 daylight cinema negative with a distinct layer separation.",
+  "retired": false,
+  "color": "#8cb3c7"
+ },
+ {
+  "n": "15",
+  "file": "proofs/15-c200.jpg",
+  "brand": "Fujifilm",
+  "name": "C200",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 200,
+  "description": "Daylight negative with a traditional green-sensitive layer.",
+  "retired": true,
+  "color": "#6adbaa"
+ },
+ {
+  "n": "16",
+  "file": "proofs/16-400h.jpg",
+  "brand": "Fujifilm",
+  "name": "Pro 400H",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 400,
+  "description": "Professional daylight portrait stock with a soft highlight transition.",
+  "retired": true,
+  "color": "#9ed0ba"
+ },
+ {
+  "n": "17",
+  "file": "proofs/17-xtra.jpg",
+  "brand": "Fujifilm",
+  "name": "Superia X-TRA 400",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 400,
+  "description": "Fast daylight stock with broad sensitivity in mixed lighting.",
+  "retired": true,
+  "color": "#72b187"
+ },
+ {
+  "n": "18",
+  "file": "proofs/18-provia.jpg",
+  "brand": "Fujifilm",
+  "name": "Provia 100F",
+  "category": "Reversal",
+  "evidence": "Fitted",
+  "process": "E-6",
+  "iso": 100,
+  "description": "Daylight transparency with fine grain and near-neutral projection.",
+  "retired": false,
+  "color": "#91c4ef"
+ },
+ {
+  "n": "19",
+  "file": "proofs/19-velvia100.jpg",
+  "brand": "Fujifilm",
+  "name": "Velvia 100",
+  "category": "Reversal",
+  "evidence": "Fitted",
+  "process": "E-6",
+  "iso": 100,
+  "description": "High-saturation daylight reversal. A narrow exposure range rewards metering.",
+  "retired": false,
+  "color": "#c890cb"
+ },
+ {
+  "n": "20",
+  "file": "proofs/20-e100.jpg",
+  "brand": "Kodak",
+  "name": "Ektachrome E100",
+  "category": "Reversal",
+  "evidence": "Fitted",
+  "process": "E-6",
+  "iso": 100,
+  "description": "Daylight transparency with a clean base and a steep descending density curve.",
+  "retired": false,
+  "color": "#79aacc"
+ },
+ {
+  "n": "21",
+  "file": "proofs/21-k64.jpg",
+  "brand": "Kodak",
+  "name": "Kodachrome 64",
+  "category": "Reversal",
+  "evidence": "Fitted",
+  "process": "K-14",
+  "iso": 64,
+  "description": "Historical reversal film. Projection is modeled from the developed dyes.",
+  "retired": true,
+  "color": "#f17657"
+ },
+ {
+  "n": "22",
+  "file": "proofs/22-trix.jpg",
+  "brand": "Kodak",
+  "name": "Tri-X 400",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "B&W",
+  "iso": 400,
+  "description": "Classic panchromatic negative using the six-minute characteristic curve.",
+  "retired": false,
+  "color": "#d7d6d1"
+ },
+ {
+  "n": "23",
+  "file": "proofs/23-5222.jpg",
+  "brand": "Kodak",
+  "name": "Double-X 5222",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "B&W",
+  "iso": 250,
+  "description": "Panchromatic cinema stock rated for daylight, six-minute development.",
+  "retired": false,
+  "color": "#bfc7ce"
+ },
+ {
+  "n": "24",
+  "file": "proofs/24-vista.jpg",
+  "brand": "Agfa",
+  "name": "Vista 100",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 100,
+  "description": "Early-2000s daylight negative with its own spectral sensitivity and mask.",
+  "retired": true,
+  "color": "#f17c5a"
+ },
+ {
+  "n": "25",
+  "file": "proofs/25-eterna.jpg",
+  "brand": "Fujifilm",
+  "name": "Eterna 500",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 500,
+  "description": "Tungsten cinema stock designed for subdued contrast in low light.",
+  "retired": true,
+  "color": "#77c4bb"
+ },
+ {
+  "n": "26",
+  "file": "proofs/26-vivid.jpg",
+  "brand": "Fujifilm",
+  "name": "Eterna Vivid 500",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 500,
+  "description": "A separate 500T cinema emulsion with a more pronounced color response.",
+  "retired": true,
+  "color": "#df95c9"
+ },
+ {
+  "n": "27",
+  "file": "proofs/27-natura.jpg",
+  "brand": "Fujifilm",
+  "name": "Natura 1600",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 1600,
+  "description": "Very fast daylight negative with generous shadow sensitivity.",
+  "retired": true,
+  "color": "#95bfe3"
+ },
+ {
+  "n": "28",
+  "file": "proofs/28-160c.jpg",
+  "brand": "Fujifilm",
+  "name": "Pro 160C",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 160,
+  "description": "The higher contrast member of the professional 160 family.",
+  "retired": true,
+  "color": "#74b7b5"
+ },
+ {
+  "n": "29",
+  "file": "proofs/29-160s.jpg",
+  "brand": "Fujifilm",
+  "name": "Pro 160S",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 160,
+  "description": "A softer portrait emulsion with a longer tonal transition.",
+  "retired": true,
+  "color": "#a8cabb"
+ },
+ {
+  "n": "30",
+  "file": "proofs/30-reala.jpg",
+  "brand": "Fujifilm",
+  "name": "Superia Reala 100",
+  "category": "Color negative",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 100,
+  "description": "Fine-grain daylight negative from the Reala family.",
+  "retired": true,
+  "color": "#72c783"
+ },
+ {
+  "n": "31",
+  "file": "proofs/31-5247.jpg",
+  "brand": "Kodak",
+  "name": "Eastman 5247",
+  "category": "Historical",
+  "evidence": "Estimated",
+  "process": "ECN",
+  "iso": 16,
+  "description": "1950-era masked color negative. Surviving curve data is uncertain.",
+  "retired": true,
+  "color": "#dfb973"
+ },
+ {
+  "n": "32",
+  "file": "proofs/32-5247ii.jpg",
+  "brand": "Kodak",
+  "name": "Eastman 5247 II",
+  "category": "Historical",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 100,
+  "description": "1974-generation cinema negative reconstructed from vintage charts.",
+  "retired": true,
+  "color": "#ce986a"
+ },
+ {
+  "n": "33",
+  "file": "proofs/33-5248.jpg",
+  "brand": "Kodak",
+  "name": "Eastman 5248",
+  "category": "Historical",
+  "evidence": "Estimated",
+  "process": "ECN",
+  "iso": 25,
+  "description": "1952-era cinema negative. Spectral density is an archival estimate.",
+  "retired": true,
+  "color": "#e3c58e"
+ },
+ {
+  "n": "34",
+  "file": "proofs/34-5250.jpg",
+  "brand": "Kodak",
+  "name": "Eastman 5250",
+  "category": "Historical",
+  "evidence": "Estimated",
+  "process": "ECN",
+  "iso": 50,
+  "description": "Late-1950s motion-picture negative, with uncertain original calibration.",
+  "retired": true,
+  "color": "#e7a976"
+ },
+ {
+  "n": "35",
+  "file": "proofs/35-5277.jpg",
+  "brand": "Kodak",
+  "name": "Vision 320T",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 320,
+  "description": "5277 low-contrast negative balanced for tungsten lighting.",
+  "retired": true,
+  "color": "#9bb0df"
+ },
+ {
+  "n": "36",
+  "file": "proofs/36-5293.jpg",
+  "brand": "Kodak",
+  "name": "Eastman 5293",
+  "category": "Historical",
+  "evidence": "Estimated",
+  "process": "ECN-2",
+  "iso": 200,
+  "description": "An archival interpretation of the tungsten 5293 sensitometric data.",
+  "retired": true,
+  "color": "#dca799"
+ },
+ {
+  "n": "37",
+  "file": "proofs/37-exr.jpg",
+  "brand": "Kodak",
+  "name": "EXR 100T 5248",
+  "category": "Historical",
+  "evidence": "Fitted",
+  "process": "ECN-2",
+  "iso": 100,
+  "description": "1990-generation EXR tungsten stock, distinct from the earlier 5248.",
+  "retired": true,
+  "color": "#f5bc84"
+ },
+ {
+  "n": "38",
+  "file": "proofs/38-aero.jpg",
+  "brand": "Kodak",
+  "name": "Aerocolor IV 2460",
+  "category": "Experimental",
+  "evidence": "Fitted",
+  "process": "Aerial",
+  "iso": 125,
+  "description": "Aerial negative with specialized red sensitivity. Speed is an exposure index.",
+  "retired": false,
+  "color": "#98ccd5"
+ },
+ {
+  "n": "39",
+  "file": "proofs/39-vericolor.jpg",
+  "brand": "Kodak",
+  "name": "Vericolor III",
+  "category": "Historical",
+  "evidence": "Fitted",
+  "process": "C-41",
+  "iso": 160,
+  "description": "Professional portrait negative from the 1980s.",
+  "retired": true,
+  "color": "#f0a196"
+ },
+ {
+  "n": "40",
+  "file": "proofs/40-fp100.jpg",
+  "brand": "Fujifilm",
+  "name": "FP-100C",
+  "category": "Instant",
+  "evidence": "Fitted",
+  "process": "Peel-apart",
+  "iso": 100,
+  "description": "A daylight peel-apart color print with reflective highlights.",
+  "retired": true,
+  "color": "#a0ceb4"
+ },
+ {
+  "n": "41",
+  "file": "proofs/41-instax.jpg",
+  "brand": "Fujifilm",
+  "name": "Instax Color",
+  "category": "Instant",
+  "evidence": "Fitted",
+  "process": "Integral",
+  "iso": 800,
+  "description": "Integral instant color print with a short highlight scale.",
+  "retired": false,
+  "color": "#96d3cc"
+ },
+ {
+  "n": "42",
+  "file": "proofs/42-velvia50.jpg",
+  "brand": "Fujifilm",
+  "name": "Velvia 50",
+  "category": "Reversal",
+  "evidence": "Fitted",
+  "process": "E-6",
+  "iso": 50,
+  "description": "Slow daylight slide film with high chromatic separation.",
+  "retired": false,
+  "color": "#df86b3"
+ },
+ {
+  "n": "43",
+  "file": "proofs/43-infrared.jpg",
+  "brand": "Kodak",
+  "name": "Aerochrome III",
+  "category": "Experimental",
+  "evidence": "Artistic",
+  "process": "Infrared",
+  "iso": 40,
+  "description": "1443 false-color reversal. Infrared reflectance is inferred from visible green.",
+  "retired": true,
+  "color": "#ea7290"
+ },
+ {
+  "n": "44",
+  "file": "proofs/44-100d.jpg",
+  "brand": "Kodak",
+  "name": "Ektachrome 100D",
+  "category": "Cinema",
+  "evidence": "Fitted",
+  "process": "E-6",
+  "iso": 100,
+  "description": "Daylight motion-picture reversal, modeled as a projected transparency.",
+  "retired": false,
+  "color": "#79abda"
+ },
+ {
+  "n": "45",
+  "file": "proofs/45-spectra.jpg",
+  "brand": "Polaroid",
+  "name": "Spectra 640",
+  "category": "Instant",
+  "evidence": "Fitted",
+  "process": "Integral",
+  "iso": 640,
+  "description": "Spectra integral print, modeled from the 21 °C normal-development chart.",
+  "retired": false,
+  "color": "#eabb99"
+ },
+ {
+  "n": "46",
+  "file": "proofs/46-fp4.jpg",
+  "brand": "Ilford",
+  "name": "FP4 Plus",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "ILFOTEC HC",
+  "iso": 125,
+  "description": "Fine-grain silver negative, eight minutes at 20 °C in 1+31 dilution.",
+  "retired": false,
+  "color": "#b6c2d0"
+ },
+ {
+  "n": "47",
+  "file": "proofs/47-800t.jpg",
+  "brand": "CineStill",
+  "name": "800T",
+  "category": "Color negative",
+  "evidence": "Estimated",
+  "process": "C-41",
+  "iso": 800,
+  "description": "Tungsten stock with prominent highlight halation. Estimated from a cine negative.",
+  "retired": false,
+  "color": "#df6749"
+ },
+ {
+  "n": "48",
+  "file": "proofs/48-50d.jpg",
+  "brand": "CineStill",
+  "name": "50D",
+  "category": "Color negative",
+  "evidence": "Estimated",
+  "process": "C-41",
+  "iso": 50,
+  "description": "Very fine-grain daylight emulation with reduced backing protection.",
+  "retired": false,
+  "color": "#f0d667"
+ },
+ {
+  "n": "49",
+  "file": "proofs/49-400d.jpg",
+  "brand": "CineStill",
+  "name": "400D",
+  "category": "Color negative",
+  "evidence": "Estimated",
+  "process": "C-41",
+  "iso": 400,
+  "description": "Daylight negative with a wide usable exposure range and warm highlight spill.",
+  "retired": false,
+  "color": "#ec9a62"
+ },
+ {
+  "n": "50",
+  "file": "proofs/50-purple.jpg",
+  "brand": "Lomography",
+  "name": "LomoChrome Purple",
+  "category": "Experimental",
+  "evidence": "Artistic",
+  "process": "C-41",
+  "iso": 200,
+  "description": "False-color interpretation. Foliage turns violet through altered layer sensitivity.",
+  "retired": false,
+  "color": "#c389ef"
+ },
+ {
+  "n": "51",
+  "file": "proofs/51-delta100.jpg",
+  "brand": "Ilford",
+  "name": "Delta 100",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "ID-11",
+  "iso": 100,
+  "description": "Fine-grained silver negative. ID-11 development for 8½ minutes at 20 °C.",
+  "retired": false,
+  "color": "#9da4aa"
+ },
+ {
+  "n": "52",
+  "file": "proofs/52-delta400.jpg",
+  "brand": "Ilford",
+  "name": "Delta 400",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "ID-11",
+  "iso": 400,
+  "description": "Fast panchromatic negative. ID-11 development for 8 minutes at 24 °C.",
+  "retired": false,
+  "color": "#d0d2d5"
+ },
+ {
+  "n": "53",
+  "file": "proofs/53-panf.jpg",
+  "brand": "Ilford",
+  "name": "Pan F Plus",
+  "category": "Monochrome",
+  "evidence": "Fitted",
+  "process": "ILFOTEC HC",
+  "iso": 50,
+  "description": "Slow, fine-grain silver negative. Four minutes at 20 °C in 1+31 dilution.",
+  "retired": false,
+  "color": "#e4e6e9"
+ }
+];
+const q=s=>document.querySelector(s), dlg=q('dialog'), fields=['brand','category','evidence'];
+const el=(tag,label='')=>Object.assign(document.createElement(tag),{textContent:label});
+let first=null, second=null;
+function options(select,keys){for(const value of keys)select.add(new Option(value,value))}
+for(const key of fields)options(q('#'+key),[...new Set(films.map(f=>f[key]))].sort());
+function name(f){return f.brand+' · '+f.name}
+function display(){
+ const term=q('#query').value.trim().toLowerCase();
+ const matches=films.filter(f=>fields.every(key=>!q('#'+key).value||f[key]===q('#'+key).value)&&[name(f),f.iso,f.process,f.description].join(' ').toLowerCase().includes(term));
+ q('main').replaceChildren();
+ q('#empty').hidden=matches.length!==0;
+ q('#count').textContent=matches.length+' / '+films.length+' films'+(first?'    ·    A   '+name(first)+'    /    Choose B':'');
+ for(const film of matches){
+  const button=el('button'),img=el('img'),meta=el('div');
+  button.className='card'; button.setAttribute('aria-pressed',String(film===first));
+  img.src=film.file;img.alt='Hamburg on '+name(film);img.loading='lazy';
+  const caption=el('small',film.brand+'    /    '+film.category);caption.style.color=film.color;
+  meta.append(caption,el('strong',film.name),el('small',film.process+'    ·    '+film.evidence));
+  button.append(img,el('span',(film===first?'A   /   ':'')+film.n),meta);
+  button.onclick=()=>{
+    if(!first||first===film){
+      first=first===film?null:film;display();
+      q('main').children[matches.indexOf(film)].focus({preventScroll:true});
+    }else{second=film;compare()}
+  };
+  q('main').append(button);
+ }
+ q('#compare').disabled=!matches.length;
+ return matches;
+}
+function compare(){
+ const matches=display();
+ const left=first||matches[0];
+ const right=second||matches.find(f=>f!==left)||films.find(f=>f!==left);
+ q('.pair').replaceChildren();
+ for(const [i,f] of [left,right].entries()){
+  const panel=el('section'),sel=el('select'),photo=el('img'),link=el('a'),title=el('h2'),meta=el('small'),desc=el('p');
+  link.append(photo);
+  sel.setAttribute('aria-label','Development '+(i?'B':'A'));
+  for(const movie of films)sel.add(new Option(movie.n+'   '+name(movie),movie.n));
+  sel.value=f.n;
+  sel.onchange=()=>{
+    const stock=films[sel.selectedIndex];
+    link.href=photo.src=stock.file;
+    photo.alt=title.textContent=name(stock);
+    meta.textContent='EI '+stock.iso+'    /    '+stock.process+'    /    '+stock.evidence+(stock.retired?'    /    Discontinued':'');
+    desc.textContent=stock.description;
+  };
+  sel.onchange();panel.append(sel,link,title,meta,desc);q('.pair').append(panel);
+ }
+ dlg.showModal();
+}
+q('#query').oninput=display;
+for(const key of fields)q('#'+key).onchange=display;
+q('#reset').onclick=()=>{for(const k of [...fields,'query'])q('#'+k).value='';first=second=null;display()};
+q('#compare').onclick=compare;
+q('#close').onclick=()=>dlg.close();
+dlg.onclose=()=>{first=second=null;display();q('#compare').focus({preventScroll:true})};
+display();
+</script>
+</html>

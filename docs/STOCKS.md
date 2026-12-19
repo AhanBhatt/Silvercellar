@@ -8,6 +8,8 @@ The 53 entries have stable numeric IDs. The first six retain their original tabl
 | Estimated | 7 | Four have uncertain historical data. Three use a related cinema stock as an approximation. |
 | Artistic | 4 | Two original 640T variants, one false-color adaptation, and one infrared interpretation. |
 
+Open [the local film gallery](gallery/library.html) from the source or extracted Gallery ZIP to filter the proof photographs by maker, category and evidence. Select two frames for an A/B comparison. [Reproduction and viewing notes](gallery.md#compare-films)
+
 ## Where the numbers come from
 
 - For the first six see [the renderer documentation](ENGINE.md) and [the original data notice](../silvercellar/data/profiles/CHANGELOG.txt). The Night and Chrome variants use 5219 stock.

@@ -62,9 +62,9 @@ In **Microscope**, drag the image or click the small overview. Follow one highli
 Open **Virtual rolls…** from the main menu or right-click a thumbnail. Make copies first if you want to keep the previous developments side by side.
 
 1. All available versions start checked, including samples. Click **None** before selecting a smaller set. **All** and **None** affect visible rows. A lighting filter excludes hidden rows from saving, comparing and developing. Clear it with **All lighting** before **Save selection…** if the roll should span several groups. The saved name becomes an export choice.
-2. Inspect outliers and set individual **± EV** offsets. **Balance by group** nudges exposure and warmth toward each lighting group’s median. Turn it off to keep recipe values plus your offsets.
+2. Inspect outliers and set individual **± EV** offsets. **Balance by group** nudges exposure and warmth toward each lighting group’s median. The median includes all readable catalog versions in that lighting group, including unchecked photos and samples. Turn it off to keep recipe values plus your offsets.
 3. Assign recipes, the current development or starting stocks to **A**, **B** and **C**. **Match reference…** fills the selected column. **Compare 20** previews the first twenty available checked versions in view. Switch between **Fit all** and **Review**. Rebuild the comparison after changing recipes, offsets or selection.
-4. Pick a cell or use **Use A**, **Use B** or **Use C**. **Develop checked** replaces settings on **every visible, checked, available version**, including those beyond the first twenty. Frame seeds stay intact. Undo is per version. Export separately when ready.
+4. In **Review**, click a proof to select its column. **Fit all** opens automatically above six rows and displays the proofs without selecting them. Check **Use A**, **Use B** or **Use C** before applying. **Develop checked** replaces settings on **every visible, checked, available version**, including those beyond the first twenty. Frame seeds stay intact. Undo is per version. Export separately when ready.
 
 ![Virtual roll comparing three treatments across checked frames](gallery/roll.png)
 
@@ -85,7 +85,7 @@ For an existing negative scan, enable **Invert source negative**. This bypasses 
 1. Open **Local**, choose **Sky**, set exposure to −0.5 EV and click **Add**. Inspect the orange **Show selection** overlay. Drag on the image to draw a brush, gradient or radial mask if you prefer manual placement.
 2. To work on the positive, enable **Dodge / burn on print**. Positive EV lightens and negative EV darkens. Click **Update** after any changes to the selected mask. Inspect edges, then clear **Show selection**.
 3. Check **Histogram** or **RGB parade**. **Clipping** marks channels at or below zero in blue and at or above one in red. Values above one may still be useful in a floating-point file.
-4. Select **Soft proof…** and choose an ICC or ICM profile. Toggle back with **Clear proof**. Proofing affects this dialog’s preview only. Scopes use pre-proof values and the export keeps its own color encoding. Click **Apply** to keep your local edits.
+4. Select **Soft proof…** and choose an ICC or ICM profile. Toggle back with **Clear proof**. Proofing affects this dialog’s preview only. The histogram and parade use pre-proof sRGB display values. Clipping warnings follow the soft proof when it is enabled. Clear the proof to check the rendered preview before the proof transform. Export keeps its own color encoding. Click **Apply** to keep your local edits.
 
 ![Local adjustment with a sky selection on the studio preview](gallery/sky.png)
 
