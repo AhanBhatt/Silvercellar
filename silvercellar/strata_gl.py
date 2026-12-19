@@ -32,6 +32,7 @@ class _Scene:
     slab: float = 4.
     halide: bool = False
     cell: float = 0.
+    pixel_height: float = 0.  # CPU only, after Qt rounds the two axes separately
 
 
 _EMPTY = np.empty(0, dtype=GRAIN)
@@ -39,6 +40,13 @@ _MODES = {"grains": 0, "section": 1, "light": 2}
 
 
 _cpu_pool = ThreadPoolExecutor(2, thread_name_prefix="strata-raster")
+
+
+def _pixels(widget):
+    # Match Qt's qRound for the backing store. Python rounds .5 to even and
+    # can leave the outer row and column unpainted at 125% or 150% scaling.
+    size = widget.size() * widget.devicePixelRatioF()
+    return max(1, size.width()), max(1, size.height())
 
 
 class _Frames(QObject):
@@ -72,12 +80,12 @@ class _Frames(QObject):
 
     def key(self):
         w = self.parent()
-        ratio = w.devicePixelRatioF()
-        return w.revision, max(1,round(w.width()*ratio)), max(1,round(w.height()*ratio))
+        return w.revision, *_pixels(w)
 
-    def camera(self, width):
+    def camera(self, width, height):
         w = self.parent()
-        return replace(w.scene, pitch=w.scene.pitch * w.width() / width)
+        return replace(w.scene, pitch=w.scene.pitch * w.width() / width,
+                       pixel_height=w.scene.pitch * w.height() / height)
 
     def finish(self):
         if self.future is None or not self.future.done():
@@ -113,7 +121,7 @@ class _Frames(QObject):
         self.quick = current!=self.completed and width*height > 100_000
         self.stop.clear()
         self.running = current
-        self.future = _cpu_pool.submit(raster, self.camera(width), width, height,
+        self.future = _cpu_pool.submit(raster, self.camera(width, height), width, height,
                                        stop=self.stop, budget=85_000 if self.quick else 600_000)
         self.poll.start()
 
@@ -128,7 +136,7 @@ class _Frames(QObject):
             self.future.result()
             self.finish()
         if current!=self.completed or self.quick:
-            self.image = raster(self.camera(current[1]), *current[1:])
+            self.image = raster(self.camera(*current[1:]), *current[1:])
             self.completed = current
             self.fresh,self.quick = True,False
 
@@ -366,8 +374,7 @@ def _gl_widget_type():
         def render_view(self):
             gl = self.gpu
             w,h = self.width(),self.height()
-            scale = self.devicePixelRatioF()
-            output = round(w*scale),round(h*scale)
+            output = _pixels(self)
             # Keep two floating accumulation planes per pane under 128 MiB.
             factor = min(1.,(8_000_000/max(1,output[0]*output[1]))**.5)
             dims = max(1,int(output[0]*factor)),max(1,int(output[1]*factor))

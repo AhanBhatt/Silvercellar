@@ -277,3 +277,26 @@ def test_oblique_transport_framebuffer(surface):
     density = np.trapezoid(np.where((pos[2]>=8.7)&(pos[2]<=10.5), profile, 0.), t)
     green = 255.*(1.055*10.**(-density/2.4)-.055)
     np.testing.assert_allclose(pixel(surface), [255, green, 255], atol=2.)
+
+
+def test_fractional_scaling_covers_every_device_pixel(surface, app):
+    # At 150% Qt rounds 103 * 1.5 to 155, whereas Python round gives 154.
+    # At 125% the analogous case is a 106 pixel dimension.
+    for size in (103, 106):
+        surface.resize(size, size)
+        surface.present(None, CENTER, np.eye(3), .01, mode="light")
+        app.processEvents()
+        np.testing.assert_array_equal(snapshot(surface), 255)
+
+
+def test_narrow_viewport_keeps_film_y_at_fractional_dpi(surface, app):
+    surface.resize(27, 333)
+    g = grains()
+    g["y"], g["radius"] = CENTER[1]+1.2, .07
+    surface.present(g, CENTER, np.eye(3), .01, mode="light")
+    app.processEvents()
+    transmission = snapshot(surface)[:, :, 1]
+    y = np.arange(transmission.shape[0])+.5
+    center = np.average(y, weights=(255.-transmission).sum(axis=1))
+    expected = (.5+(float(g["y"][0])-CENTER[1])/(.01*surface.height()))*len(y)
+    assert center == pytest.approx(expected, abs=.1)

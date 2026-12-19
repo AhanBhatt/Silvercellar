@@ -274,16 +274,18 @@ def raster(scene, width, height, *, stop=None, budget=600_000):
     if stop is not None and stop.is_set():
         return None
     width,height=max(1,width),max(1,height)
-    n,u,v,dx,dy=_project(scene,.5*width*scene.pitch,.5*height*scene.pitch)
+    pitch_y=scene.pixel_height or scene.pitch
+    n,u,v,dx,dy=_project(scene,.5*width*scene.pitch,.5*height*pitch_y)
     # A single enlarged grain can cover the entire viewport. Only count
     # the actually visible part of the conservative bound in the budget.
-    def coverage(centers, extents, size):
-        half = size*scene.pitch*.5
+    def coverage(centers, extents, size, pitch):
+        half = size*pitch*.5
         return np.minimum(centers+extents, half)-np.maximum(centers-extents, -half)
-    work=float(np.sum(coverage(u,dx,width)*coverage(v,dy,height),dtype='d'))/scene.pitch**2
+    footprint=coverage(u,dx,width,scene.pitch)*coverage(v,dy,height,pitch_y)
+    work=float(np.sum(footprint,dtype='d'))/(scene.pitch*pitch_y)
     scale=min(1.,(budget/max(width*height,work))**.5)
     w,h=max(1,round(width*scale)),max(1,round(height*scale))
-    sx,sy=scene.pitch*width/w,scene.pitch*height/h
+    sx,sy=scene.pitch*width/w,pitch_y*height/h
     x0=np.clip(np.ceil((u-dx)/sx+w*.5-.5),0,w).astype(int)
     x1=np.clip(np.ceil((u+dx)/sx+w*.5-.5),0,w).astype(int)
     y0=np.clip(np.ceil((v-dy)/sy+h*.5-.5),0,h).astype(int)
