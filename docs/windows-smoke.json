@@ -3,39 +3,7 @@
     "0.26.1",
     "1.8.1"
   ],
-  "inputs": {
-    "2088.ARW": [
-      2858,
-      4256,
-      3
-    ],
-    "2599.DNG": [
-      2160,
-      3840,
-      3
-    ],
-    "4264.DNG": [
-      4032,
-      3024,
-      3
-    ],
-    "4696.CR3": [
-      3391,
-      5087,
-      3
-    ],
-    "804.NEF": [
-      2613,
-      3900,
-      3
-    ],
-    "pair.heic": [
-      64,
-      257,
-      3
-    ]
-  },
-  "device": "1800 \u00d7 1200    \u00b7    35 mm    \u00b7    CUDA",
+  "device": "1800 \u00d7 1200    \u00b7    35mm    \u00b7    CUDA",
   "exports": {
     "jpeg": "done",
     "tiff16": "done",
@@ -44,5 +12,15 @@
     "original": "done"
   },
   "reopened": true,
+  "additional": {
+    "stocks": 53,
+    "suggestions": 5,
+    "opencv": "5.1.0",
+    "pyav": "19.1.0",
+    "frames": 3,
+    "exr": true,
+    "recipe": true,
+    "subject": true
+  },
   "passed": true
 }

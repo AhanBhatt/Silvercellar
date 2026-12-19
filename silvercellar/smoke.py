@@ -105,6 +105,40 @@ def smoke(app,folder):
         wait(lambda: not w.viewer.positive.isNull())
         assert w.settings.seed==seed and w.settings.exposure==1
         result["reopened"]=True
+        from . import engine, masks, advisor, exchange, video, studio
+        from .model import STOCKS
+        from .motion import MotionDialog
+        import av, cv2
+        src=imaging.read(test,240)
+        mask=masks.subject(src)
+        assert mask.shape==src.shape[:2]
+        styles=advisor.suggest(src,Settings())
+        assert len(styles)==5
+        custom=Settings(stock=len(STOCKS)-1,lens="Canon FD",temperature=1.5,
+                        scanner="Frontier",format="16mm",bleach=.35)
+        photo=engine.render(src,custom,max_size=240)
+        imaging.write(output/"frame.exr",photo,"exr")
+        assert imaging.read(output/"frame.exr").shape==src.shape
+        exchange.save_recipe(output/"recipe.silver",custom)
+        assert exchange.load_recipe(output/"recipe.silver",custom.seed)==custom
+        exchange.export_cube(output/"look.cube",custom,17)
+        source_clip=output/"input.mp4"
+        with av.open(str(source_clip),"w") as media:
+            stream=media.add_stream("libx264",rate=24)
+            stream.width=src.shape[1]
+            stream.height=src.shape[0]
+            stream.pix_fmt="yuv420p"
+            for a in (src,photo,src):
+                for packet in stream.encode(av.VideoFrame.from_ndarray(imaging.display(a),format="rgb24")):
+                    media.mux(packet)
+            for packet in stream.encode():media.mux(packet)
+        clip=video.analyze(source_clip)
+        movie=video.export(clip,video.Timeline(Settings(stock=2)),output/"output.mp4")
+        with av.open(str(movie)) as data:
+            assert len(list(data.decode(video=0)))==3
+        result["additional"]=dict(stocks=len(STOCKS),suggestions=len(styles),opencv=cv2.__version__,
+                                  pyav=av.__version__,frames=3,exr=True,recipe=True,subject=True)
+
         result["passed"]=True
     except BaseException:
         result["passed"]=False
