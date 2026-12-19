@@ -1,7 +1,7 @@
 """Offline scene analysis and reference matching against the actual renderer."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 import math
 
@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from . import engine, imaging
-from .model import SCANNERS, STOCKS, Settings
+from .model import DATA, SCANNERS, STOCKS, Settings
 
 
 LUMA = np.float32([.2126, .7152, .0722])
@@ -41,6 +41,52 @@ class Choice:
 
 
 @dataclass(frozen=True)
+class Lamplight:
+    """Creative scene cue from display values, not a color temperature measurement."""
+    dark: float
+    lit: float
+    warmth: float
+
+    def development(self, current: Settings) -> Settings:
+        from .exchange import load_recipe
+        # Resolve by stable film key. Preserve local edits outside this look.
+        look = load_recipe(DATA / "Lamplight.silver", current.seed)
+        defaults = Settings()
+        changes = {f.name: getattr(look, f.name) for f in fields(look)
+                   if getattr(look, f.name) != getattr(defaults, f.name)}
+        offset = .25 * math.log2(.033 / self.lit) + (self.dark - .61) * .75
+        ev = .05 * math.floor(.5 + max(-.35, min(.35, offset)) / .05)
+        wb = round(max(-.36, min(0., (.27 - self.warmth) * 1.4)), 2)
+        changes.update(stock=look.stock, scanner=look.scanner, print_mode=look.print_mode,
+                       exposure=round(look.exposure + ev, 2),
+                       wb=round(look.wb + wb, 2), highlights=look.highlights,
+                       vignette=look.vignette - (.4 if self.dark > .70 else 0.),
+                       grade=look.grade - (.5 if self.dark > .72 else 0.))
+        return replace(current, **changes)
+
+
+def _lamplight(image):
+    # Use the browser detector's sampling grid, before the analysis thumbnail
+    # can blur small bright sources into their surroundings.
+    h, w = image.shape[:2]
+    sample = image[::max(1, h//160), ::max(1, w//160)]
+    r, g, b = cv2.split(imaging.display(sample).astype(np.float64))
+    y = .2126*r + .7152*g + .0722*b
+    dark, lit = float((y < 30).mean()), float((y > 205).mean())
+    if dark < .32 or not .002 <= lit <= .13:
+        return None
+    mid = (y >= 35) & (y <= 185)
+    if mid.mean() < .10:
+        return None
+    # Exclude clipped lamps and deep shadows from the color estimate.
+    r, g, b = r[mid], g[mid], b[mid]
+    warm = float(np.mean((r-b)/(r+b+16)))
+    if .14 <= warm <= .49 and ((r > b+15) & (r > g) & (g >= b)).mean() >= .55:
+        return Lamplight(dark, lit, warm)
+    return None
+
+
+@dataclass(frozen=True)
 class Scene:
     median: float
     span: float
@@ -54,6 +100,7 @@ class Scene:
     sharp: float
     phone: bool
     processed: bool
+    lamplight: Lamplight | None = None
 
     @property
     def summary(self):
@@ -148,7 +195,7 @@ def analyze(image, source=None) -> Scene:
     skin = float(mask.mean()) if inside > 1.18 * mask.mean() or h > w else 0.
     night = mid < .065 or (mid < .13 and lo < .008 and hi > .7)
     return Scene(float(mid), span, float((y >= .99).mean()), engine.meter(image), warmth,
-                 skin, bool(night), bool(hdr), center, sharp, phone, processed)
+                 skin, bool(night), bool(hdr), center, sharp, phone, processed, _lamplight(image))
 
 
 def suggest(image, settings, source=None, *, scene=None) -> list[Choice]:
@@ -158,7 +205,7 @@ def suggest(image, settings, source=None, *, scene=None) -> list[Choice]:
         # the positive, with no fictitious stock or grain differences.
         from .darkroom import invert
         neutral = replace(settings, contrast=1., exposure=0., wb=0., balance=0., print_mode="Standard")
-        scene = analyze(invert(image, neutral), source)
+        scene = replace(analyze(invert(image, neutral), source), lamplight=None)
         choices = suggest(image, replace(neutral, invert=False), scene=scene)
         order = ("Drum", "Noritsu", "Frontier", "V850", "Coolscan")
         return [Choice(f"{scanner} scan", "Negative inversion with a scanner and print treatment.",
@@ -202,7 +249,7 @@ def suggest(image, settings, source=None, *, scene=None) -> list[Choice]:
                  dict(stock=5, contrast=contrast+.06, paper=True, push=.32 if scene.center > .4 else 0.)),
     }
     priority = []
-    if scene.night:
+    if scene.lamplight or scene.night:
         priority.append("light")
     if portrait:
         priority.append("skin")
@@ -215,6 +262,10 @@ def suggest(image, settings, source=None, *, scene=None) -> list[Choice]:
     priority += ["day", "bold", "mono", "skin", "light", "open", "soft"]
     result = []
     for key in dict.fromkeys(priority):
+        if key == "light" and scene.lamplight:
+            result.append(Choice("Lamplight", "Warm light and deep shadows on soft 16 mm film.",
+                                 scene.lamplight.development(settings)))
+            continue
         title, reason, changes = directions[key]
         result.append(Choice(title, reason, replace(base, **changes)))
         if len(result) == 5:

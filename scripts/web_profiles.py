@@ -78,7 +78,8 @@ def build(out):
         profiles[stock.profile] = dict(file=name, sha256=sha, tables=tables,
                                        size=len(data), compressed=path.stat().st_size)
     catalog = dict(stocks=records, gates=GATES, defaults=asdict(Settings()), scanners=SCANNERS,
-                   devices=DEVICES, prints=PRINTS, profiles=profiles)
+                   devices=DEVICES, prints=PRINTS, profiles=profiles,
+                   lamplight=json.loads((DATA/"Lamplight.silver").read_text(encoding="utf-8")))
     (target / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")),
                                          encoding="utf-8", newline="\n")
     return catalog

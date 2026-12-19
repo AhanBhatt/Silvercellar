@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 
 from silvercellar import advisor, advisor_profile as profiles, engine, imaging
+from silvercellar.exchange import load_recipe
 from silvercellar.model import DATA, Settings
 
 
@@ -34,6 +35,54 @@ def test_scene_analysis_suggestions_and_metadata(tmp_path, photos):
     cast = advisor.analyze(bright)
     assert cast.hdr and cast.skin > .06 and cast.clipped > .15 and cast.span > 6
     assert advisor.suggest(bright, Settings())[0].settings.protect_skin > 0
+
+
+def _practical(dark=6100, lit=330, color=(144, 114, 82)):
+    """10,000 samples with separate shadows, colored midtones and a bright source."""
+    rgb = np.full((10000, 3), color, dtype=np.float32)
+    rgb[:dark] = (14, 14, 14)
+    rgb[10000-lit:] = (255, 237, 192)
+    return ((rgb.reshape(100, 100, 3) / 255 + .055) / 1.055) ** 2.4
+
+
+def test_lamplight_uses_portable_look_and_preserves_frame_edits():
+    image = _practical()
+    mask = ("Brush", ((.2, .3),), .06, .5, .5, .12, False, True)
+    previous = Settings(stock=4, seed=77, masks=(mask,), temperature=.5)
+    choices = advisor.suggest(image, previous)
+    assert len({c.settings.dump() for c in choices}) == 5
+    assert choices[0].title == "Lamplight"
+    expected = load_recipe(DATA/"Lamplight.silver", previous.seed)
+    assert choices[0].settings == replace(expected, masks=previous.masks, temperature=.5)
+    assert not expected.calibration
+    assert all(c.settings.seed == previous.seed for c in choices)
+    assert advisor.suggest(image, previous, scene=advisor.analyze(image)) == choices
+    assert np.isfinite(engine.render(image, choices[0].settings)).all()
+
+
+@pytest.mark.parametrize("dark,lit,ev,grade,vignette", [
+    (7500, 20, .35, -.5, -.4),
+    (7200, 20, .35, 0, -.4),
+    (3200, 1300, -.35, 0, 0),
+])
+def test_lamplight_adapts_exposure_print_and_warmth(dark, lit, ev, grade, vignette):
+    image = _practical(dark, lit, (170, 110, 60))
+    choice = advisor.suggest(image, Settings())[0]
+    assert choice.title == "Lamplight"
+    s = choice.settings
+    base = load_recipe(DATA/"Lamplight.silver", s.seed)
+    assert (s.exposure, s.grade, s.vignette, s.wb) == pytest.approx(
+        (base.exposure + ev, base.grade + grade, base.vignette + vignette, base.wb - .25))
+
+
+@pytest.mark.parametrize("change", [
+    dict(dark=3199), dict(lit=19), dict(lit=1301), dict(dark=8800),
+    dict(color=(100, 100, 100)), dict(color=(90, 122, 176)),
+    dict(color=(174, 62, 90)), dict(color=(185, 105, 32)),
+])
+def test_lamplight_rejects_flat_cold_or_extreme_scenes(change):
+    scene = advisor.analyze(_practical(**change))
+    assert scene.lamplight is None
 
 
 def test_match_keeps_locked_values_and_orders_proofs(photos):
