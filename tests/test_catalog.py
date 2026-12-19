@@ -4,6 +4,26 @@ from silvercellar.model import Settings
 from silvercellar.catalog import Catalog, atomic_output, destination
 
 
+def test_equinox_default_keeps_existing_portrait_and_ember_edits(tmp_path):
+    c = Catalog(tmp_path)
+    src = tmp_path / "prior.jpg"
+    portrait = Settings(stock=4, seed=181)
+    ember = Settings(stock=54, seed=87, exposure=-.25)
+    first = c.add(src, portrait)
+    second = c.add(src, ember)
+    c.db.close()
+    c = Catalog(tmp_path)
+    try:
+        assert c.add(src) == first
+        assert Settings.load(c.frame(first)['edits']) == portrait
+        assert Settings.load(c.frame(second)['edits']) == ember
+        fresh = c.add(tmp_path / "today.jpg")
+        assert Settings.load(c.frame(fresh)['edits']).stock == 54
+        assert Settings.load('{"seed": 9}') == Settings(stock=0, seed=9)
+    finally:
+        c.db.close()
+
+
 def test_resume_history_and_priorities(tmp_path):
     c = Catalog(tmp_path)
     src = tmp_path / "frame.jpg"

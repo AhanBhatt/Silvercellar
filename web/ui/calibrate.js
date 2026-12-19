@@ -2,7 +2,7 @@
 // Paired color correction in the same linear positive space and coefficient
 // order as silvercellar/advisor_profile.py. All inputs stay on this device.
 import {sample,el,row,button,panel,display} from './tools.js';
-import {srgb} from '../engine/profile.js';
+import {filmSlug,srgb} from '../engine/profile.js';
 import {rawAccept} from '../raw/index.js';
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -420,7 +420,7 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
             pairedBlockDeltaE76:{blocks,meanReduction:gain,bootstrap95:[low,high],resamples:500}},
           scope:'One held-out image pair. Grain, local edits and HDR headroom disabled.'
         };
-        save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'Silvercellar-'+film.key+'-validation.json');
+        save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'Silvercellar-'+filmSlug(film)+'-validation.json');
       }));
       if(!improved){results.scrollIntoView({block:'nearest'});return;}
       const profile={...recipe,calibration};
@@ -430,7 +430,7 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
       },'primary');
       const download=button('Save profile',()=>{
         const data={silvercellar:2,film:film.key,settings:{...profile,seed:0}};
-        save(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Silvercellar-'+film.key+'-profile.silver');
+        save(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'Silvercellar-'+filmSlug(film)+'-profile.silver');
       });
       actions.prepend(use,download);
       results.scrollIntoView({block:'nearest'});

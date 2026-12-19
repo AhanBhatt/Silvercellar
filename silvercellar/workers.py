@@ -108,6 +108,11 @@ class Lane(QObject):
         self.stop()
         self.pool.shutdown(wait=True, cancel_futures=True)
 
+def sheet_offset(stock):
+    """Keep the last page full, including when the current stock is Equinox."""
+    return min(stock // 6 * 6, max(0, len(STOCKS) - 6))
+
+
 class Developer:
     def __init__(self):
         self.key = self.source = self.ev = None
@@ -162,7 +167,7 @@ class Developer:
             emit('negative', pending.result())
             emit('positive', display)
         elif mode in (1, 2):
-            start = (settings.stock//6)*6
+            start = sheet_offset(settings.stock)
             for i in range(min(6, len(STOCKS)-start) if mode == 1 else 5):
                 s = replace(settings, stock=start+i) if mode == 1 else replace(settings, exposure=i-2)
                 emit('tile', (i, bitmap(render(s, max_size=size))))

@@ -47,6 +47,9 @@ def test_one_meter_reading_for_two_sheets_and_full_preview(photograph,monkeypatc
     assert all(ev==expected for _,ev in records)
     assert [edits for edits,_ in records[1:7]]==[replace(s,stock=i) for i in range(6)]
     assert [edits for edits,_ in records[7:]]==[replace(s,exposure=i) for i in range(-2,3)]
+    records.clear()
+    develop.process(lambda *_: None,Event(),photograph,replace(s,stock=54),1,340)
+    assert [edits.stock for edits,_ in records]==list(range(50,56))
 
 
 @pytest.mark.parametrize("gate,stock,paper",[("35mm",0,False),("6x6",4,True)])

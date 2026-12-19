@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {rawAccept,isRaw} from '../raw/index.js';
 import {lenses,controls as lensControls} from '../optics/index.js';
-import {catalog} from '../engine/profile.js';
+import {catalog,filmSlug} from '../engine/profile.js';
 import {Workspace} from './view.js';
 import {Renderer,save} from './client.js';
 
@@ -441,7 +441,8 @@ function librarySheet(index=work.active){
     grid.replaceChildren();let n=0;
     films.forEach(({f,i,rank})=>{
       if(category.value!=='All films'&&f.category!==category.value)return;
-      if(![f.name,f.brand,f.description,f.process,f.iso].join(' ').toLowerCase().includes(query.value.toLowerCase()))return;
+      const aliases=f.key==='ember'?'Ember 640T Amber 640T':'';
+      if(![f.name,f.brand,f.description,f.process,f.iso,aliases].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))return;
       const b=action('',()=>{
         // A fresh automatic Lamplight print already carries its own gate,
         // optics and paper. Don't stack those on the recommended stocks.
@@ -491,7 +492,7 @@ const stem=()=>current.name.replace(/\.[^.]+$/,'').replace(/[^\w. -]/g,'_');
 function recipe(){
   const preset={...settings(),seed:0},film=library.stocks[preset.stock];
   save(new Blob([JSON.stringify({silvercellar:2,film:film.key,settings:preset},null,2)],{type:'application/json'}),
-      stem()+'-'+film.key+'.silver');
+      stem()+'-'+filmSlug(film)+'.silver');
 }
 async function loadRecipe(file){
   if(file.size>2e6)throw new Error('Recipe exceeds two megabytes.');
@@ -529,7 +530,7 @@ async function exportPhoto(){
   const download=action('Develop and save',async()=>{
     if(file){save(file,file.name);return;}
     download.disabled=true;status.textContent='Developing…';
-    const rev=dialogVersion,name=stem()+'-'+f.key;
+    const rev=dialogVersion,name=stem()+'-'+filmSlug(f);
     try{
       aux??=new Renderer();
       const kind=format.value,ext={png16:'png',tiff32:'tif',exr:'exr'}[kind];

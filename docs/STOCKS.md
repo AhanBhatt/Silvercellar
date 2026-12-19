@@ -12,7 +12,7 @@ Open [the local film gallery](gallery/library.html) from the source or extracted
 
 ## Recommended films
 
-The picker puts Portrait 400, Arc 640T, Ember 640T and Disposable first. Their IDs stay fixed at 4, 53, 54 and 55. New photographs start with Portrait 400. Saved edits keep their film. The browser and Windows source share the same [guides](../silvercellar/film_guide.py).
+New photographs start with Equinox 640T. The three recommended films are Equinox 640T, Arc 640T and Disposable. Portrait 400 remains available at ID 4. Equinox keeps Ember’s internal key `ember` and ID 54 so older recipes and catalogs open with the same film. The browser and Windows source share the same [guides](../silvercellar/film_guide.py).
 
 ## Disposable
 
@@ -24,20 +24,22 @@ This is a creative snapshot-camera interpretation using the existing Portra 800 
 * A 17 µm blur combines in quadrature with the coating scatter. The halation gain is 1.6 times the base model. The dye field has 4.35 µm site spacing and 2.85 times the stock model's grain amplitude.
 * The positive scan adds a soft olive floor and a cooler midrange. Red-dominant colors retain more saturation. The same curve handles daylight and low light.
 
-## Arc and Ember 640T
+<a id="arc-and-ember-640t"></a>
 
-Both start with the 5219 tungsten negative tables. EI 640 is a creative working index. **Arc** (ID 53) gives intense lights a wide blue fringe, carries cyan into the midtones and lets the brightest cores approach white. **Ember** (ID 54) softens hard edges, spreads more red light into the surrounding shadows and rolls copper tones toward ivory. [Compare the prints](../README.md#two-films-after-dark).
+## Arc and Equinox 640T
+
+Both start with the 5219 tungsten negative tables. EI 640 is a creative working index. **Arc** (ID 53) gives intense lights a wide blue fringe, carries cyan into the midtones and lets the brightest cores approach white. **Equinox** (ID 54) softens hard edges, spreads more red light into the surrounding shadows and rolls copper tones toward ivory. [Compare the prints](../README.md#two-films-after-dark).
 
 The [renderer](../silvercellar/physical/renderer.cu) adds diffusion in quadrature with the stock's scatter widths. A narrow return acts on the layer exposures. A second, broader return acts only on exposure above 1.85 in internal linear units. Both precede the density curves. **Halation** controls both returns. The density fluctuations taper smoothly near the base over 0.19 density units in both the image and Strata.
 
-| Artistic setting | Arc | Ember |
+| Artistic setting | Arc | Equinox |
 | --- | ---: | ---: |
 | Site spacing (µm) | 4.65 | 4.05 |
 | Additional diffusion σ (µm) | 16 | 34 |
 | Narrow return σ (µm) | 92 | 83 |
 | Bright return σ by R / G / B record (µm) | 195 / 395 / 520 | 295 / 180 / 125 |
 
-Ember adapts the positive scan to the light across the frame. We sample linear luminance from the source, divide by 0.45, clamp each sample to the unit interval and average. A smooth transition from 0.29 to 0.605 blends the warm night print into a cooler, lower-contrast scan and reduces the visible grain amplitude by up to 22%. A small bright source has limited influence. The full photograph sets the blend for every crop. The negative, density, site identities and isolated layers keep their original values. Existing Ember edits can therefore look different in broadly illuminated scenes.
+Equinox adapts the positive scan to the light across the frame. We sample linear luminance from the source, divide by 0.45, clamp each sample to the unit interval and average. A smooth transition from 0.29 to 0.605 blends the warm night print into a cooler, lower-contrast scan and reduces the visible grain amplitude by up to 22%. A small bright source has limited influence. The full photograph sets the blend for every crop. The negative, density, site identities and isolated layers keep their original values. Edits saved before the ambient adjustment was introduced can look different in broadly illuminated scenes.
 
 The lamps, monitor and brighter interior used as visual references were photographed separately from the camera originals. They informed the look and cannot serve as independent validation. [PetaPixel's account of AaronFilm](https://petapixel.com/2026/12/15/this-film-loving-iphone-camera-app-simulates-14-7-billion-silver-halide-crystals/) describes Liminal's tungsten response and strong halation, and Impossible's hypothetical reversal of film properties. The [app listing](https://apps.apple.com/us/app/aaronfilm/id6834455803) describes RAW capture. We found no published response curves for these two looks. An already processed photograph can have a different white balance, tone curve and highlight detail. The comparisons guide artistic choices and cannot establish physical accuracy or an exact match.
 

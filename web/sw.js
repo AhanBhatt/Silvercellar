@@ -11,8 +11,9 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   await cache.addAll(shell.map(key=>new Request(new URL(key,scope),{cache:'reload'})));
   const meta=await (await cache.match(new URL('profiles/catalog.json',scope))).json();
   const tables=await caches.open(films);
-  for(const stock of [4,3]){
-    const url=new URL('profiles/'+meta.profiles[meta.stocks[stock].profile].file,scope);
+  // Match the editor's first print and the separate daylight sample.
+  for(const stock of [meta.stocks.find(f=>f.key===meta.recommended[0]),meta.stocks[3]]){
+    const url=new URL('profiles/'+meta.profiles[stock.profile].file,scope);
     if(!await tables.match(url))await tables.add(url);
   }
 })()));

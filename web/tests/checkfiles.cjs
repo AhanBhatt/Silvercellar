@@ -18,8 +18,11 @@ const dest=optics?'.cache/optics-files/':'.cache/browser-files/';fs.mkdirSync(de
   if(optics)cases.push([1,'takumar',3,'Super Takumar']);
   for(const [index,label,stock,lens] of cases){
     await p.locator('.thumb').nth(index).click();await wait();
-    if(label==='silver'){
-      await p.click('#stock');await p.locator('#content button.stock[data-key=hp5]').click();await wait();
+    // Preserve the same films as the recorded desktop comparisons when the
+    // browser's initial selection changes.
+    if(label==='night'||label==='silver'){
+      const key=label==='night'?'portra':'hp5';
+      await p.click('#stock');await p.locator('#content button.stock[data-key='+key+']').click();await wait();
     }
     if(optics){
       await p.click('[data-tab="Process"]');await p.selectOption('#choice-lens',lens);await wait();

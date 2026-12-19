@@ -53,6 +53,17 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
       const data=fs.readFileSync(file);
       return JSON.parse(data.subarray(16,16+data.readUInt32BE(12)));
     };
+    // Night and Equinox share a cached table. Give Night a separate cache
+    // identity during the failure case so only its optional download fails.
+    const manifest=site+'profiles/catalog.json';
+    const url=site+'profiles/'+library.profiles[library.stocks[stock].profile].file+'?optional';
+    await page.route(manifest,async route=>{
+      const response=await route.fetch(),json=await response.json(),night=json.stocks[stock];
+      const table=json.profiles[night.profile];
+      json.profiles.optional={...table,file:table.file+'?optional'};
+      night.profile='optional';
+      await route.fulfill({response,json});
+    });
     await page.goto(site+'?nosw'+(cpu?'&cpu':''));await idle();
     const buffer=await page.evaluate(pixels=>{
       const c=document.createElement('canvas');c.width=100;c.height=100;
@@ -60,21 +71,23 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
       return c.toDataURL().split(',')[1];
     },Array.from(scene().data));
     const file={name:'chart.png',mimeType:'image/png',buffer:Buffer.from(buffer,'base64')};
-    const url=site+'profiles/'+library.profiles[library.stocks[stock].profile].file;
     await open(file);
-    assert.equal(await film(),'Portrait 400','even warm new photos start with the default');
+    assert.equal(await film(),'Equinox 640T','even warm new photos start with the default');
     await page.tap('#more');await page.check('#autoLight');await page.tap('#close');
-    await page.route(url,r=>r.abort());
+    let attempted=false;
+    await page.route(url,r=>{attempted=true;return r.abort();});
     await open(file);
-    assert.equal(await film(),'Portrait 400','optional stock missing');
-    await page.unroute(url);
+    assert.ok(attempted,'the optional film fetch must have failed');
+    assert.equal(await film(),'Equinox 640T','optional stock missing');
+    await page.unroute(url);await page.unroute(manifest);
+    await page.reload();await idle();
     await open(file);
     assert.equal(await film(),name);
     assert.equal(await page.inputValue('#choice-format'),'16mm');
     assert.equal(await page.innerText('#device'),cpu?'WebAssembly':'WebGPU');
     const developed=await capture();
     await page.tap('#undo');await idle();
-    assert.equal(await film(),'Portrait 400');assert.equal(await page.inputValue('#choice-format'),'35mm');
+    assert.equal(await film(),'Equinox 640T');assert.equal(await page.inputValue('#choice-format'),'35mm');
     assert.ok(developed!==await capture());
     const baseline=dir+'/undone.silverframe';
     await archive(baseline);
@@ -88,7 +101,7 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     const automatic=await capture();
     await page.tap('#stockA');await page.fill('#search','Ember 640T');
     await page.locator('#content button.stock').tap();await idle();
-    assert.equal(await page.innerText('#stockA strong'),'Ember 640T');
+    assert.equal(await page.innerText('#stockA strong'),'Equinox 640T');
     assert.equal(await page.innerText('#stockB strong'),'Original');
     assert.equal(await page.inputValue('#choice-format'),'35mm');
     const ember=await archive(dir+'/ember.silverframe');
@@ -109,8 +122,8 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     assert.equal(await page.innerText('#stockA strong'),name);
     assert.equal(await page.innerText('#stockB strong'),'Original');
     await open(baseline);
-    assert.equal(await film(),'Portrait 400','reopening an edit must not reapply Lamplight');
+    assert.equal(await film(),'Equinox 640T','reopening an edit must not reapply Lamplight');
     assert.deepEqual(errors,[]);
-    console.log('PASS',cpu?'WASM':'WebGPU','adaptive night print, missing stock, clean Ember controls, one-step undo, seed, B and project replay');
+    console.log('PASS',cpu?'WASM':'WebGPU','adaptive night print, missing stock, clean Equinox controls, one-step undo, seed, B and project replay');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

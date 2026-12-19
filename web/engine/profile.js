@@ -5,6 +5,10 @@ const root = new URL('../profiles/', import.meta.url);
 const profiles = new Map();
 let catalogRequest;
 
+// Recipes and frame archives keep the original key so older versions can
+// still read them. Downloads and LUT titles use the name on the canister.
+export const filmSlug = film => film.key==='ember' ? 'equinox' : film.key;
+
 async function fetchProfileAsset(name) {
   const response = await fetch(new URL(name, root));
   if (!response.ok) throw new Error('Unable to load ' + name + ' (' + response.status + ')');

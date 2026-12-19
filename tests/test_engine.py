@@ -88,7 +88,7 @@ def test_controls_and_speed_rating(target, stock):
     kwargs = {"meter_ev": 0., "backend": "cpu", "pixel_um": 4., "negative": "status"}
     measured = engine.render(target, s, **kwargs)
     slower = replace(s, stock=2, exposure=CATALOG[stock].exposure + np.log2(500/640))
-    # Arc and Ember have different coating spread. For EI only, use patches
+    # Arc and Equinox have different coating spread. For EI only, use patches
     # wide enough to isolate exposure from spatial filtering.
     patches = dict(kwargs, pixel_um=1000.) if stock in (53, 54) else kwargs
     np.testing.assert_allclose(engine.render(target, s, **patches),

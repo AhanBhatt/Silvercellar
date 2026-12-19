@@ -5,7 +5,8 @@ import time
 from PySide6.QtCore import Qt
 from silvercellar.__main__ import app
 from silvercellar import studio,exchange,imaging,engine
-from silvercellar.model import Settings,DATA
+from silvercellar.model import Settings,DATA,STOCKS
+from silvercellar.stocks import DEFAULT_STOCK
 from silvercellar.window import Window
 from silvercellar.roll_ui import RollDialog
 import numpy as np
@@ -47,8 +48,12 @@ def test_studio_and_roll(tmp_path):
         assert not w.settings.masks
         w.switch(1)
         w.sheet_page(1)
+        assert w.comparison.names == STOCKS[:6]
+        w.sheet_page(-1)
+        assert w.comparison.names == STOCKS[-6:]
+        w.sheet_page(2)
         wait(qt,lambda:len(w.comparison.tiles)==6)
-        assert w.settings.stock==4
+        assert w.settings.stock==DEFAULT_STOCK
         w.apply_tile(1)
         assert w.settings.stock==7
         roll=RollDialog(w)

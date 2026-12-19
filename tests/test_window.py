@@ -59,7 +59,7 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
 
     monkeypatch.setattr(QDialog, "open", hidden_open)
     picker = window.rail.picker
-    assert window.settings.stock == picker.stock == DEFAULT_STOCK == 4
+    assert window.settings.stock == picker.stock == DEFAULT_STOCK == 54
     seed = window.settings.seed
     check_guide(picker)
     picker.click()
@@ -67,21 +67,26 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
     assert isinstance(library, FilmLibrary)
     qt.processEvents()
     cards = library.cards
-    assert [CATALOG[c.stock].key for c in cards if c.recommended] == ["portra", "arc", "ember", "disposable"]
-    assert all(c.recommended for c in cards[:4])
+    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Equinox 640T", "Arc 640T", "Disposable"]
+    assert all(c.recommended for c in cards[:3])
     assert sorted(c.stock for c in cards) == list(range(len(CATALOG)))
-    assert [c.stock for c in cards[4:]] == sorted(c.stock for c in cards[4:])
-    assert [c.stock for c in cards if c.isChecked()] == [4]
+    assert [c.stock for c in cards[3:]] == sorted(c.stock for c in cards[3:])
+    assert [c.stock for c in cards if c.isChecked()] == [DEFAULT_STOCK]
     for card in cards:
         check_guide(card)
-    assert window.settings.stock == 4 and library.isVisible()
+    assert window.settings.stock == DEFAULT_STOCK and library.isVisible()
+    for query in ("Equinox 640T", "Ember 640T", "amber"):
+        library.search.setText(query)
+        assert [c for c in cards if c.isVisible()] == [cards[0]]
+    library.search.setText("Portrait 400")
+    assert [c.stock for c in cards if c.isVisible()] == [4]
     library.search.setText("missing film")
     QTest.keyClick(library.search, Qt.Key_Return)
-    assert library.empty.isVisible() and window.settings.stock == 4
+    assert library.empty.isVisible() and window.settings.stock == DEFAULT_STOCK
     library.search.setText("DISPOSABLE")
-    assert [c for c in cards if c.isVisible()] == [cards[3]]
-    cards[3].click()
-    assert window.settings.stock == picker.stock == cards[3].stock
+    assert [c for c in cards if c.isVisible()] == [cards[2]]
+    cards[2].click()
+    assert window.settings.stock == picker.stock == cards[2].stock
     check_guide(picker)
     picker.click()
     second = dialogs.pop()
@@ -89,7 +94,7 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
     QTest.keyClick(second.search, Qt.Key_Return)
     assert window.settings.stock == picker.stock == 2
     window.rail.reset()
-    assert window.settings == Settings(seed=seed, stock=4)
+    assert window.settings == Settings(seed=seed, stock=DEFAULT_STOCK)
 
 
 def test_drop_paste_and_edit(window,qt,tmp_path):
@@ -102,6 +107,7 @@ def test_drop_paste_and_edit(window,qt,tmp_path):
     mime.setUrls([QUrl.fromLocalFile(str(root))])
     w.paste(mime)
     assert Path(w.path)==path
+    assert w.settings.stock == DEFAULT_STOCK
     wait(qt,lambda:not w.viewer.positive.isNull())
     seed=w.settings.seed
     assert w.roll.count()==3
@@ -135,8 +141,10 @@ def test_sheets_and_microscope(window,qt):
     w=window
     w.nav.buttons[1].click()
     wait(qt,lambda:len(w.comparison.tiles)==6)
-    w.apply_tile(4)
-    assert w.settings.stock==4
+    assert w.comparison.names == tuple(stock.name for stock in CATALOG[-6:])
+    assert w.comparison.names[w.comparison.active] == "Equinox 640T"
+    w.apply_tile(3)
+    assert w.settings.stock==53
     w.nav.buttons[2].click()
     wait(qt,lambda:len(w.comparison.tiles)==5)
     w.apply_tile(1)

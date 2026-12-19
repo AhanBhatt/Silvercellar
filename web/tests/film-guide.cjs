@@ -3,7 +3,7 @@
 const {chromium,webkit}=require('playwright-core'),assert=require('node:assert/strict');
 const site=process.env.SITE||'http://127.0.0.1:7142/';
 const wk=process.argv.includes('--webkit'),cpu=process.argv.includes('--cpu');
-const picks=['portra','arc','ember','disposable'];
+const picks=['ember','arc','disposable'];
 
 async function exercise(browser,mobile){
   const page=await browser.newPage(mobile?{
@@ -53,12 +53,12 @@ async function exercise(browser,mobile){
     await dialog.waitFor({state:'hidden'});
   }
 
-  assert.equal(await active(''),'Portrait 400');
-  assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Portrait 400');
+  assert.equal(await active(''),'Equinox 640T');
+  assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Equinox 640T');
   const title=await page.locator('#stock strong').boundingBox(),icon=await page.locator('#stockInfo').boundingBox();
   assert.ok(icon.x>=title.x+title.width-1&&icon.y<title.y+title.height&&icon.y+icon.height>title.y,
     'information button sits to the right of the film name');
-  await press(page.locator('#stockInfo'));await checkGuide('portra');
+  await press(page.locator('#stockInfo'));await checkGuide('ember');
   assert.ok(await sheet.isHidden());
   await press(page.locator('#stock strong'));
   const ordered=await keys();
@@ -67,18 +67,25 @@ async function exercise(browser,mobile){
   const ribbons=page.locator('.filmCard .ribbon:visible');
   assert.deepEqual(await ribbons.allTextContents(),picks.map(()=>'Recommended'));
   for(const key of picks)assert.ok(await stock(key).locator('.ribbon').isVisible());
+  assert.equal(name('portra'),'Portrait 400');
+  assert.equal(await stock('portra').locator('.ribbon').count(),0);
+  for(const query of ['Equinox 640T','Ember 640T','Amber 640T']){
+    await page.fill('#search',query);
+    assert.deepEqual(await keys(),['ember']);
+  }
+  await page.fill('#search','');
   assert.equal(await page.locator('.filmCard button.filmInfo:visible').count(),mobile?0:56);
   assert.ok(await sheet.evaluate(d=>d.scrollWidth<=d.clientWidth),'library fits the display');
 
   if(!mobile){
     await page.fill('#search','Silvercellar');
-    assert.deepEqual(await keys(),['arc','ember','disposable','night','chrome']);
+    assert.deepEqual(await keys(),[...picks,'night','chrome']);
     await info('ember').press('Enter');await checkGuide('ember',true);
     assert.ok(await sheet.isVisible());
     assert.ok(await info('ember').evaluate(b=>b===document.activeElement),'Escape restores focus');
     await stock('arc').press('Shift+F10');await checkGuide('arc',true);
     assert.equal(await page.inputValue('#search'),'Silvercellar');
-    assert.equal(await active(''),'Portrait 400');
+    assert.equal(await active(''),'Equinox 640T');
     await page.fill('#search','');
     await page.selectOption('#content select','Monochrome');
     assert.deepEqual(await keys(),stocks.filter(f=>f.category==='Monochrome').map(f=>f.key));
@@ -99,8 +106,8 @@ async function exercise(browser,mobile){
     }
     await hold('ember',true);
     await hold('disposable');await checkGuide('disposable');
-    assert.equal(await active(''),'Portrait 400');
-    assert.equal(await stock('portra').getAttribute('aria-pressed'),'true');
+    assert.equal(await active(''),'Equinox 640T');
+    assert.equal(await stock('ember').getAttribute('aria-pressed'),'true');
   }
   await press(stock('arc'));await idle();
   assert.equal(await active(''),'Arc 640T');
@@ -115,11 +122,11 @@ async function exercise(browser,mobile){
     else await info(key).click();
     await checkGuide(key);
     assert.equal(await active('A'),'Arc 640T');
-    assert.equal(await active('B'),side==='B'?'Original':'Ember 640T');
+    assert.equal(await active('B'),side==='B'?'Original':'Equinox 640T');
     await press(stock(key));await idle();
     assert.equal(await active(side),name(key),'a fresh tap after a hold selects the film');
   }
-  assert.equal(await active('B'),'Ember 640T');
+  assert.equal(await active('B'),'Equinox 640T');
   assert.deepEqual(errors,[]);
   console.log('PASS',browser.browserType().name(),mobile?'phone':'desktop',await page.innerText('#device'),'film guide, ribbons, default, A/B');
   await page.close();

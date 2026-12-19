@@ -214,7 +214,7 @@ CATALOG = (
     film('arc', 'Arc 640T', 'Silvercellar', X, 'Creative', 640,
          'Cobalt shadows, cyan light spill and pearl highlights under hard point lights.',
          '#659dff', 7, 4.65, 'v1', evidence=ART),
-    film('ember', 'Ember 640T', 'Silvercellar', X, 'Creative', 640,
+    film('ember', 'Equinox 640T', 'Silvercellar', X, 'Creative', 640,
          'Copper glow around lamps at night, quieter whites and cool shadows in brighter scenes.',
          '#fc833e', 8, 4.05, 'v1', evidence=ART),
     film('disposable', 'Disposable', 'Silvercellar', X, 'Creative', 800,
@@ -222,8 +222,9 @@ CATALOG = (
          '#beda64', 9, 4.35, 'shared:portra800', evidence=ART, ev=.38, halo=1.6),
 )
 
+# Equinox retains the original 'ember' key so saved recipes keep working.
 # Display order is independent of the IDs stored in recipes and catalogs.
-RECOMMENDED = ('portra', 'arc', 'ember', 'disposable')
+RECOMMENDED = ('ember', 'arc', 'disposable')
 DEFAULT_STOCK = next(i for i, stock in enumerate(CATALOG) if stock.key == RECOMMENDED[0])
 
 STOCKS = tuple(s.name for s in CATALOG)

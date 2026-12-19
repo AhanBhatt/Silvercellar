@@ -5,7 +5,7 @@ import json
 import secrets
 
 DATA = Path(__file__).resolve().parent / 'data'
-from .stocks import STOCKS, NOTES
+from .stocks import STOCKS, NOTES, DEFAULT_STOCK
 GATES = {"8mm": (4.8,3.5), "16mm": (10.26,7.49), "35mm": (36.,24.),
          "645": (56.,41.5), "6x6": (56.,56.), "6x7": (69.,56.),
          "4x5": (120.,95.), "8x10": (245.,195.)}
@@ -74,7 +74,9 @@ class Settings:
 
     @classmethod
     def new(cls):
-        return cls(seed=secrets.randbits(31))
+        # Only fresh sessions follow the picker. Leave the dataclass defaults
+        # intact for legacy settings and stock-neutral engine callers.
+        return cls(stock=DEFAULT_STOCK, seed=secrets.randbits(31))
 
     @classmethod
     def load(cls, value):

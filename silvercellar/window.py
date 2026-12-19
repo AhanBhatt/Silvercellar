@@ -17,7 +17,7 @@ from .model import DATA, Settings, STOCKS
 from .panels import Adjustments, Roll, LightTable
 from .theme import button, box, label, icon, Segments, GOLD
 from .viewer import Viewer, Comparison
-from .workers import Lane, Developer, thumbnail
+from .workers import Lane, Developer, sheet_offset, thumbnail
 
 MODES=["Darkroom","Contact sheet","Test strip","Light table"]
 
@@ -374,7 +374,7 @@ class Window(QMainWindow):
         old=self.settings
         self.settings=settings
         if settings.stock!=old.stock:
-            self.sheet_start=settings.stock//6*6
+            self.sheet_anchor=settings.stock//6*6
         if commit:
             self.commit()
             self.render.stop()
@@ -443,7 +443,7 @@ class Window(QMainWindow):
                 self.panel.setChecked(False)
             self.strata.start(self.key,through)
         self.mode=mode
-        self.sheet_start=self.settings.stock//6*6
+        self.sheet_anchor=self.settings.stock//6*6
         self.adjusting=False
         if mode!=0:
             self.ensure_thumbnail()
@@ -486,7 +486,7 @@ class Window(QMainWindow):
             self.table.populate(self.catalog.frames(),self.key,self.thumbs,self.originals)
             return
         if self.mode in (1,2):
-            start=self.sheet_start
+            start=sheet_offset(self.sheet_anchor)
             if self.mode==1:
                 self.hint.setText(f"Stocks   {start+1}–{min(start+6,len(STOCKS))}  /  {len(STOCKS)}")
             names=STOCKS[start:start+6] if self.mode==1 else ["−2 EV","−1 EV","0 EV","+1 EV","+2 EV"]
@@ -501,7 +501,7 @@ class Window(QMainWindow):
         if not self.adjusting:
             self.status.setText("Developing…")
         mode=6 if self.mode==4 else self.mode
-        preview_settings=replace(self.settings,stock=self.sheet_start) if mode==1 else self.settings
+        preview_settings=replace(self.settings,stock=self.sheet_anchor) if mode==1 else self.settings
         self.render.submit(self.developer.process,self.path,preview_settings,mode,1600 if mode in (0,6) else 640)
 
     def receive(self,event):
@@ -556,11 +556,12 @@ class Window(QMainWindow):
                 self.status.clear()
 
     def sheet_page(self,delta):
-        self.sheet_start=((self.sheet_start//6+delta)%((len(STOCKS)+5)//6))*6
+        # Page by the original six-slot anchors, even if the last page overlaps.
+        self.sheet_anchor=((self.sheet_anchor//6+delta)%((len(STOCKS)+5)//6))*6
         self.request()
 
     def apply_tile(self,index):
-        self.change(replace(self.settings,stock=self.sheet_start+index) if self.mode==1 else replace(self.settings,exposure=index-2))
+        self.change(replace(self.settings,stock=sheet_offset(self.sheet_anchor)+index) if self.mode==1 else replace(self.settings,exposure=index-2))
         self.switch(0)
 
     def compare(self):

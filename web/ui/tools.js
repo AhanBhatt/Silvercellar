@@ -1,7 +1,7 @@
 // Silvercellar · GPL-3.0-only
 // Browser developments use the same renderer as the main viewport. The scene
 // and matching heuristics are adapted from silvercellar/advisor.py.
-import {meter} from '../engine/profile.js';
+import {filmSlug,meter} from '../engine/profile.js';
 import {lighting,lamplight} from './lamplight.js';
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
@@ -741,7 +741,7 @@ async function buildCube(api,side,check,status){
       throw new Error('This renderer did not return the complete linear color chart.');
     for(let i=0;i<output.length;i++) output[i]+=frame.data[i]*weights[Math.floor(i/3)];
   }
-  const name='Silvercellar-'+api.catalog.stocks[s.stock].key;
+  const name='Silvercellar-'+filmSlug(api.catalog.stocks[s.stock]);
   const lines=['TITLE "'+name+' sRGB"','LUT_3D_SIZE '+side,'DOMAIN_MIN 0 0 0','DOMAIN_MAX 1 1 1'];
   const encode=value=>{
     if(!Number.isFinite(value)) throw new Error('Invalid color response.');
@@ -917,7 +917,7 @@ function batch(api){
         if(!(file instanceof Blob)||!file.size) throw new Error('The encoder returned an empty file.');
         const ext=file.type==='image/png'?'png':'jpg';
         const name=frame.name.replace(/\.[^./\\]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,90);
-        const dest=String(item.i+1).padStart(4,'0')+'-'+name+'-'+api.catalog.stocks[s.stock].key+'.'+ext;
+        const dest=String(item.i+1).padStart(4,'0')+'-'+name+'-'+filmSlug(api.catalog.stocks[s.stock])+'.'+ext;
         await archive.add(dest,file,check);
         check();pending.shift();
         item.reading.textContent='Ready · '+(file.size/1048576).toFixed(1)+' MiB';

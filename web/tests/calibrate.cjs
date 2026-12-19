@@ -39,6 +39,11 @@ fs.mkdirSync(dir,{recursive:true});
   const upload=(name,input)=>field(name).setInputFiles(input);
   const fit='Matching positive scan',source='Second digital photograph',validation='Second positive scan';
   const dialog=async()=>{
+    // The synthetic calibration scans below were made with Portrait 400.
+    if(await page.innerText('#stock strong')!=='Portrait 400'){
+      await page.click('#stock');await page.locator('#content button.stock[data-key=portra]').click();
+      await page.waitForFunction(()=>document.getElementById('progress').hidden);
+    }
     await page.locator('#more').click();await click('Calibrate a profile');
     await field(fit).waitFor({state:'visible'});
   };

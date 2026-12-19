@@ -73,7 +73,7 @@ def test_disposable_day_and_night(ev):
 
 @pytest.mark.parametrize('index,key,name,iso,profile', [
     (53, 'arc', 'Arc 640T', 640, '5219'),
-    (54, 'ember', 'Ember 640T', 640, '5219'),
+    (54, 'ember', 'Equinox 640T', 640, '5219'),
     (55, 'disposable', 'Disposable', 800, 'stock-portra800'),
 ])
 def test_creative_recipes(index, key, name, iso, profile, tmp_path):
