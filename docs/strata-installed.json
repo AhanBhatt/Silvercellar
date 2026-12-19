@@ -15,6 +15,13 @@
     "photo",
     "1:1"
   ],
+  "export_wait_seconds": {
+    "jpeg": 0.043,
+    "tiff16": 0.127,
+    "tiff32": 0.064,
+    "png": 0.503,
+    "original": 0.031
+  },
   "exports": {
     "jpeg": "done",
     "tiff16": "done",

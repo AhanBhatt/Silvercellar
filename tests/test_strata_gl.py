@@ -67,6 +67,26 @@ def pixel(surface):
     return rgb[rgb.shape[0] // 2, rgb.shape[1] // 2]
 
 
+def test_objective_and_lamp_leave_geometry_and_light_unchanged(surface):
+    data=grains()
+    def render(**kwargs):
+        surface.present(data,CENTER,np.eye(3),.05,**kwargs)
+        assert surface.pick(50.5,50.5)==0
+        return snapshot(surface).astype('f')
+    sharp=render()
+    assert np.max(np.abs(render(angle=70.)-sharp))>10
+    assert render(lamp=1.).mean()>sharp.mean()
+    assert render(lamp=-1.).mean()<sharp.mean()
+    near=render(aperture=.38,focus=-.42)
+    far=render(aperture=.38,focus=5.)
+    assert surface.scene.blur_slope==pytest.approx(np.tan(np.arcsin(.38/1.5)))
+    assert np.abs(near-sharp).mean()<np.abs(far-sharp).mean()
+    assert np.abs(np.diff(far,axis=1)).max()<np.abs(np.diff(near,axis=1)).max()
+    np.testing.assert_array_equal(render(),sharp)
+    light=render(mode="light")
+    np.testing.assert_array_equal(light,render(mode="light",angle=123.,lamp=-2.,aperture=.6,focus=-8.))
+
+
 def test_ray_picking_visibility_and_buffer_reuse(surface):
     g = grains(3)
     g["layer"] = [0, 1, 2]

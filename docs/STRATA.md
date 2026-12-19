@@ -2,14 +2,16 @@
 
 [Watch the Windows walkthrough](gallery/strata.mp4) · [How a site develops](EMULSION.md) · [Graphics and controls](STRATA_GRAPHICS.md) · [Measurements](STRATA_SCIENCE.md) · [Release tests](STRATA_QA.md)
 
-Open a photograph in Silvercellar, choose a film and press **M**. Strata opens over the middle of the film the first time. Press **0** to see the whole frame. Zoom toward a highlight, then follow it into a shadow. The same film coordinates work in all four views.
+Open a photograph, choose a film and scroll into any point on the developed print. Keep the pointer on a detail such as a window frame. The print stays under the pointer as individual grains come into view. Drag to turn the film over, or hold Shift and drag to follow the window frame into a shadow. Each part of the photograph has its own modeled emulsion.
+
+Scroll back to the full frame or press **0** to return to the darkroom. For a dedicated inspection, press **M**. This opens at the center on first use and recalls your last camera position on later visits. In this workspace **0** fits the frame and **Esc** returns to the darkroom. Choosing a view, **Compare** or **1:1** during a continuous zoom also keeps the microscope open at full frame.
 
 [![Strata with an individual grain selected in Portrait 400](gallery/strata-inspect.png)](gallery/strata-inspect.png)
 
 ## Try the two-minute inspection
 
 1. Open the bundled Hansaplatz photograph. Choose **Portrait 400**, then press **M**. Select **Photo** and **Fit**. Double-click a window or the edge of a lamp. Use the wheel for smaller moves. Drag the navigator to move to a distant part of the frame.
-2. Choose **Grains**. Drag to orbit. Click a dye cloud to read its position, estimated size, exposure and development state. Choose **Photo** again. The ring locates the site on the film plane. Photo looks straight through the film and preserves the camera target and magnification.
+2. Once **Grains** appears, drag to orbit. Click a dye cloud to read its position, estimated size, exposure and development state. Choose **Photo** again. The ring locates the site on the film plane. Photo looks straight through the film and preserves the camera target and magnification.
 3. Choose **Scientific** in Grains. The colors identify the sensitivity records. The pale amber plates mark undeveloped silver-halide sites in the model before fixing. Turn on **Optical** to hide them.
 4. Choose **Cross-section**. Widen **Y slice** or adjust **Spread** to separate the records. Move **Near** and **Far** together to examine a thin interval in depth. Press **R** to restore the default scale, orientation and cuts around the current location.
 5. Switch to **Light transport**. Inspect transmission or choose **Scientific** to see absorption. Orbit to increase the path through the coating. The full-film probe always reads along the film normal.
@@ -29,6 +31,7 @@ Open a photograph in Silvercellar, choose a film and press **M**. Strata opens o
 | Return to the darkroom | Esc |
 | Fit the full frame | 0 or Fit |
 | Zoom at the pointer | Wheel or trackpad |
+| Stay in Strata's Photo view while zooming | Shift + wheel |
 | Zoom at the center | + or − |
 | Move from the overview to a detail | Double-click |
 | Pan the photograph | Drag |
@@ -42,7 +45,15 @@ Open a photograph in Silvercellar, choose a film and press **M**. Strata opens o
 
 The navigator outlines the projected footprint of the camera in A. When the footprint is smaller than the reticle, the reticle marks its location. The scale bar reports film distance per logical screen pixel. Magnification uses the display's logical DPI. For measurements use the bar and the film coordinates, as physical display size varies. The film origin is the upper left of the cropped source. Depth increases toward the support.
 
-At wide angles of view Strata shows an integrated image. Scroll in until individual sites resolve. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
+At wide angles of view Strata shows an integrated image. As you zoom in, the viewer builds only the tiles near the camera. It blends the print into the optical view over a range of magnifications determined by the spacing of the selected film's sites. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
+
+The continuous zoom starts from the developed photograph. Leave **Negative** or **Split** and release the original preview first. For an uninterrupted look at print pixels, choose **Photo** and hold Shift while scrolling past the grain transition. You can always switch directly between **Photo** and **Grains** at the current location.
+
+## Focus through the coating
+
+In **Grains** or **Cross-section**, open **Objective and light**. Rotate **Angle** to move the highlights on individual grains. **Light** changes lamp intensity by up to three stops in either direction. Try **NA** at 0.25, then sweep **Focus** through the layer. Zero focus is the camera target. Positive distances move the focal plane away from the viewer. Set NA to zero to see every layer in focus again, or press **R** to reset the microscope.
+
+These controls affect the inspection image only. They leave site selection, the transmission probe, **Light transport** and the exported photograph unchanged. The focus model approximates a circular objective with a geometric blur radius of `abs(depth − focus) × tan(asin(NA / 1.5))` in micrometres. The refractive index of 1.5 is an estimate. The renderer uses one weighted depth per display sample and limits the radius to 15 logical pixels. It omits diffraction and can soften the boundary where several layers overlap. Use the depth readout and section cuts for measurements.
 
 ## Find a grain on the print
 

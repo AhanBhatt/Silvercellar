@@ -16,9 +16,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache/io"
 MANIFEST = Path(__file__).with_suffix(".json")
-DEST = ROOT / "release/Silvercellar-2.1.1-ThirdPartySources.zip"
+DEST = ROOT / "release/Silvercellar-2.2.0-ThirdPartySources.zip"
 SPEKTRAFILM = "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
-README = """Silvercellar 2.1.1 | Companion sources
+README = """Silvercellar 2.2.0 | Companion sources
 
 See scripts/third_party_sources.json for the source inventory including
 versions, license labels, original URLs and SHA-256 digests. Each package's

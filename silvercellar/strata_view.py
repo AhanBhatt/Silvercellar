@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import math
 import numpy as np
-from PySide6.QtCore import QEvent, Qt, QTimer, QRectF, QPointF
-from PySide6.QtGui import QImage, QPainter, QPen, QColor, QPolygonF
+from PySide6.QtCore import QEvent, Qt, QTimer, QRectF, QPointF, QVariantAnimation
+from PySide6.QtGui import QImage, QPainter, QPen, QColor, QPolygonF, QRegion
 from PySide6.QtWidgets import QWidget
 
 from .emulsion import Field
@@ -137,6 +137,15 @@ class Overlay(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w,h = self.width(),self.height()
+        if not v.flat and v.surface and v.surface.isVisible():
+            opacity = v.volume_opacity()
+            if opacity<1:
+                # A child overlay is composited after the opaque OpenGL
+                # surface. Both views use precisely the same film window.
+                p.save()
+                p.setOpacity(1.-opacity)
+                v.paint_photo(p)
+                p.restore()
 
         def plate(x,y,width,height):
             p.setPen(QPen(QColor("#39ffffff"),1))
@@ -175,6 +184,11 @@ class Overlay(QWidget):
             tip = "Site absorption only" if v.scope.scientific else "Site transmission only"
         else:
             tip = f"{len(v.batch):,} sites in memory" if v.batch is not None else "Loading"
+            fade = v.volume_opacity()
+            if fade<1:
+                tip = "Resolving…" if not fade else f"Photo to grains  ·  {fade:.0%}"
+            elif v.scope.through:
+                tip = "Drag to orbit  ·  Shift to pan"
             if v.job and v.job.stride>1:
                 tip += f"  ·  {v.job.stride}× subsample"
         p.setFont(font(12,600))
@@ -277,6 +291,9 @@ class Pane(QWidget):
         self.probe = Lane(self.receive_probe, f"probe-{index}")
         self.wakeup = QTimer(self, singleShot=True)
         self.wakeup.timeout.connect(self.resolve)
+        self.reveal = QVariantAnimation(self,duration=155,startValue=0.,endValue=1.)
+        self.reveal.valueChanged.connect(lambda _:self.hud.update())
+        self.waiting = False
         self.drag = None
         self.requested = self.resolve_key = None
 
@@ -318,6 +335,8 @@ class Pane(QWidget):
 
     def clear(self, closing=False):
         self.wakeup.stop()
+        self.reveal.stop()
+        self.waiting = False
         for lane in (self.tiles,self.photo,self.probe):
             lane.close() if closing else lane.stop()
         self.overview = QImage()
@@ -355,7 +374,7 @@ class Pane(QWidget):
     def receive_photo(self,event):
         if self.accept(self.photo,event):
             region,layer,photo = event[2]
-            if region is not None and (not self.flat or self.resolve_key!=(region,layer)):
+            if region is not None and self.resolve_key!=(region,layer):
                 return
             if region is None:
                 self.overview = photo
@@ -363,7 +382,8 @@ class Pane(QWidget):
                     self.wakeup.start(10)
             else:
                 self.detail = region,layer,photo
-                self.pending = False
+                if self.flat:
+                    self.pending = False
             self.update()
             self.hud.update()
 
@@ -402,6 +422,8 @@ class Pane(QWidget):
             self.ray_xy = None
         if self.flat:
             self.ray_xy = None
+            self.reveal.stop()
+            self.waiting = self.scope.host.viewer.motion and self.scope.integrated()
             if cam.mode=="light" and self.scope.active==self.index and self.selection is None:
                 self.scope.reading.hide()
             if self.requested is not None:
@@ -419,12 +441,15 @@ class Pane(QWidget):
             self.hud.update()
             self.wakeup.start(60)
         else:
-            if self.resolve_key is not None:
+            if self.scope.grain_opacity()<1:
+                self.wakeup.start(60)
+            elif self.resolve_key is not None:
                 self.photo.stop()
                 self.resolve_key = None
             if self.surface is None:
                 from .strata_gl import create_surface
                 self.surface = create_surface(self)
+                self.surface.painted.connect(self.first_frame)
                 self.surface.setAttribute(Qt.WA_TransparentForMouseEvents)
                 self.surface.setGeometry(self.rect())
                 self.hud.raise_()
@@ -447,22 +472,42 @@ class Pane(QWidget):
                     self.scope.reading.hide()
                     self.wakeup.start(85)
 
+    def first_frame(self):
+        # The first software raster can arrive well after the tile job.
+        # Start the time-based ramp only once this surface can be displayed.
+        if self.waiting and self.surface.isVisible() and not self.flat:
+            self.waiting = False
+            if self.scope.camera.mode=="grains" and self.scope.host.viewer.motion:
+                self.reveal.start()
+
+    def volume_opacity(self):
+        if self.scope.camera.mode!="grains":
+            return 1.
+        if self.waiting:
+            return 0.
+        ramp = self.reveal.currentValue() if self.reveal.state()==QVariantAnimation.Running else 1.
+        return ramp*self.scope.grain_opacity()
+
     def present(self):
-        if not self.flat and self.batch is not None:
+        if not self.flat and self.batch is not None and (not self.pending or self.surface.isVisible()):
             s,f = self.scope,self.field
             cam = s.camera
             self.surface.present(self.batch,cam.center(f),cam.rotation,cam.pitch,
                 mode=cam.mode,scientific=s.scientific,separation=s.separation,
                 clip=(s.near*f.thickness,s.far*f.thickness),layer=self.layer,
-                selected=self.selected,mono=f.stock.mono,section_um=s.section,cell=f.cell)
+                selected=self.selected,mono=f.stock.mono,section_um=s.section,cell=f.cell,
+                angle=s.angle,lamp=s.lamp,aperture=s.aperture,focus=s.focus)
             self.surface.show()
+        elif not self.flat:
+            # Pan and zoom remain live while the new emulsion arrives.
+            self.update()
         self.hud.update()
 
     def resolve(self):
         if self.field is None:
             return
         cam,f = self.scope.camera,self.field
-        if self.flat and not self.overview.isNull():
+        if (self.flat or self.scope.grain_opacity()<1) and not self.overview.isNull():
             if cam.native_from is None and self.layer<0 and cam.pitch>=f.width/self.overview.width():
                 self.pending = False
                 self.detail = self.resolve_key = None
@@ -476,7 +521,8 @@ class Pane(QWidget):
                     _,region = cam.pixel_grid(f,self.width(),self.height(),self.devicePixelRatioF())
                 if self.resolve_key!=(region,self.layer):
                     self.resolve_key = (region,self.layer)
-                    self.pending = True
+                    if self.flat:
+                        self.pending = True
                     self.hud.update()
                     self.photo.submit(_render,f,region,self.layer)
         elif (cam.mode=="light" and not self.flat and self.selection is None
@@ -496,9 +542,13 @@ class Pane(QWidget):
         # can also repaint its parent, so avoid resampling an occluded photo.
         if self.surface is not None and self.surface.isVisible() and not self.flat:
             return
-        f = self.field
         p = QPainter(self)
         p.fillRect(self.rect(),QColor("#101113"))
+        self.paint_photo(p)
+        p.end()
+
+    def paint_photo(self,p):
+        f = self.field
         if f and not self.overview.isNull():
             cam = self.scope.camera
             frame = self.frame_rect()
@@ -510,7 +560,6 @@ class Pane(QWidget):
             src = QRectF((dst.x()-frame.x())/w*self.overview.width(),
                          (dst.y()-frame.y())/h*self.overview.height(),
                          dst.width()/w*self.overview.width(),dst.height()/h*self.overview.height())
-            p.drawImage(dst,self.overview,src)
             if self.detail and self.detail[1]==self.layer:
                 (x,y,n,m,pitch),_,image = self.detail
                 target = QRectF(0,0,n*pitch/cam.pitch,m*pitch/cam.pitch)
@@ -518,7 +567,12 @@ class Pane(QWidget):
                 if cam.native_from is not None and pitch==f.pitch:
                     p.setRenderHint(QPainter.SmoothPixmapTransform, False)
                 p.drawImage(target,image)
-        p.end()
+                # Never apply the blend twice underneath the detailed ROI.
+                if target.contains(dst):
+                    return
+                uncovered = QRegion(self.rect()).subtracted(QRegion(target.toRect()))
+                p.setClipRegion(uncovered,Qt.IntersectClip)
+            p.drawImage(dst,self.overview,src)
 
     def event(self,event):
         if event.type()==QEvent.DevicePixelRatioChange and self.field:
@@ -567,6 +621,7 @@ class Pane(QWidget):
 
     def pick_pixel(self,pos):
         rect,f = self.frame_rect(),self.field
+        self.scope.inspector.show()
         self.scope.active = self.index
         for pane in self.scope.panes:
             pane.deselect()
@@ -589,6 +644,7 @@ class Pane(QWidget):
 
     def pick(self,pos):
         i = self.surface.pick(pos.x(),pos.y())
+        self.scope.inspector.show()
         self.scope.active = self.index
         for v in self.scope.panes:
             if v is not self:
@@ -614,12 +670,14 @@ class Pane(QWidget):
             d = e.position()-QPointF(self.width()/2,self.height()/2)
             cam = self.scope.camera
             cam.pan(-d.x(),-d.y(),self.field,np.eye(3) if self.flat else None)
-            self.scope.magnify(max(2,cam.pitch/.085) if self.flat else 2, self)
+            self.scope.magnify(max(2,cam.pitch/.085) if self.flat else 2, self,follow=True)
 
     def wheelEvent(self,e):
         n = e.angleDelta().y()/120. if e.angleDelta().y() else e.pixelDelta().y()/60.
         if self.field and n:
             d = e.position()-QPointF(self.width()/2,self.height()/2)
-            self.scope.magnify(math.exp(max(-3,min(3,n*.29))),self,d.x(),d.y(),smooth=True)
+            rate = math.log(1.25) if self.scope.through else .29
+            self.scope.magnify(math.exp(max(-3,min(3,n*rate))),self,d.x(),d.y(),
+                               smooth=True,follow=not bool(e.modifiers() & Qt.ShiftModifier))
         e.accept()
 

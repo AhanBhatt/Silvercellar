@@ -73,6 +73,9 @@ void main(){
 """
 
 FRAGMENT = "#version 330 core\n" + _UNIFORMS + """
+uniform vec3 illumination;
+uniform float lamp;
+uniform int focusEnabled;
 flat in vec3 geometry, axisX;
 flat in vec4 material, record;
 flat in ivec3 flags;
@@ -275,7 +278,7 @@ void main(){
     vec3 bumps=sin(f*17.+cluster*2.)*cos(f.yzx*13.+ridge);
     N=normalize(N+textureWeight*(state==1?.52:state==2?.21:.07)*bumps);
     float facing=clamp(N.z,0.,1.);
-    vec3 key=normalize(vec3(-.58,-.68,.54));
+    vec3 key=normalize(illumination);
     float diffuse=max(0.,dot(N,key));
     float rim=sq(1.-facing);
     float path=min((b-a)/dt,2.35);
@@ -316,8 +319,9 @@ void main(){
     }
     // Weighted blended order-independent transparency, log transmittance.
     float weight=min(1.,tau)*exp2(clamp(-depth*8./(18.+2.*gap),-9.,8.));
-    radiance=vec4(reflected*weight,weight);
-    medium=vec4(tau,field*weight,marked?1.:0.,weight);
+    float plane=focusEnabled==1 ? .5+depth/(22.+2.*gap) : field;
+    radiance=vec4(reflected*weight*lamp,weight);
+    medium=vec4(tau,plane*weight,marked?1.:0.,weight);
 }
 """
 
@@ -332,6 +336,7 @@ void main(){
 COMPOSITE = """#version 330 core
 uniform sampler2D lightTex,mediumTex;
 uniform int mode,scientific;
+uniform float focus, blurFactor, depthScale;
 in vec2 uv;
 out vec4 final;
 vec3 srgb(vec3 v){
@@ -361,13 +366,46 @@ void main(){
         vec2 v=vec2(cos(angle),sin(angle));
         vec2 q=clamp(uv+texel*v*(2.+1.4*float(i)),vec2(0.),vec2(1.));
         vec4 n=texture(mediumTex,q);
-        float delta=z-n.g/max(.000001,n.a);
+        float delta=clamp(z,0.,1.)-clamp(n.g/max(.000001,n.a),0.,1.);
         shadow+=min(n.r,1.)*smoothstep(.005,.14,delta);
         vec2 a=clamp(uv+texel*v*2.,vec2(0.),vec2(1.));
         selection=max(selection,abs(m.b-texture(mediumTex,a).b));
     }
     vec3 color=field*T+front*(1.-T)*(1.-.083*shadow);
     color=mix(color,vec3(1.,.61,.15),.96*selection);
-    final=vec4(srgb(color),1.);
+    if(blurFactor>0.){
+        // Signed camera depth of the weighted visible surface in µm.
+        float depth=(z-.5)*depthScale;
+        float radius=m.a>0. ? min(1.,abs(depth-focus)*blurFactor) : 0.;
+        final=vec4(color,radius);
+    }else final=vec4(srgb(color),1.);
+}
+"""
+
+FOCUS = """#version 330 core
+uniform sampler2D surface;
+uniform vec2 disk;
+in vec2 uv;
+out vec4 result;
+void main() {
+    vec4 center=texture(surface,uv);
+    vec3 sum=center.rgb;
+    float weight=1.;
+    vec2 direction=vec2(.8660254,.5);
+    const mat2 turn=mat2(-.7373689,.6754903,-.6754903,-.7373689);
+    for(int n=0;n<28;n++) {
+        float dist=(float(n)+.5)/28.;
+        vec4 sampleColor=texture(surface,clamp(uv+direction*disk*dist,vec2(0.),vec2(1.)));
+        float radius=max(sampleColor.a,center.a);
+        float inside=1.-smoothstep(radius*.79,radius+.05,dist);
+        float coverage=min(1.,radius*20.);
+        float w=inside*coverage*min(1.75,2.*dist/(.05+radius));
+        sum+=sampleColor.rgb*w;
+        weight+=w;
+        direction=turn*direction;
+    }
+    vec3 linear=clamp(sum/weight,0.,1.);
+    vec3 srgb=mix(linear*12.92,1.055*pow(linear,vec3(1./2.4))-.055,step(.0031308,linear));
+    result=vec4(srgb,1.);
 }
 """

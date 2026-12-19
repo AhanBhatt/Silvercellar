@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, QTimer, QSignalBlocker
 from PySide6.QtWidgets import QWidget, QScrollArea, QComboBox, QDoubleSpinBox, QMenu, QSizePolicy
 
 from .model import Settings, STOCKS
+from .strata_gl import LIGHT_ANGLE
 from .strata_space import Camera
 from .strata_view import Pane, Navigator
 from .theme import box, button, label, rule, Segments, Track
@@ -90,10 +91,12 @@ class Strata(QWidget):
             self.bookmarks.setdefault(str(self.saved["key"]),self.saved)
         self.active = 0
         self.sample = None
+        self.through = False
         self.comparing = False
         self.scientific = False
         self.layer = -1
         self.separation,self.near,self.far,self.section = 0.,0.,1.,6.
+        self.angle,self.lamp,self.aperture,self.focus = LIGHT_ANGLE,0.,0.,0.
         self.distance = 0.
         self.tween = QTimer(self,interval=10)
         self.tween.setTimerType(Qt.PreciseTimer)
@@ -117,7 +120,7 @@ class Strata(QWidget):
         self.guide.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
         canvas.addWidget(self.guide)
         root.addLayout(canvas,1)
-        rail = QWidget()
+        rail = self.inspector = QWidget()
         rail.setObjectName("rail")
         rail.setAttribute(Qt.WA_StyledBackground)
         rail.setFixedWidth(298)
@@ -160,10 +163,20 @@ class Strata(QWidget):
         layout.addWidget(self.reading)
         self.cuts = QWidget()
         cuts = box(self.cuts,vertical=True,gap=6)
+        self.objective = button("Objective and light", "aperture",toggle=True,style="choice",
+                                tip="View-only illumination and focus. No effect on the developed photograph.")
+        self.optics = QWidget()
+        controls = box(self.optics,vertical=True,gap=6)
+        self.optics.hide()
+        self.objective.toggled.connect(self.optics.setVisible)
         self.tracks = {}
         for key,name,low,high,val in (("separation","Spread",0,20,0),
                                      ("near","Near",0,1,0),("far","Far",0,1,1),
-                                     ("section","Y slice",.2,48,6)):
+                                     ("section","Y slice",.2,48,6),
+                                     ("angle","Angle",0.,360.,LIGHT_ANGLE),
+                                     ("lamp","Light",-3.,3.,0.),
+                                     ("aperture","NA",0.,.6,0.),
+                                     ("focus","Focus",-15.,15.,0.)):
             row = QWidget()
             line = box(row,gap=5)
             title = label(name,"dim")
@@ -178,10 +191,16 @@ class Strata(QWidget):
             value.setAlignment(Qt.AlignRight|Qt.AlignVCenter)
             line.addWidget(value)
             self.tracks[key] = track,value,row
-            cuts.addWidget(row)
+            (controls if key in ("angle","lamp","aperture","focus") else cuts).addWidget(row)
         self.tracks["separation"][0].setToolTip("Extra space between sensitivity records for display only")
         self.tracks["near"][0].setToolTip("Clip from incident surface. A and B share fractional depth.")
         self.tracks["far"][0].setToolTip("Clip from the support side. Depth readouts refer to A.")
+        self.tracks["angle"][0].setToolTip("Rotate the microscope lamp in the viewing plane")
+        self.tracks["lamp"][0].setToolTip("Illumination in stops. Film exposure remains unchanged.")
+        self.tracks["aperture"][0].setToolTip("Numerical aperture. Zero keeps all layers in focus.")
+        self.tracks["focus"][0].setToolTip("Distance from the camera target along the viewing direction")
+        cuts.addWidget(self.objective)
+        cuts.addWidget(self.optics)
         layout.addWidget(self.cuts)
         layout.addWidget(rule())
         self.recipes = [Recipe(self,i) for i in range(2)]
@@ -194,7 +213,7 @@ class Strata(QWidget):
         layout.addWidget(self.device)
         layout.addStretch()
 
-    def start(self,key):
+    def start(self,key,through=False):
         if self.key != key:
             self.end()
             self.camera = Camera()
@@ -209,8 +228,30 @@ class Strata(QWidget):
                 self.camera.rotations = {k:np.array(v) for k,v in self.saved["angles"].items()}
                 self.camera.mode = self.saved["mode"]
                 self.camera.native_from = self.saved.get("native_from")
+        # Match the darkroom's image area exactly when the wheel takes
+        # the user inside the film. No screen-space shift at the handoff.
+        self.through = through
+        self.guide.setVisible(not through)
+        self.inspector.setFixedWidth(self.host.rail.width() if through else 298)
+        self.inspector.setVisible(not through or self.host.old_rail)
+        if through:
+            v = self.host.viewer
+            if self.comparing:
+                self.host.dual.setChecked(False)
+                self.compare(False)
+            self.reset()
+            self.camera.mode = "grains"
+            self.camera.rotations["grains"] = np.eye(3)
+            self.camera.xy[:] = v.center.toTuple()
+            self.camera.pitch = v.screen_pitch()
+            self.appearance.pick(0)
         self.host.modes.select(MODES.index(self.camera.mode))
         self.recipes[0].load(self.host.settings)
+
+    def from_viewer(self,viewer,developer):
+        self.bind(developer.source,self.host.settings,developer.ev,viewer.positive)
+        if viewer.detail_region is not None:
+            self.panes[0].detail = viewer.detail_region,-1,viewer.detail
 
     def end(self,closing=False):
         self.cancel_zoom()
@@ -243,6 +284,9 @@ class Strata(QWidget):
         self.resized()
 
     def compare(self,value):
+        if value:
+            self.through = False
+            self.inspector.show()
         if not value and self.active==1:
             self.active = 0
             self.reading.hide()
@@ -270,6 +314,8 @@ class Strata(QWidget):
 
     def set_mode(self,i):
         self.cancel_zoom()
+        self.through = False
+        self.inspector.show()
         self.camera.mode = MODES[i]
         if i==3 or self.panes[self.active].selection is None:
             for v in self.panes:
@@ -304,12 +350,15 @@ class Strata(QWidget):
 
     def show_cut(self,key):
         value = getattr(self,key)
+        if key=="aperture":
+            self.tracks["focus"][2].setEnabled(value>0.)
         if key in ("near","far"):
             f = self.panes[0].field
             if not f:
                 return
             value *= f.thickness
-        self.tracks[key][1].setText(f"{value:.2f} µm")
+        unit = {"angle":"°","lamp":" EV","aperture":""}.get(key," µm")
+        self.tracks[key][1].setText(f"{value:.1f}°" if key=="angle" else f"{value:.2f}{unit}")
 
     def native_view(self):
         # Pixel sampling is independent of the inspection orientation and
@@ -317,6 +366,7 @@ class Strata(QWidget):
         pane = self.panes[0]
         cam = self.camera
         self.cancel_zoom()
+        self.through = False
         if pane.field is None:
             self.actual.setChecked(False)
             return
@@ -345,6 +395,7 @@ class Strata(QWidget):
             with QSignalBlocker(track):
                 track.setValue(track.default)
         self.separation,self.near,self.far,self.section = 0.,0.,1.,6.
+        self.angle,self.lamp,self.aperture,self.focus = LIGHT_ANGLE,0.,0.,0.
         self.layers.pick(0)
 
     def fit(self):
@@ -360,18 +411,30 @@ class Strata(QWidget):
         else:
             self.refresh()
 
-    def magnify(self,factor,pane=None,x=0.,y=0.,smooth=False):
+    def magnify(self,factor,pane=None,x=0.,y=0.,smooth=False,*,follow=False):
         pane = pane or self.panes[0]
         if pane.field is None:
             return
         if smooth and self.host.viewer.motion:
             self.distance = float(np.clip(self.distance+math.log(factor),-6,6))
             self.anchor = pane,x,y
+            self.follow = follow
             if not self.tween.isActive():
                 self.tween.start()
             return
-        self.camera.zoom(factor,pane.field,pane.width(),pane.height(),x,y,
-                         np.eye(3) if pane.flat else None)
+        cam = self.camera
+        enter = follow and cam.mode=="photo" and factor>1 and self.integrated()
+        cam.zoom(factor,pane.field,pane.width(),pane.height(),x,y,
+                 np.eye(3) if pane.flat else None)
+        if self.through and cam.fitted:
+            self.host.fit_view()
+            return
+        if enter and not self.integrated() and not pane.field.settings.invert:
+            # At the scale where a site first resolves use the same straight
+            # ray as Photo. An orbit is deliberate, never an automatic tilt.
+            cam.mode = "grains"
+            cam.rotations["grains"] = np.eye(3)
+            self.host.modes.select(1)
         self.refresh()
 
     def cancel_zoom(self):
@@ -385,7 +448,7 @@ class Strata(QWidget):
         else:
             delta *= .34
             self.distance -= delta
-        self.magnify(math.exp(delta),*self.anchor)
+        self.magnify(math.exp(delta),*self.anchor,follow=self.follow)
 
     def integrated(self):
         # Use the same transition for A and B. Never approximate optical
@@ -394,13 +457,22 @@ class Strata(QWidget):
             f = v.field
             if f is None or f.settings.invert:
                 continue
-            if self.camera.pitch>f.cell*.135:
+            if self.camera.pitch>=f.cell*.135:
                 return True
             if self.camera.mode=="light":
                 from .strata_space import plan
                 if plan(f,self.camera.center(f),self.camera.pitch,v.width(),v.height()).stride>1:
                     return True
         return False
+
+    def grain_opacity(self):
+        """Smoothly resolve sites over the same span for linked views."""
+        if self.camera.mode!="grains":
+            return 1.
+        cell = min((v.field.cell for v in self.panes
+                    if v.field and not v.field.settings.invert),default=1.)
+        x = max(0.,min(1.,(.135-self.camera.pitch/cell)/.08))
+        return x*x*(3.-2.*x)
 
     def refresh(self):
         native = self.camera.native_from is not None
@@ -433,6 +505,8 @@ class Strata(QWidget):
         self.appearance.setVisible(volume)
         self.layers.setVisible(color)
         self.cuts.setVisible(volume)
+        self.objective.setVisible(cam.mode!="light")
+        self.optics.setVisible(self.objective.isChecked() and cam.mode!="light")
         self.tracks["section"][2].setVisible(cam.mode=="section")
         self.tracks["separation"][2].setVisible(color)
         for key in self.tracks:

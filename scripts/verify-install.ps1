@@ -3,7 +3,7 @@
 param()
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$setup=Join-Path $root 'release\Silvercellar-2.1.1-Setup-x64.exe'
+$setup=Join-Path $root 'release\Silvercellar-2.2.0-Setup-x64.exe'
 $installation='{A56DF3AF-1C81-452F-9517-9B793256083D}_is1'
 foreach ($hive in @('HKCU:','HKLM:')) {
     if (Test-Path -LiteralPath "$hive\Software\Microsoft\Windows\CurrentVersion\Uninstall\$installation") {

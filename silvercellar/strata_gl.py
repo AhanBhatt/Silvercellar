@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import ctypes as C
 from dataclasses import dataclass, replace
 from functools import lru_cache
+import math
 import os
 import threading
 
@@ -14,6 +15,9 @@ from PySide6.QtGui import QColor, QGuiApplication, QPainter, QSurfaceFormat
 from PySide6.QtWidgets import QWidget
 
 from .emulsion import GRAIN
+
+LIGHT_ANGLE = 229.54
+BLUR_CAP = 15.  # logical display pixels
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +38,21 @@ class _Scene:
     cell: float = 0.
     pixel_height: float = 0.  # CPU only, after Qt rounds the two axes separately
     span: float = 0.  # Half-width of the navigator prism. Zero disables clipping.
+    angle: float = LIGHT_ANGLE
+    lamp: float = 0.  # EV of the illustrative lamp, independent of film exposure
+    aperture: float = 0.  # objective numerical aperture
+    focus: float = 0.  # distance from the target along the viewing axis in µm
+    logical_pitch: float = 0.  # retained for the software raster's blur cap
+
+    @property
+    def azimuth(self):
+        return math.radians(self.angle-LIGHT_ANGLE)
+
+    @property
+    def blur_slope(self):
+        # NA = n sin(theta). The geometric blur radius at the object
+        # plane is abs(depth-focus)*tan(theta). Gelatin index is estimated.
+        return math.tan(math.asin(self.aperture/1.5)) if self.mode!=2 else 0.
 
 
 _EMPTY = np.empty(0, dtype=GRAIN)
@@ -91,7 +110,7 @@ class _Frames(QObject):
 
     def camera(self, width, height):
         w = self.parent()
-        return replace(w.projection(), pitch=w.scene.pitch * w.width() / width,
+        return replace(w.projection(), logical_pitch=w.scene.pitch,pitch=w.scene.pitch * w.width() / width,
                        pixel_height=w.scene.pitch * w.height() / height)
 
     def finish(self):
@@ -157,7 +176,7 @@ class _Viewport:
 
     def present(self, particles, center, rotation, pitch, *, mode="grains", scientific=False,
                 separation=0., clip=(0., 100.), layer=-1, selected=-1, mono=False,
-                section_um=8., precursors=None, cell=0.):
+                section_um=8., precursors=None, cell=0., angle=LIGHT_ANGLE, lamp=0., aperture=0., focus=0.):
         """Set a snapshot. The caller retains immutable grain buffers until replaced."""
         if particles is None:
             particles = _EMPTY
@@ -169,14 +188,15 @@ class _Viewport:
                             bool(scientific), 0. if mono else float(separation),
                             tuple(clip), int(layer), int(selected), bool(mono),
                             section_um * .5, scientific if precursors is None else precursors,
-                            float(cell))
+                            float(cell),angle=float(angle),lamp=max(-3.,min(3.,float(lamp))),
+                            aperture=max(0.,min(.6,float(aperture))),focus=float(focus))
         if self.frames is not None:
             # Pan and orbit may still display intermediate poses. An obsolete
             # set of sites, clip interval, layer or material must never reappear.
             if (old.grains is not self.scene.grains or
                     any(getattr(old, key) != getattr(self.scene, key) for key in
                         ("mode", "scientific", "layer", "mono", "halide", "clip",
-                         "slab", "selected", "cell"))):
+                         "slab", "selected", "cell", "angle", "lamp", "aperture", "focus"))):
                 self.frames.invalidate()
         self.revision += 1
         self.update()
@@ -316,6 +336,8 @@ def _gl_widget_type():
         painted = Signal()
         backend = "OpenGL"
         accum = None
+        lens = None
+        focus_prog = None
         gpu = None
         uploaded = None
         dims = None
@@ -352,9 +374,10 @@ def _gl_widget_type():
             self.grain_prog, self.locations = self._link(
                 shaders.VERTEX, shaders.FRAGMENT,
                 "screen center rightAxis downAxis forward pitch mode selected layerFilter "
-                "zClip slab prism gap scientific halide mono cellSize originCell originFraction")
+                "zClip slab prism gap scientific halide mono cellSize originCell originFraction "
+                "illumination lamp focusEnabled")
             self.resolve_prog, self.resolve = self._link(
-                shaders.QUAD, shaders.COMPOSITE,"lightTex mediumTex mode scientific")
+                shaders.QUAD, shaders.COMPOSITE,"lightTex mediumTex mode scientific focus blurFactor depthScale")
             self.vao = C.c_uint()
             gl.GenVertexArrays(1,C.byref(self.vao))
             gl.BindVertexArray(self.vao.value)
@@ -381,6 +404,7 @@ def _gl_widget_type():
                 self.gpu.DeleteVertexArrays(1,C.byref(self.vao))
                 self.gpu.DeleteBuffers(1,C.byref(self.vbo))
                 self.accum = self.uploaded = self.dims = None
+                self.lens = self.focus_prog = None
                 self.gpu = None
                 self.doneCurrent()
 
@@ -400,15 +424,27 @@ def _gl_widget_type():
             gl = self.gpu
             w,h = self.width(),self.height()
             output = _pixels(self)
-            # Keep two floating accumulation planes per pane under 128 MiB.
-            factor = min(1.,(8_000_000/max(1,output[0]*output[1]))**.5)
+            # Bound all floating accumulation planes per pane to 128 MiB,
+            # including the extra linear image used only for objective focus.
+            slope = self.scene.blur_slope
+            limit = 5_300_000 if slope else 8_000_000
+            factor = min(1.,(limit/max(1,output[0]*output[1]))**.5)
             dims = max(1,int(output[0]*factor)),max(1,int(output[1]*factor))
             if self.dims != dims:
+                self.lens = None
                 self.accum = FBO(*dims,FBO.NoAttachment,0x0DE1,0x881A) # RGBA16F
                 self.accum.addColorAttachment(*dims,0x881A)
                 if not self.accum.isValid() or len(self.accum.textures()) != 2:
                     raise RuntimeError("Floating point framebuffer unavailable")
                 self.dims = dims
+            if slope and self.lens is None:
+                if self.focus_prog is None:
+                    self.focus_prog,self.focus_locations = self._link(shaders.QUAD,shaders.FOCUS,"surface disk")
+                self.lens = FBO(*dims,FBO.NoAttachment,0x0DE1,0x881A)
+                if not self.lens.isValid():
+                    raise RuntimeError("Floating-point focus buffer unavailable")
+            if not slope:
+                self.lens = None
             view = self.projection()
             data = view.grains
             gl.Disable(0x0B71) # DEPTH_TEST
@@ -453,11 +489,18 @@ def _gl_widget_type():
             gl.Uniform1i(loc["mono"],view.mono)
             gl.Uniform1i(loc["halide"],view.halide)
             gl.Uniform1i(loc["scientific"],view.scientific)
+            c,s = math.cos(view.azimuth),math.sin(view.azimuth)
+            gl.Uniform3f(loc["illumination"],-.58*c+.68*s,-.58*s-.68*c,.54)
+            gl.Uniform1f(loc["lamp"],2.**view.lamp)
+            gl.Uniform1i(loc["focusEnabled"],int(bool(slope)))
             if len(data):
                 gl.DrawArraysInstanced(0x0005,0,4,len(data)) # TRIANGLE_STRIP
             gl.Disable(0x0BE2)
-            gl.BindFramebuffer(0x8D40,self.defaultFramebufferObject())
-            gl.Viewport(0,0,*output)
+            if self.lens:
+                self.lens.bind()
+            else:
+                gl.BindFramebuffer(0x8D40,self.defaultFramebufferObject())
+                gl.Viewport(0,0,*output)
             self.resolve_prog.bind()
             loc = self.resolve
             for i,tex in enumerate(self.accum.textures()):
@@ -467,9 +510,20 @@ def _gl_widget_type():
             gl.Uniform1i(loc["mediumTex"],1)
             gl.Uniform1i(loc["scientific"],view.scientific)
             gl.Uniform1i(loc["mode"],view.mode)
+            gl.Uniform1f(loc["focus"],view.focus)
+            gl.Uniform1f(loc["blurFactor"],slope/(view.pitch*BLUR_CAP))
+            gl.Uniform1f(loc["depthScale"],22.+2.*view.gap)
             gl.DrawArrays(0x0004,0,3)
             gl.BindTexture(0x0DE1,0)
             gl.ActiveTexture(0x84C0)
+            if self.lens:
+                gl.BindFramebuffer(0x8D40,self.defaultFramebufferObject())
+                gl.Viewport(0,0,*output)
+                self.focus_prog.bind()
+                gl.BindTexture(0x0DE1,self.lens.texture())
+                gl.Uniform1i(self.focus_locations["surface"],0)
+                gl.Uniform2f(self.focus_locations["disk"],BLUR_CAP/w,BLUR_CAP/h)
+                gl.DrawArrays(0x0004,0,3)
             gl.BindTexture(0x0DE1,0)
             gl.BindVertexArray(0)
             self.resolve_prog.release()

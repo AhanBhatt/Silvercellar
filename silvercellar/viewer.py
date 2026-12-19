@@ -1,4 +1,6 @@
 """Image coordinates are normalized to the active film gate, independent of screen DPI."""
+import math
+
 from PySide6.QtCore import Qt, QSize, QPointF, QRectF, Signal, QVariantAnimation, QEasingCurve, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QImage
 from PySide6.QtWidgets import QWidget
@@ -28,6 +30,10 @@ class Viewer(QWidget):
         self.setMinimumSize(220,180)
         self.setMouseTracking(True)
         self.motion=True
+        self.enter_film=None
+        self.glide=QTimer(self,interval=10)
+        self.glide.setTimerType(Qt.PreciseTimer)
+        self.glide.timeout.connect(self.advance)
         self.grid=False
         self.zoom=1.
         self.center=QPointF(.5,.5)
@@ -46,6 +52,7 @@ class Viewer(QWidget):
 
     def clear(self):
         self.anim.stop()
+        self.cancel_zoom()
         self.original=self.positive=self.negative=QImage()
         self.clear_detail()
         self.msg="Developing…"
@@ -56,6 +63,7 @@ class Viewer(QWidget):
 
     def clear_detail(self):
         self.detail=self.detail_original=self.detail_negative=QImage()
+        self.detail_region=None
 
     def fade(self,x):
         self.alpha=x
@@ -73,24 +81,46 @@ class Viewer(QWidget):
 
     def bounds(self):
         full=QRectF(self.rect()).adjusted(18,14,-18,-14)
+        if self.dimensions!=(1,1):
+            # The reduced preview can be rounded by a pixel. Stay on the
+            # film gate's exact aspect ratio at high zoom.
+            w,h=self.dimensions
+            s=min(full.width()/w,full.height()/h)
+            r=QRectF(0,0,w*s,h*s)
+            r.moveCenter(full.center())
+            return r
         return fit(self.original if not self.original.isNull() else self.positive,full)
+
+    def screen_pitch(self):
+        return self.pitch*self.dimensions[0]/max(1,self.bounds().width()*self.zoom)
 
     def region(self):
         dpr=self.devicePixelRatioF()
         bw,bh=self.width(),self.height()
         factor=min(dpr, 2350/max(bw,bh))
-        scale=self.pitch*self.dimensions[0]/max(1,self.bounds().width()*self.zoom)
+        scale=self.screen_pitch()
         return (self.center.x(),self.center.y(),max(2,round(bw*factor)),max(2,round(bh*factor)),scale/factor)
 
     def update_region(self):
-        self.clear_detail()
+        # Keep the last resolved aperture in film coordinates during a
+        # gesture. A recipe or frame change explicitly clears this cache.
+        if self.zoom==1.:
+            self.clear_detail()
         self.changed.emit()
         self.update()
 
     def magnify(self,ratio,point=None):
         old=self.zoom
-        self.zoom=min(32,max(1.,old*ratio))
         rect=self.bounds()
+        # Transfer before the ordinary viewer's 32x cap, or earlier for
+        # small gates where a grain can already cover several pixels.
+        if (ratio>1 and self.enter_film and not self.negative_mode and not self.split
+                and not self.original_held and not self.positive.isNull()
+                and (old*ratio>=24 or self.screen_pitch()/ratio<=1.5)):
+            offset=point-rect.center() if point is not None else QPointF()
+            if self.enter_film(ratio,offset):
+                return
+        self.zoom=min(32,max(1.,old*ratio))
         if self.zoom==1:
             self.center=QPointF(.5,.5)
         elif point and rect.width()>0:
@@ -100,12 +130,36 @@ class Viewer(QWidget):
         self.update_region()
 
     def reset(self):
+        self.cancel_zoom()
         self.zoom=1.
         self.center=QPointF(.5,.5)
         self.update_region()
 
     def wheelEvent(self,e):
-        self.magnify(1.25**(e.angleDelta().y()/120),e.position())
+        steps=e.angleDelta().y()/120. if e.angleDelta().y() else e.pixelDelta().y()/60.
+        if not steps:
+            return
+        delta=min(3.,max(-3.,math.log(1.25)*steps))
+        if not self.motion:
+            self.magnify(math.exp(delta),e.position())
+            return
+        self.distance=min(6.,max(-6.,self.distance+delta))
+        self.anchor=e.position()
+        if not self.glide.isActive():
+            self.glide.start()
+
+    def cancel_zoom(self):
+        self.glide.stop()
+        self.distance=0.
+
+    def advance(self):
+        delta=self.distance
+        if abs(delta)<.012:
+            self.cancel_zoom()
+        else:
+            delta*=.34
+            self.distance-=delta
+        self.magnify(math.exp(delta),self.anchor)
 
     def mouseDoubleClickEvent(self,e):
         if self.zoom>1.01:
@@ -115,6 +169,7 @@ class Viewer(QWidget):
 
 
     def mousePressEvent(self,e):
+        self.cancel_zoom()
         pos=e.position()
         if self.split and abs(pos.x()-self.width()*self.divider)<18:
             self.drag="split"
@@ -168,7 +223,16 @@ class Viewer(QWidget):
                 return
             p.save()
             p.setClipRect(frame,Qt.IntersectClip)
-            p.drawImage(self.rect(),detail)
+            if self.detail_region is None:
+                p.drawImage(self.rect(),detail)
+            else:
+                x,y,n,m,pitch=self.detail_region
+                step=pitch/self.screen_pitch()
+                target=QRectF(0,0,n*step,m*step)
+                target.moveCenter(frame.topLeft()+QPointF(x*w,y*h))
+                if not target.contains(frame.intersected(QRectF(self.rect()))):
+                    p.drawImage(frame,preview)
+                p.drawImage(target,detail)
             p.restore()
 
         if self.original_held or self.positive.isNull():

@@ -1,5 +1,6 @@
 """Silvercellar's main darkroom window."""
 from dataclasses import replace
+import math
 from pathlib import Path
 from uuid import uuid4
 import os
@@ -105,7 +106,8 @@ class Window(QMainWindow):
         tools=box(bar,margin=(14,0,10,0),gap=4)
         self.negative=button("Negative","film",self.compare,"Show the developed negative  ·  N",toggle=True)
         self.split=button("Split","columns-2",self.compare,"Drag the divider  ·  B",toggle=True)
-        self.scope=button("Microscope","microscope",self.scope_mode,"Open Strata  ·  M",toggle=True)
+        self.scope=button("Microscope","microscope",self.scope_mode,
+                          "Open Strata  ·  M   or   zoom into the developed photograph",toggle=True)
         self.suggest=button("Suggest",action=lambda:self.advise("suggest"),tip="Five developments for this frame")
         self.strata=None
         self.modes=Segments(["Photo","Grains","Cross-section","Light transport"])
@@ -129,6 +131,7 @@ class Window(QMainWindow):
         workspace.addWidget(bar)
         self.stack=QStackedWidget()
         self.viewer=Viewer()
+        self.viewer.enter_film=self.enter_film
         self.viewer.motion=not self.catalog.get("reduced",reduced_motion())
         self.viewer.changed.connect(self.viewport_changed)
         self.comparison=Comparison()
@@ -397,12 +400,36 @@ class Window(QMainWindow):
         self.change(self.catalog.edit(self.key,direction=direction))
 
     def magnify(self,factor):
-        (self.strata if self.mode==4 else self.viewer).magnify(factor)
+        if self.mode==4:
+            self.strata.magnify(factor,follow=True)
+        else:
+            self.viewer.magnify(factor)
+
+    def enter_film(self,factor,offset):
+        # The image, meter reading and monitor-managed overview belong to
+        # the current development. Reuse them instead of decoding again.
+        v=self.viewer
+        if (self.mode!=0 or self.closed or self.loading or self.debounce.isActive()
+                or self.developer.source is None or self.settings.invert):
+            return False
+        tail=v.distance
+        self.switch(4,through=True)
+        s=self.strata
+        s.magnify(factor,None,offset.x(),offset.y())
+        if tail:
+            s.magnify(math.exp(tail),None,offset.x(),offset.y(),smooth=True)
+        return True
 
     def fit_view(self):
-        self.strata.fit() if self.mode==4 else self.viewer.reset()
+        if self.mode==4 and not self.strata.through:
+            self.strata.fit()
+        else:
+            self.viewer.reset()
+            if self.mode==4:
+                self.switch(0)
 
-    def switch(self,mode):
+    def switch(self,mode,*,through=False):
+        self.viewer.cancel_zoom()
         if self.mode==4 and mode!=4:
             self.strata.end()
             self.panel.setChecked(self.old_rail)
@@ -414,7 +441,7 @@ class Window(QMainWindow):
             if self.mode!=4:
                 self.old_rail=self.panel.isChecked()
                 self.panel.setChecked(False)
-            self.strata.start(self.key)
+            self.strata.start(self.key,through)
         self.mode=mode
         self.sheet_start=self.settings.stock//6*6
         self.adjusting=False
@@ -441,6 +468,9 @@ class Window(QMainWindow):
         self.stack.setCurrentWidget(self.strata if mode==4 else self.table if mode==3 else self.comparison if mode in (1,2) else self.viewer)
         self.loading=False
         self.update_zoom()
+        if through:
+            self.strata.from_viewer(self.viewer,self.developer)
+            return
         self.request()
 
     def request(self):
@@ -521,7 +551,7 @@ class Window(QMainWindow):
                 self.strata.bind(self.developer.source,self.settings,self.developer.ev,data)
         elif topic=="detail":
             if data[0]==v.region():
-                v.detail,v.detail_original,v.detail_negative=data[1:]
+                v.detail_region,v.detail,v.detail_original,v.detail_negative=data
                 v.update()
                 self.status.clear()
 
@@ -561,6 +591,8 @@ class Window(QMainWindow):
         self.switch(0 if self.mode==4 else 4)
 
     def collapse(self):
+        if self.mode==4 and self.panel.isChecked():
+            self.strata.inspector.show()
         self.rail.setVisible(self.mode!=3 and self.panel.isChecked())
 
     def show_jobs(self):
@@ -664,7 +696,7 @@ class Window(QMainWindow):
             "Export    Ctrl+E          Queue    Ctrl+J\nUndo    Ctrl+Z          Redo    Ctrl+Y\n\n"
             "Select film    1–6          Previous / next    ← / →\nOriginal    Hold Space          Split    B\n"
             "Negative    N          Crop grid    G\nMicroscope    M          Adjustments    Tab\n"
-            "Zoom    Scroll or + / −          Fit    0\nPan    Drag          Darkroom    Esc\n\n"
+            "Zoom into grains    Scroll or + / −          Fit    0\nPan    Drag          Darkroom    Esc\n\n"
             "Double-click a slider to reset it. \nStrata    Drag to orbit · Alt to roll · Shift to pan · R to reset\nClick a grain to inspect it. Double-click a spot on the photo to zoom in.")
 
     def shortcuts(self):

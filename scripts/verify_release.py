@@ -11,7 +11,7 @@ import subprocess
 REPO="AhanBhatt/Silvercellar"
 ROOT=Path(__file__).resolve().parent.parent
 RELEASE=ROOT/"release"
-TAG="v2.1.1"
+TAG="v2.2.0"
 NAME="Silvercellar-"+TAG[1:]
 
 
@@ -94,6 +94,7 @@ def main():
     releases=api("/releases?per_page=100")
     check(any(r['tag_name']=='v1.0.0' and not r['draft'] for r in releases),"Missing original release")
     check(any(r["tag_name"]=="v2.0.0" and not r["draft"] for r in releases),"Missing version 2")
+    check(any(r["tag_name"]=="v2.1.1" and not r["draft"] for r in releases),"Missing previous Strata release")
     check(any(r["tag_name"]=="v2.1.0" and not r["draft"] for r in releases),"Missing first Strata release")
     item,=[r for r in releases if r["tag_name"]==TAG]
     check(item["draft"]==(args.remote=="draft") and not item["prerelease"],"Publication state")

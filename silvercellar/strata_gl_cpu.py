@@ -224,6 +224,9 @@ def _shade(s,a,marked,enter,path,extra):
         channels=[density*((a['layer']==i)|(state==1)) for i in range(3)]
         return *channels,path*marked
     nx,ny,nz,f,j,k=extra
+    if s.azimuth:
+        c,t=np.cos(s.azimuth),np.sin(s.azimuth)
+        nx,ny=c*nx+t*ny,c*ny-t*nx
     diffuse=np.maximum(0.,-.58*nx-.68*ny-.54*nz)
     rim=(1.-np.clip(-nz,0.,1.))**2
     depth=_depth(s,a)+enter
@@ -261,7 +264,40 @@ def _shade(s,a,marked,enter,path,extra):
     for i,tint in enumerate((1.5,.70,.17)):
         col=shade[:,i]*scalar+specular*highlight
         outputs.append(((1.-opacity)*col+tint*opacity)*weight)
+    if s.aperture:
+        return *outputs,weight,tau,depth*weight
     return *outputs,weight,tau
+
+
+def _defocus(scene,linear,depth,sx,sy,stop):
+    """Gather the same bounded, golden-angle pupil as the GPU in linear light."""
+    import cv2
+    from .strata_gl import BLUR_CAP
+    h,w=linear.shape[:2]
+    cap=BLUR_CAP*(scene.logical_pitch or scene.pitch)
+    z=depth[5]/np.maximum(depth[3],1.e-6)
+    radius=np.minimum(1.,np.abs(z-scene.focus)*scene.blur_slope/cap)
+    radius[depth[3]==0.]=0.
+    plane=np.dstack((linear,radius.reshape(h,w)))
+    x=np.arange(w,dtype='f')[None,:]
+    y=np.arange(h,dtype='f')[:,None]
+    result=linear.copy()
+    weights=np.ones((h,w),dtype='f')
+    for n in range(28):
+        if stop is not None and stop.is_set():
+            return None
+        dist=(n+.5)/28.
+        angle=np.pi/6+n*2.39996323
+        dx=np.float32(np.cos(angle)*dist*cap/sx)
+        dy=np.float32(np.sin(angle)*dist*cap/sy)
+        sample=cv2.remap(plane,np.broadcast_to(x+dx,(h,w)),np.broadcast_to(y-dy,(h,w)),
+                         cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+        r=np.maximum(plane[:,:,3],sample[:,:,3])
+        t=np.clip((dist-.79*r)/(.05+.21*r),0.,1.)
+        weight=(1.-t*t*(3.-2.*t))*np.minimum(1.,20.*r)*np.minimum(1.75,2.*dist/(.05+r))
+        result+=sample[:,:,:3]*weight[:,:,None]
+        weights+=weight
+    return result/weights[:,:,None]
 
 
 def _blocks(lengths, cap=65536):
@@ -297,7 +333,7 @@ def raster(scene, width, height, *, stop=None, budget=600_000):
     y0=np.clip(np.ceil((v-dy)/sy+h*.5-.5),0,h).astype(int)
     y1=np.clip(np.ceil((v+dy)/sy+h*.5-.5),0,h).astype(int)
     ww=x1-x0
-    dst=np.zeros((5,h*w),dtype='f')
+    dst=np.zeros((6 if scene.blur_slope else 5,h*w),dtype='f')
     for i,q in _blocks(ww*(y1-y0)):
         if stop is not None and stop.is_set():
             return None
@@ -321,7 +357,12 @@ def raster(scene, width, height, *, stop=None, budget=600_000):
     else:
         trans=np.exp(-dst[4])
         bg=np.array([[.0039],[.0055],[.009]],'f')
-        rgb=bg*trans+dst[:3]*(1.-trans)/np.maximum(dst[3],1.e-6)
+        rgb=bg*trans+dst[:3]*(1.-trans)*np.float32(2.**scene.lamp)/np.maximum(dst[3],1.e-6)
+        if scene.blur_slope:
+            image=_defocus(scene,rgb.T.reshape(h,w,3),dst,sx,sy,stop)
+            if image is None:
+                return None
+            rgb=image.reshape(-1,3).T
     rgb=np.clip(rgb,0.,1.)
     code=np.where(rgb<.0031308,12.92*rgb,1.055*rgb**(1./2.4)-.055)
     arr=np.ascontiguousarray((code.T.reshape(h,w,3)*255+.5).astype('u1'))
