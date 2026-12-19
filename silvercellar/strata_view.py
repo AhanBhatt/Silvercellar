@@ -32,6 +32,9 @@ def _tiles(emit, stop, cache, field, job):
 
 def _probe(emit, stop, field, row, x, y):
     info = field.inspect(row) if row is not None else None
+    if info:
+        # Match the containing export pixel used for the displayed ΔD.
+        x,y = ((info[k]+.5)*field.pitch for k in ("pixel_x","pixel_y"))
     if not stop.is_set():
         emit("probe", (info, field.ray(x, y,views=False)))
 
@@ -145,6 +148,8 @@ class Overlay(QWidget):
         elif v.flat:
             tip = ("Isolated record  ·  transmission" if v.layer>=0 else
                    "Integrated  ·  zoom to resolve" if cam.mode!="photo" else "Developed photograph")
+        elif cam.mode=="light":
+            tip = "Site absorption only" if v.scope.scientific else "Site transmission only"
         else:
             tip = f"{len(v.batch):,} sites in memory" if v.batch is not None else "Loading"
             if v.job and v.job.stride>1:
@@ -185,6 +190,30 @@ class Overlay(QWidget):
             p.drawEllipse(QPointF(w/2,h/2),5,5)
             p.setPen(QPen(QColor("#e8ffffff"),1))
             p.drawEllipse(QPointF(w/2,h/2),5,5)
+        if cam.mode=="section" and not v.flat and abs(cam.rotation[1,2])>.999999 and w>290:
+            # Depth brackets are valid only when looking squarely along Y.
+            step = f.thickness/f.layers
+            for i in range(f.layers):
+                layer = f.layers-1-i
+                if v.layer>=0 and layer!=v.layer:
+                    continue
+                title = "Ag" if f.stock.mono else ("R","G","B")[layer]
+                color = "#cccccc" if f.stock.mono else ("#fb8975","#77dfac","#7bb8ff")[layer]
+                gap = (1-layer)*v.scope.separation if f.layers>1 else 0.
+                top = max(i*step,v.scope.near*f.thickness)
+                bottom = min((i+1)*step,v.scope.far*f.thickness)
+                a = h*.5+(top+gap-cam.depth*f.thickness)/cam.pitch
+                b = h*.5+(bottom+gap-cam.depth*f.thickness)/cam.pitch
+                if b-a<9 or a>h-62 or b<56:
+                    continue
+                a,b = max(56,a),min(h-62,b)
+                p.setPen(QPen(QColor(color),1))
+                p.drawLine(QPointF(w-20,a+2),QPointF(w-20,b-2))
+                for yy in (a+2,b-2):
+                    p.drawLine(QPointF(w-26,yy),QPointF(w-20,yy))
+                if b-a>=22:
+                    plate(w-60,(a+b)/2-11,30,22)
+                    line(w-51,(a+b)/2+4,title,color,12,True)
         if not v.flat and v.scope.scientific and cam.mode!="light" and w>545:
             keys = [("AgX","#ffdd99"), ("Ag","#ececec")] if f.stock.mono else [
                 ("AgX","#ffdd99"),("R","#fb8975"),("G","#77dfac"),("B","#7bb8ff")]
@@ -222,7 +251,7 @@ class Pane(QWidget):
     @property
     def flat(self):
         return (self.field is None or self.field.settings.invert or
-                self.scope.camera.mode=="photo" or self.scope.camera.pitch>self.field.cell*.135)
+                self.scope.camera.mode=="photo" or self.scope.integrated())
 
     @property
     def layer(self):
@@ -309,8 +338,12 @@ class Pane(QWidget):
             return
         cam = self.scope.camera
         if self.flat:
+            if cam.mode=="light" and self.scope.active==self.index and self.selected_id is None:
+                self.scope.reading.hide()
             if self.requested is not None:
                 self.pending = False
+                if self.selected_id is None:
+                    self.probe.stop()
                 self.tiles.stop()
                 self.requested = None
             if self.surface:

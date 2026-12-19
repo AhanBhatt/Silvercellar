@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, QSignalBlocker
-from PySide6.QtWidgets import QWidget, QScrollArea, QComboBox, QDoubleSpinBox, QMenu
+from PySide6.QtWidgets import QWidget, QScrollArea, QComboBox, QDoubleSpinBox, QMenu, QSizePolicy
 
 from .model import Settings, STOCKS
 from .strata_space import Camera
@@ -110,7 +110,6 @@ class Strata(QWidget):
         self.guide.setFixedHeight(28)
         self.guide.setMinimumWidth(0)
         self.guide.setAlignment(Qt.AlignCenter)
-        from PySide6.QtWidgets import QSizePolicy
         self.guide.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
         canvas.addWidget(self.guide)
         root.addLayout(canvas,1)
@@ -348,6 +347,21 @@ class Strata(QWidget):
             self.distance -= delta
         self.magnify(math.exp(delta),*self.anchor)
 
+    def integrated(self):
+        # Use the same transition for A and B. Never approximate optical
+        # transmission by dropping attenuating sites at the coarser LOD.
+        for v in self.panes:
+            f = v.field
+            if f is None or f.settings.invert:
+                continue
+            if self.camera.pitch>f.cell*.135:
+                return True
+            if self.camera.mode=="light":
+                from .strata_space import plan
+                if plan(f,self.camera.center(f),self.camera.pitch,v.width(),v.height()).stride>1:
+                    return True
+        return False
+
     def refresh(self):
         for v in self.panes:
             v.refresh()
@@ -362,7 +376,9 @@ class Strata(QWidget):
         cam = self.camera
         self.nav.update()
         x,y,z = cam.center(f)
-        self.position.setText(f"px  {int(x/f.pitch)}, {int(y/f.pitch)}    ·    {cam.pitch:.3g} µm/px")
+        column = min(round(f.width/f.pitch)-1,int(x/f.pitch))
+        row = min(round(f.height/f.pitch)-1,int(y/f.pitch))
+        self.position.setText(f"px  {column}, {row}    ·    {cam.pitch:.3g} µm/px")
         self.position.setToolTip(f"Film center   {x:.3f}, {y:.3f}, {z:.3f} µm\nMagnification uses logical screen DPI.")
         self.guide.setText(("Drag to pan   ·   Double-click to resolve   ·   Scroll to zoom" if view.flat
                             else GUIDE if view.width()>560 or self.comparing else "Drag to orbit  ·  Shift to pan  ·  Scroll to zoom"))
@@ -397,14 +413,15 @@ class Strata(QWidget):
                      f"log H {info['exposure']:+.3f}   P {info['probability']:.1%}",
                      f"D {info['density']:.4f}   ΔD/px {info['pixel_delta']:+.5f}"]
         else:
-            lines.append(f"{head}   Center ray   /   film normal")
+            lines.append(f"{head}   Center ray   /   full film")
         if not info:
             lines.append("D   "+"  ".join(f"{v:.3f}" for v in ray["density"]))
         lines.append("T/base  "+" ".join(f"{v:.1%}" for v in ray["transmission"]))
         self.reading.setText("\n".join(lines))
         tip = ("Full axes in µm. D is the central density contribution. ΔD/px is the signed grain increment over the source pixel.\n"
                "T/base is RGB transmission relative to the film base, along the film normal before display cuts.\n"
-               "The probe uses a source-pixel aperture. Transmission above 100% can occur in the fitted model.")
+               "The full-film probe uses a source-pixel aperture. Transmission above 100% can occur in the fitted model.\n"
+               "The volume shows only developed material. The probe includes smooth density and grain fluctuations.")
         if info:
             tip += (f"\nFrame seed {pane.field.settings.seed}   ·   Pixel {info['pixel_x']}, {info['pixel_y']}"
                     "\nΔD (RGB)  "+"  ".join(f"{d:+.6f}" for d in info["pixel_delta_rgb"]))

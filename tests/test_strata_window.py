@@ -108,6 +108,11 @@ def test_picking_clipping_and_probe(workspace):
     assert p.selected==k
     assert "ΔD/px" in s.reading.text() and "T/base" in s.reading.text()
     assert "Frame seed 417" in s.reading.toolTip()
+    f = p.field
+    sample = f.inspect(p.batch[k])
+    x,y = [(sample[i]+.5)*f.pitch for i in ("pixel_x","pixel_y")]
+    for value in f.ray(x,y,views=False)["transmission"]:
+        assert f"{value:.1%}" in s.reading.text()
     key = p.selected_id
     w.modes.pick(0)
     assert p.selection is not None
@@ -127,6 +132,8 @@ def test_picking_clipping_and_probe(workspace):
     assert p.surface.scene.mode==2 and tuple(p.surface.scene.clip)==(0.,18.)
     frame = p.surface.capture().convertToFormat(QImage.Format_RGBA8888)
     assert np.frombuffer(frame.constBits(),dtype=np.uint8).reshape(-1,4)[:,:3].std()>1.
+    w.fit.click()
+    assert not s.reading.isVisible()
 
 
 def test_two_stocks_navigator_and_undo(workspace):

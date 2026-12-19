@@ -83,6 +83,32 @@ def smoke(app,folder):
         result["strata_sites"]=len(view.batch)
         result["strata_device"]=view.surface.backend
         capture("scope")
+        import numpy as np
+        def verify_surface(pane):
+            im = pane.surface.capture()
+            if im.isNull() or np.frombuffer(im.constBits(),dtype=np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*4:4].std()<.4:
+                raise ValueError("Empty microscope frame")
+        verify_surface(view)
+        w.modes.pick(2)
+        w.strata.appearance.pick(1)
+        w.strata.tracks["separation"][0].setValue(160)
+        capture("section")
+        verify_surface(view)
+        w.modes.pick(3)
+        wait(lambda:w.strata.reading.isVisible())
+        capture("light")
+        verify_surface(view)
+        w.modes.pick(1)
+        w.dual.click()
+        b=w.strata.panes[1]
+        wait(lambda:b.batch is not None and not b.pending and not view.pending)
+        capture("comparison")
+        verify_surface(b)
+        x,y=w.strata.camera.xy
+        w.modes.pick(0)
+        wait(lambda:view.detail is not None and b.detail is not None)
+        assert tuple(w.strata.camera.xy)==(x,y)
+        result["strata_views"]=["grains","section","light","compare","photo"]
         w.switch(3)
         capture("table")
         w.switch(0)
