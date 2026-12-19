@@ -2,6 +2,10 @@
 
 ## Browser preview after the 2.2.0 Windows release
 
+Phone users can [scroll the whole editor and drag a comparison line](BROWSER.md#compare-on-a-phone). B starts on the original. Pick a film for either side and save the comparison with the frame.
+
+New imports under warm, concentrated light can start with [Lamplight](BROWSER.md#warm-light-after-dark), an editable Night 640T print. The reference matcher now checks highlight alignment when framing differs. The [Gold 200 transfer study](REAL_FILM.md) reports the updated results. The Windows source adds Lamplight to development suggestions for suitable scenes.
+
 The [live darkroom](BROWSER.md) adds four lenses with optional depth maps, negative inversion and dust repair, [personal color profiles](BROWSER_CALIBRATION.md) checked on a second scene, and 16-bit PNG, float TIFF and OpenEXR export. Saved frames now reopen on the selected side of a comparison. A and B keep separate slider gestures in the undo history. Large previews reuse the camera frame on suitable GPUs. The original 2.2.0 Windows downloads are unchanged.
 
 ## 2.2.0 · Through the emulsion

@@ -13,12 +13,32 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 ## First photograph
 
 1. Use **Open**, drop files or paste a photograph. The first print develops automatically. The stock above the controls opens all 53 films. Double-click a slider or tap its value to restore the default.
-2. Scroll or spread two fingers over the detail you want. Between the whole print and the microscope, Silvercellar renders smaller film areas at a finer pitch. On the GPU this starts during the gesture. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
+2. Use the mouse wheel or spread two fingers over the detail you want. Between the whole print and the microscope, Silvercellar renders smaller film areas at a finer pitch. On the GPU this starts during the gesture. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
-5. **Compare** synchronizes two views. **A** and **B** determine which recipe you edit. A shared gate keeps the scales aligned. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
+5. **Compare** keeps both views at the same position and scale. Tap **A** or **B** to edit that film. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
 
 The emulsion covers the whole photograph. Site addresses come from the frame seed, film dimensions, layer and cell coordinates. The app requests only the sites around the camera. It reuses the same exposure and density calculation for the 3D view and the print. An optical view depicts the simulated objects. The scan includes aperture, printing and scanner effects. Morphology and depth remain estimated. See [Strata science](STRATA_SCIENCE.md) and [the aperture study](APERTURE_STUDY.md).
+
+## Compare on a phone
+
+Tap **Compare**. A shows your print on the left and B shows the original on the right. Drag the vertical line across the photograph to uncover either side. With a keyboard, focus the divider and use the arrow keys, Home or End. Wider desktop layouts keep two panes.
+
+| Start with the original | Tap **Original** beside B and choose Silver 400 |
+| --- | --- |
+| [![Portrait 400 on the left and the original on the right](gallery/compare-original.png)](gallery/compare-original.png) | [![Silver 400 selected for B, with Portrait 400 still on A](gallery/compare-film.png)](gallery/compare-film.png) |
+
+Tap either film name to change just that film. To bring back the source, tap B’s film name and choose **Original photo**. The original stays photographic as you zoom. Choose a film on both sides to compare the grains. The two captures above use the bundled [Hansaplatz](gallery.md) photograph in Edge touch emulation.
+
+Swipe vertically over the fitted picture or the controls to scroll the whole page. Pinch to zoom. Once zoomed in, drag the image to navigate, or use **Fit** to resume page scrolling over the print.
+
+## Warm light after dark
+
+When a small bright source lights an otherwise dark scene in warm tones, a new import can open with **Lamplight**. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Portrait 400 print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
+
+The [lighting check](../web/ui/lamplight.js) samples the unedited image for deep shadows, bright areas and amber midtones. It adapts exposure, white balance, paper contrast and falloff around a [16 mm Night 640T recipe](../silvercellar/data/Lamplight.silver). The smaller gate makes optical spread and grain more visible at a given print size. This is an artistic interpretation. The thresholds are estimates. Reopening a saved frame preserves the choice you made. Offline, the standard print remains available if the tungsten film table has yet to download.
+
+For a specific look, use **… → Match a reference**, choose a photograph and tap **Find three recipes**. The matcher checks highlight positions before fitting local color correspondences. When the framing differs, it can compare the tones without assuming that the brightest objects coincide. Inspect all three proofs and tap one to edit it.
 
 ## Darkroom tools
 
@@ -39,7 +59,7 @@ The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 1
 
 ## Reopening work and working offline
 
-The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, active pane, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
+The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, active pane, choice of original or film for B, divider position, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
 
 The first online visit loads the app, both demos and their film tables. Further films load on demand. Allow the first visit to complete, then use **… → Offline library** to fetch all films. Private browsing, storage limits, cleared site data or browser eviction can remove these files. Reopen online to refresh them. Save edits before closing old tabs to receive an updated app. A shared device can retain the downloaded library. The app cache excludes imported image data, projects and exports.
 
@@ -68,6 +88,10 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 
 ### Public deployment
 
+The [phone update](https://github.com/AhanBhatt/Silvercellar/actions/runs/50530165236) at [8aad7a8](https://github.com/AhanBhatt/Silvercellar/tree/8aad7a8) passed the [comparison](../web/tests/phone.cjs), [Lamplight](../web/tests/lamplight.cjs) and [reference lighting](../web/tests/match-light.cjs) tests on the live site with both WebGPU and WebAssembly. Edge touch emulation covered widths of 320, 375, 390 and 430 CSS pixels in portrait and 844 in landscape. The comparison test scrolls over the fitted photograph and controls, changes each side independently, moves the divider, checks the selected export and reopens a saved frame. Synthetic lighting tests exercise warm and cool targets, displaced highlights, missing film data and undo. They test behavior without ranking the appearance of a print.
+
+The [histogram update](https://github.com/AhanBhatt/Silvercellar/actions/runs/50530738812) at [26f3c58](https://github.com/AhanBhatt/Silvercellar/tree/26f3c58) passed the live negative inversion tests on desktop and touch layouts. These check that undo restores the settled histogram and reopening a saved negative reproduces the exported PNG.
+
 The [post-release editor](https://github.com/AhanBhatt/Silvercellar/actions/runs/50526673166) at [6996851](https://github.com/AhanBhatt/Silvercellar/tree/6996851) passed live Edge checks of photo and microscope editing, offline library, recording and RAW import. The WebGPU and forced WebAssembly runs exercised all four lenses, inferred and imported depth, undo, redo, saved comparisons, high-precision exports and calibration. The saved-frame check also opened older files without active-pane metadata. These checks used a Windows computer, including its touch emulation.
 
 The [next deployment](https://github.com/AhanBhatt/Silvercellar/actions/runs/50527382726) added regression scripts and the comparison reports. All 31 deployed browser source files checked against [66c4adb](https://github.com/AhanBhatt/Silvercellar/tree/66c4adb) matched after normalizing line endings and substituting the build reference. That comparison covered JavaScript modules, styles, HTML, manifests and shaders. It excluded the generated service worker, compiled modules and data.
@@ -86,7 +110,7 @@ The [anchor test](../web/tests/anchors.cjs) starts from the entire Urban Street 
 
 ### Comparison with film scans
 
-For a real-film counterpoint, the [three-scene Gold 200 study](REAL_FILM.md) found that transferring exposure alone did slightly better on average than transferring the fitted recipe. The result also depends on scan inversion.
+In the [three-scene Gold 200 study](REAL_FILM.md), the full recipe reduced mean color error in three of six transfers compared with exposure alone. The respective averages were 11.98 and 12.06 ΔE₀₀. The small sample and sensitivity to scan inversion leave the advantage uncertain.
 
 ### Timing boundary
 
@@ -169,6 +193,12 @@ node web/engine/tests/validate.cjs --cpu
 node web/tests/app.cjs
 node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
+node web/tests/phone.cjs
+node web/tests/phone.cjs --cpu
+node web/tests/lamplight.cjs
+node web/tests/lamplight.cjs --cpu
+node web/tests/match-light.cjs
+node web/tests/match-light.cjs --cpu
 node web/tests/anchors.cjs
 node web/tests/optics.cjs
 node web/tests/optics.cjs --cpu
@@ -194,5 +224,5 @@ node web/tests/tour.cjs
 .venv/Scripts/python.exe web/tests/tour.py
 ~~~
 
-The last two commands record the real compositor and encode the walkthrough in docs/gallery. The three phone-layout images are touch-print.png, touch-grains.png and touch-pair.png from .cache/browser-gpu after the WebGPU app test. The [RAW tests](../web/raw/README.md) use additional licensed camera files. The [microscope tests](../web/scope/tests/README.md) require a native OpenGL context.
+The last two commands record the real compositor and encode the walkthrough in docs/gallery. The three phone-layout images are touch-print.png, touch-grains.png and touch-pair.png from .cache/browser-gpu after the WebGPU app test. The phone comparison test saves original.png and silver.png under .cache/phone-compare/gpu for the two divider captures. The [RAW tests](../web/raw/README.md) use additional licensed camera files. The [microscope tests](../web/scope/tests/README.md) require a native OpenGL context.
 

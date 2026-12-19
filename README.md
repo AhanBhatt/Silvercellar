@@ -14,6 +14,8 @@ Scroll into the lights above the street, or spread two fingers on a phone. Keep 
 
 The **browser preview** runs on your own device with WebGPU or a WebAssembly fallback. Photographs stay local. Choose **Save frame with original** before closing a tab to keep your edits. Strata needs WebGL 2. Physical phone performance remains unverified.
 
+On a phone, tap **[Compare](docs/BROWSER.md#compare-on-a-phone)** and drag the line to reveal the original. Tap **Original** beside B to try a second film. For portraits lit by a single warm lamp, the [Lamplight print](docs/BROWSER.md#warm-light-after-dark) can open automatically. One undo returns to Portrait 400.
+
 You can [invert a negative](docs/BROWSER.md#darkroom-tools), choose a lens and [calibrate a look against two film scans](docs/BROWSER_CALIBRATION.md). The browser accepts 8-bit sRGB at the film engine, even for RAW. Save the computed result as a 16-bit PNG, float TIFF or OpenEXR for further editing. Use Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations.
 
 ## First exposure on Windows
