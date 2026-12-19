@@ -57,3 +57,18 @@ def test_local(photo,kind):
     assert masks.scope(photo,True).shape==(112,384,3)
     assert np.isfinite(proof(photo,masks=(mask,))).all()
 
+
+def test_spectral_paper_swap(photo):
+    from silvercellar.stocks import CATALOG
+    # Every negative can reach Endura as well as 2383, retaining identical dyes.
+    for i,stock in enumerate(CATALOG):
+        if stock.mono or stock.positive: continue
+        params=Settings(stock=i,print_mode="Photographic paper")
+        token=engine.cache_id()
+        kwargs=dict(negative="both",max_size=90,source_id=token)
+        neg1,a=engine.render(photo,params,**kwargs)
+        neg2,b=engine.render(photo,replace(params,print_mode="Cinema print"),**kwargs)
+        np.testing.assert_array_equal(neg1,neg2)
+        assert not np.allclose(a,b),stock.name
+        assert np.isfinite(a).all() and np.isfinite(b).all()
+

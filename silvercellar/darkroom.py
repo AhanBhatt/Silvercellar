@@ -97,8 +97,12 @@ def print_view(a,s,pitch,x0,y0):
     mode=s.print_mode
     grade=s.grade
     exposure=s.print_ev
-    if mode=='Cinema print': grade+=.65
-    if mode=='Photographic paper': grade+=.08
+    # Color negatives use measured paper and print-film spectral models.
+    # Silver, inversion and reversal have a separate estimated viewing route.
+    stock=CATALOG[s.stock]
+    if s.invert or stock.mono or stock.positive:
+        if mode=='Cinema print': grade+=.65
+        if mode=='Photographic paper': grade+=.08
     if mode=='Slide projection':
         # Veiling light in the projection room.
         a=cv2.addWeighted(a,.986,gaussian(a,24/pitch),.012,.002)

@@ -102,6 +102,16 @@ def _profile(name):
     return p
 
 
+@lru_cache(maxsize=8)
+def _other_paper(name):
+    with np.load(DATA/"enlarger"/(name+".npz"), allow_pickle=False) as src:
+        table=np.ascontiguousarray(src["paper"],np.float32)
+    if table.shape!=(53**3,3) or not np.isfinite(table).all():
+        raise ValueError("Invalid spectral enlarger table")
+    table.flags.writeable=False
+    return table, cache_id()
+
+
 def meter(image: np.ndarray) -> float:
     """Meter one frame. Bound the lift on low-key scenes and point lights."""
     h, w = image.shape[:2]
@@ -233,6 +243,12 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     if region or max(w,h) > tile_size or pixel_um or negative=="status" or layer>=0:
         source_id = 0
     generation = p['generation']
+    if s.paper and not (stock.positive or stock.mono) and negative != "status":
+        cinema_primary = stock.native in (0,1,2,3)
+        cinema_requested = s.print_mode == "Cinema print"
+        paper_requested = s.print_mode == "Photographic paper"
+        if (cinema_primary and paper_requested) or (not cinema_primary and cinema_requested):
+            scanner,generation = _other_paper(stock.profile)
     developed_id = _developed_id(source_id, generation, s.stock, exposure, s.wb, s.push,
                                   s.halation, s.paper, source_pitch) if source_id else 0
     positive = np.empty((out_h, out_w, 3), np.float32)

@@ -36,7 +36,11 @@ def sky(source):
     hue,chroma,v=cv2.split(cv2.cvtColor(rgb,cv2.COLOR_RGB2HSV))
     edges=cv2.Canny(rgb,45,100)
     blue=(hue>85)&(hue<127)&(v>75)
-    bright=(chroma<65)&(v>145)
+    # Keep warm, smooth high-value sky connected through a sunset gradient.
+    # Exclude hard edges so a bright horizon cannot flood dark architecture.
+    bright=(chroma<90)&(v>112)
+    warm=(hue<30)&(chroma<148)&(v>130)
+    bright |= warm & (np.arange(h)[:,None]<.83*h)
     seeds=np.uint8((blue|bright)&(cv2.dilate(edges,np.ones((3,3),'B'))==0))
     n,labels,stats,_=cv2.connectedComponentsWithStats(seeds,8)
     keep=np.zeros(n,np.float32)

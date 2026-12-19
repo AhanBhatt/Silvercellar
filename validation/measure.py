@@ -153,6 +153,7 @@ def fingerprint():
             *source.glob("physical/**/*.cu"),
             *source.glob("data/curves/*.csv"),
             *source.glob("data/profiles/*.npz"),
+            *source.glob("data/enlarger/*.npz"),
             *BASE.glob("checks/*.csv"),
             BASE / "measure.py",
             BASE / "targets.py",

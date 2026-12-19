@@ -1,0 +1,7 @@
+Spectral enlarger tables, Silvercellar 2.0.0
+Adapted from Andrea Volpato's spektrafilm, CC BY-SA 4.0, and Jan Lohse's
+spectral_film_lut under MIT. Released under CC BY-SA 4.0. See licenses
+in ../licenses, ../profiles/CHANGELOG.txt, docs/STOCKS.md and the build
+steps in scripts/print_stocks.py. Additional projections use the alternate
+print stock with a neutral midgray calibration at 18% reflectance.
+https://creativecommons.org/licenses/by-sa/4.0/

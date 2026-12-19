@@ -56,12 +56,15 @@ QScrollBar::add-page,QScrollBar::sub-page { background:none; }
 QLineEdit,QComboBox { background:#292a2d; padding:8px; border:1px solid #464748; border-radius:5px; }
 QComboBox QAbstractItemView { background:#303133; selection-background-color:#68503a; }
 QCheckBox { spacing:9px; }
+QCheckBox::indicator { width:13px; height:13px; border:1px solid #797a7b; background:#222326; border-radius:3px; }
+QCheckBox::indicator:checked { background:#ffb463; border-color:#ffb463; image:url("CHECKMARK"); }
+QCheckBox::indicator:hover { border-color:#ffb463; }
 QSpinBox,QDoubleSpinBox { background:#292a2d; padding:3px; border:1px solid #464748; border-radius:4px; }
 QTableWidget { background:#191a1b; gridline-color:#323335; border:1px solid #343537; selection-background-color:#524232; }
 QHeaderView::section { background:#242528; color:#c2c3c6; padding:5px; border:1px solid #323335; }
 QProgressBar { background:#373738; border-radius:2px; border:none; height:4px; }
 QProgressBar::chunk { background:#ffb463; border-radius:2px; }
-"""
+""".replace("CHECKMARK",(DATA / "icons/check.svg").as_posix())
 
 @lru_cache(maxsize=128)
 def icon(name, tint="#c2c3c6"):

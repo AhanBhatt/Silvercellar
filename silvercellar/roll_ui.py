@@ -1,10 +1,10 @@
 """Select, meter and proof a named subset of catalog versions."""
 from pathlib import Path
 from dataclasses import replace
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import Qt,QRectF
+from PySide6.QtGui import QPixmap,QPainter,QColor
 from PySide6.QtWidgets import (QDialog, QComboBox, QTableWidget, QTableWidgetItem,
-    QCheckBox, QInputDialog, QHeaderView, QDoubleSpinBox, QMessageBox, QSplitter)
+    QWidget, QCheckBox, QInputDialog, QHeaderView, QDoubleSpinBox, QMessageBox, QSplitter)
 from .theme import box, button, label
 from . import rolls
 from .workers import Lane,bitmap
@@ -19,6 +19,34 @@ def meter_task(emit,stop,rows):
 def proof_task(emit,stop,rows,plans):
     rolls.compare(rows,plans,lambda i,j,a:emit("tile",(i,j,bitmap(a))),stop.is_set)
     emit('progress',f"Compared {len(rows)} photographs  ·  Select a column to apply")
+
+
+class ProofSheet(QWidget):
+    """All twenty triptychs fit at once, with aligned A, B and C columns."""
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.tiles={}
+        self.rows=0
+
+    def paintEvent(self,event):
+        import math
+        from .viewer import fit
+        if not self.rows:return
+        p=QPainter(self)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        cols=min(self.rows,3 if self.rows>10 else 2)
+        rows=math.ceil(self.rows/cols)
+        ww,hh=self.width()/cols,self.height()/rows
+        tw=(ww-42)/3
+        for i in range(self.rows):
+            x,y=i%cols*ww,i//cols*hh
+            p.fillRect(QRectF(x,y,ww-4,hh-4),QColor('#1c1d1f'))
+            p.setPen(QColor('#ffb463'))
+            p.drawText(QRectF(x,y,29,hh-4),Qt.AlignCenter,str(i+1))
+            for j in range(3):
+                rect=QRectF(x+30+tw*j,y+4,tw-3,hh-12)
+                image=self.tiles.get((i,j))
+                if image:p.drawImage(fit(image,rect),image)
 
 
 class RollDialog(QDialog):
@@ -79,11 +107,14 @@ class RollDialog(QDialog):
         self.proofs.cellClicked.connect(lambda i,j:self.which.setCurrentIndex(j))
         self.proofs.setHorizontalHeaderLabels(["A","B","C"])
         self.proofs.verticalHeader().setDefaultSectionSize(126)
-        split=QSplitter()
+        self.sheet=ProofSheet(self)
+        self.split=split=QSplitter()
         split.addWidget(self.list)
         split.addWidget(self.proofs)
         split.setSizes([465,655])
         main.addWidget(split,1)
+        main.addWidget(self.sheet,1)
+        self.sheet.hide()
         row=box()
         self.selectors=[]
         for i,k in enumerate("ABC"):
@@ -99,6 +130,9 @@ class RollDialog(QDialog):
         self.compare=button("Compare 20",action=self.proof,style="rim")
         self.compare.setEnabled(False)
         row.addWidget(self.compare)
+        self.fit_button=button("Fit all",action=self.fit_all,toggle=True,tip="Show triptychs in A / B / C order")
+        self.fit_button.setEnabled(False)
+        row.addWidget(self.fit_button)
         main.addLayout(row)
         bar=box()
         self.status=label("Reading light…","dim")
@@ -152,9 +186,11 @@ class RollDialog(QDialog):
         parent=self.parent()
         dlg=AdvisorDialog(self,parent.path,parent.settings,"match")
         if dlg.exec():
+            if dlg.profile_name:
+                self.catalog.save(dlg.profile_name,dlg.settings)
             self.choices.append(dlg.settings)
             for c in self.selectors:
-                c.addItem(f"Reference · {STOCKS[dlg.settings.stock]}")
+                c.addItem(dlg.profile_name or f"Reference · {STOCKS[dlg.settings.stock]}")
             self.selectors[self.which.currentIndex()].setCurrentIndex(len(self.choices)-1)
         dlg.deleteLater()
 
@@ -180,8 +216,10 @@ class RollDialog(QDialog):
             self.status.setText(f"{len(self.readings)} frames  ·  {len(flagged)} outliers  ·  {len(self.errors)} unavailable")
         if topic=="tile":
             i,j,im=data
+            self.sheet.tiles[i,j]=im
+            self.sheet.update()
             cell=label()
-            cell.setToolTip(self.proofs.verticalHeaderItem(i).text())
+            cell.setToolTip(self.proofs.verticalHeaderItem(i).toolTip())
             cell.setAlignment(Qt.AlignCenter)
             cell.setPixmap(QPixmap.fromImage(im).scaled(max(64,self.proofs.columnWidth(j)-4),120,
                                                         Qt.KeepAspectRatio,Qt.SmoothTransformation))
@@ -192,8 +230,19 @@ class RollDialog(QDialog):
         edits={r['id']:self.list.cellWidget(i,3).value() for i,r in enumerate(self.rows)}
         return rolls.batch(self.readings,selected,rows,self.auto.isChecked(),edits)[0]
 
+    def fit_all(self):
+        full=self.fit_button.isChecked()
+        self.split.setVisible(not full)
+        self.sheet.setVisible(full)
+        self.fit_button.setText("Review" if full else "Fit all")
+
     def proof(self):
         rows=[r for r in self.selected() if r['id'] in self.readings][:20]
+        self.sheet.tiles={}
+        self.sheet.rows=len(rows)
+        self.fit_button.setEnabled(bool(rows))
+        self.fit_button.setChecked(len(rows)>6)
+        self.fit_all()
         self.proofs.clearContents()
         self.proofs.setRowCount(len(rows))
         for i,row in enumerate(rows):
