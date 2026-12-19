@@ -52,6 +52,12 @@ Use the [Windows app](guide.md) for the full precision of camera files, high-bit
 | [Camera decoding](../web/tests/raw.json) | Peak difference of one 8-bit code, p99 of zero on each file | 990,735 sampled channels on five RAWs, compared with native display conversion. |
 | [Browser compatibility](../web/tests/engines.json) | Import, edit, 3D, PNG and cached reload passed in the tested Firefox and WebKit builds | Headless Windows runs. The server refused requests during offline checks. |
 
+### Public deployment
+
+The [Pages build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50523226781) ran from [f9de274](https://github.com/AhanBhatt/Silvercellar/tree/f9de274). The deployed app passed the [WebGPU](../web/tests/pages-gpu.json) and [forced CPU](../web/tests/pages-cpu.json) import, exposure, touch or wheel zoom, coordinate, paired-view, PNG and offline-reload checks. The [full library check](../web/tests/pages-library.json) cached 51 compressed tables (162.3 MiB), disabled networking, reloaded and verified all 53 profiles before entering Strata on Pan F Plus. A 4256 × 2858 Sony ARW was opened, developed, inspected in Strata and saved at source size with the touch layout offline. Exported video was decoded and checked for changing imagery in both panes. The [frame test](../web/tests/frame.cjs) reloaded a masked comparison at the saved location, with identical viewport screenshots.
+
+For a real-film counterpoint, the [three-scene Gold 200 study](REAL_FILM.md) found that transferring exposure alone did slightly better on average than transferring the fitted recipe. The result also depends on scan inversion.
+
 ### Timing boundary
 
 Headless Edge on the Windows system described in [performance](performance.md) developed a synthetic 6000 × 4000 input with Portrait 400 and alternating ±0.1 EV. [Warm WebGPU medians](../web/engine/tests/gpu.json) were 16.20 ms at 1200 × 800, 24.85 ms at 1600 × 1067 and 317.60 ms at 6000 × 4000. Each preview used twenty samples, full size used five. These observations run from decoded RGBA to readback. They exclude file I/O, display, startup and encoding.
@@ -82,6 +88,7 @@ node web/engine/tests/validate.cjs --cpu
 node web/tests/app.cjs
 node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
+node web/tests/library.cjs
 node web/tests/navigation.cjs
 node web/tests/record.cjs
 node web/tests/tools.cjs --deep

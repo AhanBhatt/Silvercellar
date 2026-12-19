@@ -1,5 +1,11 @@
 # Change history
 
+## 2.2.0 · Through the emulsion
+
+[Release notes](RELEASE-2.2.0.md) · [Changes since 2.1.1](https://github.com/AhanBhatt/Silvercellar/compare/v2.1.1...v2.2.0)
+
+Scroll from the print into Strata on Windows. The microscope holds the point under your pointer and adds control of the illuminator, objective aperture and focus. The new [browser preview](BROWSER.md) develops stills locally, including supported RAW files. It supports pinch zoom, paired views, saved frames and short recordings. A [six-stock study](APERTURE_STUDY.md) checks how aperture integration affects the modeled density.
+
 ## 2.1.1 · From grain to pixel
 
 [Release notes](RELEASE-2.1.1.md) · [Changes since 2.1.0](https://github.com/AhanBhatt/Silvercellar/compare/v2.1.0...v2.1.1)

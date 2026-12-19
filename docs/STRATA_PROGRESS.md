@@ -1,6 +1,6 @@
 # Strata implementation record
 
-Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silvercellar/commit/14b4102). This file tracks the work through Silvercellar 2.1.1.
+Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silvercellar/commit/14b4102). This file tracks the work through Silvercellar 2.2.0.
 
 | Area | Implementation | Verification |
 | --- | --- | --- |
@@ -10,6 +10,16 @@ Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silve
 | Windows integration | [Workspace and controls](STRATA.md) | [Interaction and reopening tests](../tests/test_strata_window.py) |
 | Scientific checks | [Measurement report](STRATA_SCIENCE.md) | [Experiment](../validation/strata.py) and [regressions](../tests/test_strata_validation.py) |
 | Delivery | [Installation evidence and timing](STRATA_QA.md) | [Packaging](BUILD.md) and [release verifier](../scripts/verify_release.py) |
+
+## 2.2.0 verification
+
+- [x] Follow an off-center detail from the positive print into the emulsion on Windows and return to the print. [Tests](../tests/test_strata_transition.py)
+- [x] Inspect objective focus, aperture and illumination on the desktop hardware and software paths. [Guide](STRATA.md)
+- [x] Compare the native film model against WebGPU and WebAssembly across all 53 films. Inspect projection differences separately. [Browser evidence](BROWSER.md#evidence)
+- [x] Open, edit, zoom, compare, record and export on the hosted site. Revisit paired views with the same seed and camera. Exercise offline Firefox and WebKit in phone-sized windows.
+- [x] Check six films over different apertures. [Results and limitations](APERTURE_STUDY.md)
+- [ ] Measure physical phone and tablet performance, battery use and memory limits. Browser output remains sRGB. Full Windows workflow parity remains open.
+- [ ] Obtain an authorized signing certificate and independent measured micrographs under known processing conditions.
 
 ## 2.1.1 verification
 

@@ -1,12 +1,22 @@
 ![Silvercellar · An offline film darkroom for Windows](docs/gallery/cover.jpg)
 
-**Silvercellar develops photographs and motion footage on Windows.** Drop in a photograph and choose a film. The first scan appears automatically. Press **N** to turn the negative over to the light, or **M** to open **Strata**, the 3D grain microscope.
+**Silvercellar is a local film darkroom.** Open a photograph, choose a film and follow a detail from the finished print down to an individual grain. The same exposure drives the print and the microscope.
 
-[Download for Windows](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.1.1) &nbsp; · &nbsp; [Darkroom guide](docs/guide.md) &nbsp; · &nbsp; [Film library](docs/STOCKS.md) &nbsp; · &nbsp; [Motion](docs/MOTION.md) &nbsp; · &nbsp; [Measurements](docs/measurements.md)
+**[Develop a photo in your browser](https://ahanbhatt.github.io/Silvercellar/)** &nbsp; · &nbsp; [Download for Windows](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) &nbsp; · &nbsp; [Film library](docs/STOCKS.md) &nbsp; · &nbsp; [Darkroom guide](docs/guide.md) &nbsp; · &nbsp; [Measurements](docs/measurements.md)
 
-## First exposure
+## From the street to the emulsion
 
-Run **Silvercellar-2.1.1-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/STRATA_QA.md) before opening them.
+Scroll into the lights above the street, or spread two fingers on a phone. Keep going until the image resolves into dye clouds. Drag to rotate the emulsion. Use the navigator to cross the street at the same magnification.
+
+[![An actual browser session zooming into Hansaplatz, rotating the emulsion and comparing two cross-sections](docs/gallery/browser.gif)](docs/gallery/browser.mp4)
+
+[Watch the recording](docs/gallery/browser.mp4) &nbsp; · &nbsp; [See the phone layout](docs/BROWSER.md) &nbsp; · &nbsp; [Inspect the tests](docs/BROWSER.md#evidence)
+
+The **browser preview** runs on your own device with WebGPU or a WebAssembly fallback. Photographs stay local. Choose **Save frame with original** before closing a tab to keep your edits. The browser uses 8-bit sRGB and needs WebGL 2 for 3D. Use Windows for high-bit-depth work, [motion](docs/MOTION.md), ICC proofing, full lens controls and editor integrations. Physical phone performance remains unverified.
+
+## First exposure on Windows
+
+Run **Silvercellar-2.2.0-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/STRATA_QA.md) before opening them.
 
 1. Drag a file or folder onto the darkroom. Select the **film canister** to choose a stock.
 2. Try **Contact sheet** to compare stocks at one meter reading. Choose **Test strip** to bracket the exposure. Hold **Space** to see the original.
@@ -18,7 +28,7 @@ Run **Silvercellar-2.1.1-Setup-x64.exe** or extract the entire portable ZIP and 
 
 ## Strata  /  Inside a photograph
 
-Start with a bright window in Hansaplatz. Zoom until the window disappears and you can pick out a single dye cloud. Click it to read its depth, exposure and contribution to the pixel. Switch back to **Photo**. A ring marks the same spot on the print. Choose **1:1** to see each export pixel on a single display pixel.
+Scroll into the developed print or press **M** to recall the microscope. Start with a bright window in Hansaplatz. Zoom until the window disappears and you can pick out a single dye cloud. Click it to read its depth, exposure and contribution to the pixel. Switch back to **Photo**. A ring marks the same spot on the print. Choose **1:1** to see each export pixel on a single display pixel.
 
 [![The Strata microscope in motion, rotating through a developed photograph, selecting a site and comparing two films](docs/gallery/strata.gif)](docs/gallery/strata.mp4)
 
@@ -40,7 +50,7 @@ An independent calculation reconstructed 576 pixels from site records and film r
 
 ![Kodak 5219 green-channel chart readings and simulated response](docs/gallery/strata-response.png)
 
-[Model and sources](docs/EMULSION.md) · [Chart residuals and open questions](docs/STRATA_SCIENCE.md) · [Windows frame times](docs/STRATA_QA.md) · [Raw observations](validation/strata.json)
+[Six films under different apertures](docs/APERTURE_STUDY.md) · [Model and sources](docs/EMULSION.md) · [Chart residuals and open questions](docs/STRATA_SCIENCE.md) · [Windows frame times](docs/STRATA_QA.md) · [Raw observations](validation/strata.json)
 
 </details>
 
@@ -59,7 +69,7 @@ In the Hamburg photograph, look at the fading light on the windows. In Hansaplat
 | Geranium | [Sony DSLR-A500](docs/gallery/flowers-source.jpg) | [Gold 200 on paper](docs/gallery/flowers-film.jpg) |
 | Lakeside | [iPhone ProRAW](docs/gallery/lake-source.jpg) | [Silver 400](docs/gallery/lake-film.jpg) |
 
-Download **Silvercellar-2.1.1-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.1.1) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
+Download **Silvercellar-2.2.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
 
 <details>
 <summary><strong>View all 53 stocks at a single exposure</strong></summary>
@@ -124,13 +134,14 @@ CUDA, OpenCL and CPU paths share the film model. Local processing needs no servi
 
 On four calibration stocks, the largest channel mean absolute error against held-out density readings was **0.0194 D**. The readings came from the same published charts used for fitting. In a separate test of real Gold 200 scans, mean color differences ranged from **10.39 to 14.65 ΔE00**. Scene alignment, exposure and inversion all affected the results. Matching a chart is a much narrower test than matching a photograph.
 
-[Source readings and residuals](docs/measurements.md) &nbsp; · &nbsp; [Real film and competing renderers](docs/comparison.md) &nbsp; · &nbsp; [Latency and memory](docs/performance.md) &nbsp; · &nbsp; [Blind comparison](docs/comparison.md#reproduction)
+[Source readings and residuals](docs/measurements.md) &nbsp; · &nbsp; [Transferring a match between photographs](docs/REAL_FILM.md) &nbsp; · &nbsp; [Real film and competing renderers](docs/comparison.md) &nbsp; · &nbsp; [Latency and memory](docs/performance.md) &nbsp; · &nbsp; [Blind comparison](docs/comparison.md#reproduction)
 
 ## Working with Silvercellar
 
 | | |
 | --- | --- |
-| Strata | [Microscope](docs/STRATA.md) · [GPU and software rendering](docs/STRATA_GRAPHICS.md) · [Release notes](docs/RELEASE-2.1.1.md) |
+| Browser | [Tools and offline use](docs/BROWSER.md) · [Camera RAW](web/raw/README.md) · [Build and tests](docs/BROWSER.md#reproduce) |
+| Strata | [Microscope](docs/STRATA.md) · [GPU and software rendering](docs/STRATA_GRAPHICS.md) · [Release notes](docs/RELEASE-2.2.0.md) |
 | Photographs | [File formats and profiles](docs/io.md) · [Local adjustments and proofing](docs/guide.md#open-the-studio-controls) · [Film calibration](docs/advisor.md) |
 | Motion | [Log, HDR, keyframes and audio](docs/MOTION.md) · [Resolve OpenFX](ofx/README.md) |
 | Other editors | [Lightroom Classic, Photoshop and Capture One](docs/EDITORS.md) · [Host verification limits](docs/QA.md) |

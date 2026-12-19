@@ -1,4 +1,6 @@
-# Building Silvercellar 2.1.1 on Windows
+# Building Silvercellar 2.2.0 on Windows
+
+The web distribution uses a separate [WASI and Pages build](BROWSER.md#reproduce). It shares the film model and stock tables. The Windows build does not need the browser toolchain.
 
 The packaged app and its film tables work offline. A new development checkout needs network access for its locked dependencies, build tools and any optional validation data. The release includes the installer, portable app, companion sources and validation material.
 

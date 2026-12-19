@@ -4,7 +4,9 @@
 
 ## Develop your first photograph
 
-On Windows 11 x64, check the download’s SHA-256 against the trusted release record. Run **Silvercellar-2.1.1-Setup-x64.exe** for your account, or extract the entire portable ZIP and open **Silvercellar.exe**. Keep the adjacent `_internal` folder. Both editions work offline and include the renderer. Silvercellar tries CUDA, then [OpenCL](OPENCL.md), then the CPU.
+For touch controls and the online edition, see [Silvercellar in a browser](BROWSER.md). On Windows, scroll over any detail in the developed print to enter [Strata](STRATA.md). Scroll back to fit the photograph or use **0**. **M** still opens a dedicated microscope session.
+
+On Windows 11 x64, check the download’s SHA-256 against the trusted release record. Run **Silvercellar-2.2.0-Setup-x64.exe** for your account, or extract the entire portable ZIP and open **Silvercellar.exe**. Keep the adjacent `_internal` folder. Both editions work offline and include the renderer. Silvercellar tries CUDA, then [OpenCL](OPENCL.md), then the CPU.
 
 1. Drop a photograph into the window, click **Open** or paste from the clipboard. To try the darkroom first, choose a sample in the bottom strip. You can restore the samples through **Silvercellar → Open sample photographs**.
 2. Click the canister under **Film stock** on the right and choose a film. A new frame starts on **Night 640T**. Development happens automatically.

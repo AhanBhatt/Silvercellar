@@ -1,0 +1,38 @@
+{
+  "browser": "159.0.4402.55",
+  "host": "ahanbhatt.github.io",
+  "cases": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 920
+      },
+      "simulatedTouch": false,
+      "deviceScaleFactor": 1,
+      "backend": "WebAssembly",
+      "zoom": "22.822 × 11.159 mm · 0.0546 µm/px",
+      "moved": "2.829 × 14.400 mm · 0.0546 µm/px",
+      "size": "1440 × 960",
+      "exportBytes": 3012439,
+      "modePositionRetained": true,
+      "offlineReopenAndScope": true,
+      "unexpectedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "simulatedTouch": true,
+      "deviceScaleFactor": 2,
+      "backend": "WebAssembly",
+      "zoom": "22.379 × 10.762 mm · 0.0378 µm/px",
+      "moved": "0.000 × 14.400 mm · 0.0378 µm/px",
+      "size": "1440 × 960",
+      "exportBytes": 3012520,
+      "modePositionRetained": true,
+      "offlineReopenAndScope": true,
+      "unexpectedRequests": []
+    }
+  ]
+}
