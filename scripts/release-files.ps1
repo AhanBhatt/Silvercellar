@@ -27,7 +27,7 @@ try {
     $files+=@($gallery,$plugins)
     $report="$prefix-Validation.md"
     $data=@("# Silvercellar 2.2.0 | Release validation","Tested sources at commit [$revision](https://github.com/AhanBhatt/Silvercellar/tree/$revision).")
-    foreach ($doc in @('STRATA_QA.md','STRATA.md','EMULSION.md','STRATA_GRAPHICS.md','STRATA_SCIENCE.md')) {
+    foreach ($doc in @('STRATA_QA.md','STRATA.md','EMULSION.md','STRATA_GRAPHICS.md','STRATA_SCIENCE.md','APERTURE_STUDY.md','BROWSER.md')) {
         $body=Get-Content -LiteralPath "docs/$doc" -Raw -Encoding utf8
         $body=$body -replace '\]\(\.\./', "](https://github.com/AhanBhatt/Silvercellar/blob/$revision/"
         $body=$body -replace '\]\((?!https?://|#)(?=[^\[\]\s)]+\))', "](https://github.com/AhanBhatt/Silvercellar/blob/$revision/docs/"
