@@ -73,6 +73,37 @@ def _integer(values, dtype):
     return np.rint(gamma * np.iinfo(dtype).max).astype(dtype)
 
 
+@lru_cache(maxsize=1)
+def _thresholds():
+    # Locate transitions in _integer at float32 resolution. The IEC curve
+    # is monotone. Keep its exact NumPy rounding at the boundary.
+    lo = np.zeros(255, np.float32)
+    hi = np.ones_like(lo)
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        above = _integer(mid, np.uint8) > np.arange(255)
+        hi[above] = mid[above]
+        lo[~above] = mid[~above]
+    return np.r_[np.float32(-1), hi, np.float32(2)].astype(np.float32)
+
+
+def _fast8(pixels, exact=True):
+    import ctypes
+    from . import engine
+    src = np.ascontiguousarray(pixels, np.float32)
+    if src.size >= 2**31:
+        return _integer(src, np.uint8)
+    out = np.empty(src.shape, np.uint8)
+    lut = _display_table()
+    boundaries = _thresholds() if exact else None
+    encode = engine._load('cpu').encode8
+    encode.restype = None
+    encode.argtypes = [ctypes.c_int] + 4*[ctypes.c_void_p]
+    encode(src.size, src.ctypes.data, out.ctypes.data, lut.ctypes.data,
+           boundaries.ctypes.data if exact else None)
+    return out
+
+
 def display(image: np.ndarray, monitor: bool = False) -> np.ndarray:
     """Produce an 8-bit sRGB preview or device RGB for the Windows desktop."""
     pixels = np.asarray(image, dtype=np.float32)
@@ -86,6 +117,8 @@ def display(image: np.ndarray, monitor: bool = False) -> np.ndarray:
         except (OSError, ValueError, codecs.CmsError, ImageCms.PyCMSError):
             # Invalid or unsupported display profiles fall back to standard sRGB.
             pass
+    if pixels.size >= 100000:
+        return _fast8(pixels, exact=False)
     indices = np.clip(pixels, 0, 1)
     indices *= 65535
     np.rint(indices, out=indices)
@@ -152,7 +185,11 @@ def _linearize(samples, profile, associated=False):
     if profile == LINEAR:
         result = _float(samples)
     elif profile == SRGB and samples.dtype.kind == "u":
-        result = _srgb_table(samples.dtype)[samples]
+        if samples.dtype == np.uint8 and samples.size > 65536:
+            import cv2
+            result = cv2.LUT(samples, _srgb_table(samples.dtype))
+        else:
+            result = _srgb_table(samples.dtype)[samples]
     else:
         result = _cms(samples, profile)
     if alpha is not None:
@@ -239,7 +276,10 @@ def _raster(path: Path):
             raise DecodeError("This image has unsupported extra channels")
         native = spec.format.basetype
         dtype = native if native in (oiio.UINT8, oiio.UINT16) else oiio.FLOAT
-        data = inp.read_image(dtype)
+        if fmt == "jpeg" and dtype == oiio.UINT8 and spec.nchannels == 3:
+            data = codecs.jpeg_decode(path.read_bytes(), outcolorspace="RGB")
+        else:
+            data = inp.read_image(dtype)
         if data is None:
             raise DecodeError(inp.geterror() or "Image has no readable pixels")
         orientation = spec.get_int_attribute("Orientation", 1)
@@ -268,11 +308,9 @@ def resize(image, max_side):
     if not max_side or max(h, w) <= max_side:
         return image
     factor = max_side / max(h, w)
-    bounds = oiio.ROI(0, max(1, round(w * factor)), 0, max(1, round(h * factor)), 0, 1, 0, 3)
-    preview = oiio.ImageBufAlgo.resize(oiio.ImageBuf(image), filtername="triangle", roi=bounds)
-    if preview.has_error:
-        raise DecodeError(preview.geterror())
-    return preview.get_pixels()
+    import cv2
+    return cv2.resize(image, (max(1, round(w*factor)), max(1, round(h*factor))),
+                      interpolation=cv2.INTER_AREA)
 
 
 def read(path: Path, max_side: int | None = None) -> np.ndarray:
@@ -339,6 +377,11 @@ def write(path: Path, image: np.ndarray | None, kind: str, source: Path | None =
     ext, dtype = formats[kind]
     pixels = np.asarray(image, dtype=np.float32)
     h, w = pixels.shape[:2]
+    if kind == "jpeg" and strip_gps and h*w <= 80_000_000:
+        encoded = codecs.jpeg_encode(_fast8(pixels), level=97, subsampling="444",
+                                     iccprofile=SRGB)
+        path.write_bytes(encoded)
+        return
     spec = oiio.ImageSpec(w, h, 3, dtype)
     spec.attribute("Software", "Silvercellar")
     spec.attribute("Orientation", 1)
@@ -360,10 +403,11 @@ def write(path: Path, image: np.ndarray | None, kind: str, source: Path | None =
     if not out or not out.open(str(path), spec):
         raise OSError(out.geterror() if out else oiio.geterror())
     try:
-        for y in range(0, h, 128):
-            strip = pixels[y:y+128]
+        rows = max(128, 8_000_000 // w) if kind == "jpeg" else 128
+        for y in range(0, h, rows):
+            strip = pixels[y:y+rows]
             if dtype != oiio.FLOAT:
-                strip = _integer(strip, np.uint8 if kind == "jpeg" else np.uint16)
+                strip = _fast8(strip) if kind == "jpeg" else _integer(strip, np.uint16)
             if not out.write_scanlines(y, y + len(strip), 0, strip):
                 raise OSError(out.geterror())
     finally:

@@ -6,6 +6,8 @@
 #include <thread>
 #include <vector>
 #include <memory>
+#include <mutex>
+#include <array>
 
 #ifdef __CUDACC__
 #include <cuda_runtime.h>
@@ -20,46 +22,112 @@ template <typename F> void run(int n, F f) {
     check(cudaGetLastError());
 }
 #else
+#define NOMINMAX
+#include <windows.h>
+#include <atomic>
 #define DEV
 template <typename F> void run(int n, F f) {
     if(n < 32768) {
         for (int i=0; i<n; ++i) f(i);
         return;
     }
-    std::vector<std::thread> workers;
-    int threads = std::clamp(int(std::thread::hardware_concurrency())-2, 1, 16);
-    workers.reserve(threads);
-    try {
-        for(int t=0; t<threads; ++t) {
-            workers.emplace_back([=]{
-                int step = (n+threads-1)/threads;
-                for (int i=step*t; i<std::min(n,step*(t+1)); ++i) f(i);
-            });
+    struct Job {
+        int n, step;
+        F fn;
+        std::atomic<int> offset{0};
+        static void CALLBACK work(PTP_CALLBACK_INSTANCE, void* context, PTP_WORK) {
+            auto& j=*static_cast<Job*>(context);
+            for (;;) {
+                const int start=j.offset.fetch_add(j.step,std::memory_order_relaxed);
+                if(start >= j.n) break;
+                const int end=std::min(j.n,start+j.step);
+                for(int i=start; i<end; ++i) j.fn(i);
+            }
         }
-    } catch (...) {
-        for(auto& task: workers) task.join();
-        throw;
+    };
+    int threads = std::clamp(int(std::thread::hardware_concurrency())-2, 1, 16);
+    Job job{n,std::max(1024,n/(threads*6)),f};
+    auto task=CreateThreadpoolWork(Job::work,&job,nullptr);
+    if(task) for(int t=1;t<threads;++t) SubmitThreadpoolWork(task);
+    Job::work(nullptr,&job,nullptr);
+    if(task) {
+        WaitForThreadpoolWorkCallbacks(task,FALSE);
+        CloseThreadpoolWork(task);
     }
-    for(auto& task: workers) task.join();
 }
 #endif
 
-// A tile owns its buffers, so the preview and export may run concurrently.
+// Bounded pool. Never run CUDA destructors under the Windows DLL loader lock.
+// A lease is exclusive, even while two Qt lanes render different photographs.
+#ifdef __CUDACC__
+struct Arena {
+    struct Block { float* ptr=nullptr; size_t count=0; uint64_t stamp=0; };
+    Block blocks[16] = {};
+    uint64_t developed=0;
+    bool busy=false;
+    void clear() {
+        developed=0;
+        for(auto& b:blocks) {
+            if (b.ptr) cudaFree(b.ptr);
+            b={};
+        }
+    }
+};
+static Arena pool[4];
+static std::mutex selection;
+#endif
+
 class Workspace {
 #ifdef __CUDACC__
-    std::vector<float*> blocks;
+    Arena* arena=nullptr;
+    int next=0;
 #else
     std::vector<std::unique_ptr<float[]>> blocks;
 #endif
 public:
-    Workspace() { blocks.reserve(20); }
-    float* alloc(size_t count, const float* host=nullptr) {
+    Workspace(uint64_t stamp) {
 #ifdef __CUDACC__
-        float* ptr;
-        check(cudaMalloc(&ptr, count*sizeof(float)));
-        blocks.push_back(ptr);
-        if (host) check(cudaMemcpy(ptr, host, count*sizeof(float), cudaMemcpyHostToDevice));
-        return ptr;
+        std::lock_guard<std::mutex> lock(selection);
+        for(auto& a:pool) if(!a.busy) {
+            if(!arena) arena=&a;
+            if(stamp && stamp==a.developed) { arena=&a; break; }
+        }
+        if(!arena) throw 2;
+        arena->busy=true;
+#else
+        blocks.reserve(20);
+#endif
+    }
+    bool resume(uint64_t stamp) {
+#ifdef __CUDACC__
+        bool hit=stamp && arena->developed==stamp;
+        arena->developed=0;
+        return hit;
+#else
+        return false;
+#endif
+    }
+    void finish(uint64_t stamp) {
+#ifdef __CUDACC__
+        arena->developed=stamp;
+#endif
+    }
+    float* alloc(size_t count, const float* host=nullptr, uint64_t stamp=0) {
+#ifdef __CUDACC__
+        auto& b=arena->blocks[next++];
+        if (b.count < count) {
+            if (b.ptr) check(cudaFree(b.ptr));
+            b={};
+            check(cudaMalloc(&b.ptr, count*sizeof(float)));
+            b.count=count;
+        }
+        if(!host) b.stamp=0;
+        if (host && (!stamp || stamp!=b.stamp)) {
+            b.stamp=0;
+            check(cudaMemcpy(b.ptr, host, count*sizeof(float), cudaMemcpyHostToDevice));
+            b.stamp=stamp;
+        }
+        return b.ptr;
 #else
         if(host) return const_cast<float*>(host);
         blocks.emplace_back(new float[count]);
@@ -75,7 +143,9 @@ public:
     }
     ~Workspace() {
 #ifdef __CUDACC__
-        for(auto ptr: blocks) cudaFree(ptr);
+        if(std::uncaught_exceptions()) arena->clear();
+        std::lock_guard<std::mutex> lock(selection);
+        arena->busy=false;
 #endif
     }
 };
@@ -185,6 +255,15 @@ struct Filter {
 
 void blur(const float* source, float* temp, float* dest, int w, int h, Filter filter,
           float cr=1.f, float cg=1.f, float cb=1.f, bool add=false) {
+    // At coarse pitch the side lobes are below float precision. Fuse the
+    // identity convolution and channel accumulation without an intermediate.
+    if(filter.k[0][1]==0 && filter.k[1][1]==0 && filter.k[2][1]==0) {
+        run(w*h*3,[=] DEV (int i){
+            float v=source[i]*(i%3==0 ? cr : i%3==1 ? cg : cb);
+            dest[i]=add ? v+dest[i] : v;
+        });
+        return;
+    }
     for(int axis=0;axis<2;++axis) {
         auto src=axis ? temp : source;
         auto dst=axis ? dest : temp;
@@ -210,7 +289,8 @@ struct Geometry {
     double x0,y0,pitch,source_pitch;
     int w,h,ox,oy,ow,oh,stock,mode,layer,paper,preview;
     uint32_t seed;
-    float exposure,wb,push,halation,grain,contrast,balance;
+    float exposure,wb,push,halation,grain,contrast,balance,spacing;
+    uint64_t profile_id, source_id, developed_id;
 };
 struct Profile {
     float scatter[10],matrix[9],mid[3],gamma[3];
@@ -232,19 +312,21 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
     try {
         auto g=*plan; auto f=*profile;
         const int w=g.w, h=g.h, count=w*h*3;
-        Workspace space;
-        auto source=space.alloc(count,input);
+        Workspace space(g.developed_id);
+        bool reuse=space.resume(g.developed_id);
+        auto source=space.alloc(count,input,g.source_id);
         auto raw=space.alloc(count);
         auto temp=space.alloc(count);
         auto signal=space.alloc(count);
         auto dye=space.alloc(count);
-        auto chroma=space.alloc(201*201*3,spectral);
-        auto curves=space.alloc(1401*3,density);
-        auto pre=space.alloc(1401*3,corrected);
-        auto sigma=space.alloc(1401*3,granularity);
+        auto chroma=space.alloc(201*201*3,spectral,g.profile_id);
+        auto curves=space.alloc(1401*3,density,g.profile_id);
+        auto pre=space.alloc(1401*3,corrected,g.profile_id);
+        auto sigma=space.alloc(1401*3,granularity,g.profile_id);
         const int table=g.stock==5 ? 1 : 53*53*53*3;
-        auto scan=space.alloc(table,scanner);
-        auto neg=negative ? space.alloc(table,lightbox) : nullptr;
+        auto scan=space.alloc(table,scanner,g.profile_id*4+(g.mode?2:g.paper));
+        auto neg=negative ? space.alloc(table,lightbox,g.profile_id) : nullptr;
+        if(!reuse) {
 
         run(w*h,[=] DEV (int i){
             float r=source[i*3]*g.wb, green=source[i*3+1], b=source[i*3+2]/g.wb;
@@ -303,6 +385,7 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
             if(g.stock==5) lens[0]=lens[2]=4.f;
             blur(dye,temp,signal,w,h,Filter(lens,sp));
         }
+        }
         int n=g.ow*g.oh;
         auto result=space.alloc(n*3);
         auto original=negative ? space.alloc(n*3) : nullptr;
@@ -311,7 +394,7 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
             double cy=g.y0+(double(i/g.ow)+.5)*g.pitch;
             float u=float(cx/g.source_pitch-.5-g.ox), v=float(cy/g.source_pitch-.5-g.oy);
             float base[3], d[3], noise[3], original_d[3];
-            float spacing=g.stock==3 ? 2.45f : g.stock==4 ? 3.f : g.stock==5 ? 2.6f : 3.65f;
+            float spacing=g.spacing>0 ? g.spacing : g.stock==3 ? 2.45f : g.stock==4 ? 3.f : g.stock==5 ? 2.6f : 3.65f;
             for(int c=0;c<3;++c) {
                 base[c]=bilinear(dye,w,h,u,v,c);
                 float p=clip(.14f+base[c]*.37f,.12f,.87f);
@@ -352,7 +435,7 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
             }
             float rgb[3];
             for(int c=0;c<3;++c) {
-                if(g.paper && g.stock!=5) rgb[c]=lookup(scan,d,c);
+                if((g.paper || g.stock==6) && g.stock!=5) rgb[c]=lookup(scan,d,c);
                 else {
                     float status=g.stock==5 ? d[0]+scan[0] : lookup(scan,d,c);
                     float gamma=f.gamma[c]*(g.paper ? 1.33f : 1.f);
@@ -381,6 +464,7 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
         });
         space.read(out,result,n*3);
         if(negative) space.read(negative,original,n*3);
+        space.finish(g.developed_id);
         return 0;
     } catch(int e) {
         return e;
@@ -388,3 +472,23 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
         return -1;
     }
 }
+
+// The table stores the first linear float that rounds up to each sRGB code.
+// One comparison corrects the 16-bit index, even for near-black samples.
+#ifndef __CUDACC__
+extern "C" __declspec(dllexport) void encode8(int n, const float* in, uint8_t* out,
+      const uint8_t* table, const float* thresholds) {
+    run(n,[=](int i){
+        float v=in[i]>0.f ? (in[i]<1.f ? in[i] : 1.f) : 0.f;
+        int pos=int(v*65535.f);
+        int q=table[pos];
+        if(thresholds) {
+            q+=int(v>=thresholds[q+1])-int(v<thresholds[q]);
+        } else {
+            float r=v*65535.f-pos;
+            q=table[pos+int(r>.5f || (r==.5f && (pos&1)))];
+        }
+        out[i]=uint8_t(q);
+    });
+}
+#endif

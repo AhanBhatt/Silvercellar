@@ -8,6 +8,7 @@ from __future__ import annotations
 import ctypes as C
 from functools import lru_cache
 import math
+from itertools import count
 from pathlib import Path
 import subprocess
 import sys
@@ -19,7 +20,17 @@ from .model import DATA, Settings
 
 NATIVE = Path(__file__).resolve().parent / "physical"
 _LOCK = threading.RLock()
-_PROFILES = ("5219", "5219", "5219", "5203", "portra", "hp5")
+from .stocks import CATALOG, PROFILES as _PROFILES
+
+_ids = count(1)
+
+def cache_id():
+    """Assign a generation to worker-owned immutable buffers."""
+    return next(_ids)
+
+@lru_cache(maxsize=24)
+def _developed_id(source_id, profile_id, stock, ev, wb, push, halo, paper, pitch):
+    return cache_id()
 
 
 class _Geometry(C.Structure):
@@ -28,7 +39,8 @@ class _Geometry(C.Structure):
                                          "layer", "paper", "preview")] +
                 [("seed", C.c_uint32)] +
                 [(s, C.c_float) for s in ("exposure", "wb", "push", "halation", "grain",
-                                           "contrast", "balance")])
+                                           "contrast", "balance", "spacing")] +
+                [(s, C.c_uint64) for s in ("profile_id", "source_id", "developed_id")])
 
 
 @lru_cache(maxsize=2)
@@ -59,13 +71,17 @@ def device():
         return "cpu"
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=12)
 def _profile(name):
     with np.load(DATA / "profiles" / (name + ".npz"), allow_pickle=False) as src:
         p = {key: np.ascontiguousarray(src[key], dtype=np.float32) for key in src.files}
     p["params"] = np.concatenate([p[k].ravel() for k in ("scatter", "matrix", "mid", "gamma")])
     # Check all native bounds even if a local installation was damaged.
-    cube = 1 if name == 'hp5' else 53**3 * 3
+    stock = CATALOG[_PROFILES.index(name)]
+    cube = 1 if stock.mono else 53**3 * 3
+    p['generation'] = cache_id()
+    if stock.positive and (p['view'].size != cube or not np.isfinite(p['view']).all()):
+        raise ValueError(f'Invalid reversal table for {name}')
     for key, n in (("params", 25), ("raw", 201**2 * 3), ("curves", 4203), ("pre", 4203),
                    ("sigma", 4203), ("status", cube), ("paper", cube), ("neg", cube)):
         if p[key].size != n or not np.isfinite(p[key]).all():
@@ -82,7 +98,7 @@ def meter(image: np.ndarray) -> float:
     y = y[np.isfinite(y)]
     if not y.size:
         return 0.
-    median, white = np.quantile(y, [.5, .992])
+    median, white = np.quantile(y, [.5, .992], overwrite_input=True)
     if white <= .001:
         return 0.
     ev = .3 * math.log2(.18 / max(median, .01)) + .7 * math.log2(.94 / white)
@@ -108,7 +124,7 @@ def pitch(image: np.ndarray, settings: Settings) -> float:
 
 def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=None,
            negative=False, progress=None, backend="auto", region=None, layer=-1,
-           tile_size=1536, pixel_um=None):
+           tile_size=2048, pixel_um=None, source_id=0):
     """Develop a whole frame or a continuous film window.
 
     region = (center_x, center_y, width_px, height_px, micrometres_per_pixel).
@@ -120,12 +136,13 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     """
     if image.ndim != 3 or image.shape[2] != 3 or not image.size:
         raise ValueError("Expected a nonempty RGB photograph")
-    if not (0 <= settings.stock < 6 and layer in (-1, 0, 1, 2)):
+    if not (0 <= settings.stock < len(CATALOG) and layer in (-1, 0, 1, 2)):
         raise ValueError("Unknown layer or stock")
     if negative not in (False, True, "status", "both") or (layer != -1 and negative):
         raise ValueError("Unknown or incompatible render mode")
     ev = meter(image) if meter_ev is None else meter_ev
-    p = _profile(_PROFILES[settings.stock])
+    stock = CATALOG[settings.stock]
+    p = _profile(stock.profile)
     source = crop(image, settings)
     source_pitch = pitch(image, settings) if pixel_um is None else float(pixel_um)
     h, w = source.shape[:2]
@@ -146,15 +163,22 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
             and abs(ev) < 64):
         raise ValueError("Invalid render geometry or metering")
     x0, y0 = cx*w*source_pitch - out_w*scale*.5, cy*h*source_pitch - out_h*scale*.5
-    halo = 103. if settings.stock <= 1 else 65. if settings.stock == 4 else 50.
+    halo = 103. if settings.stock <= 1 else 65. if stock.native == 4 else 50.
     padding = (min(128, math.ceil(3 * halo / source_pitch)) +
                min(128, math.ceil(3 * float(p["scatter"][9]) / source_pitch)) +
                (min(128, math.ceil(13.2 / source_pitch)) if settings.paper else 0) + 2)
     chosen = device() if backend == "auto" else backend
     native = _load(chosen)
     s = settings
-    exposure = 2.**(ev+s.exposure) * (500./640. if s.stock < 2 else 1.)
-    scanner = p["paper"] if s.paper and negative != "status" else p["status"]
+    exposure = 2.**(ev+s.exposure+stock.exposure) * (500./640. if s.stock < 2 else 1.)
+    scanner = p["paper"] if s.paper and negative != "status" else (
+        p['view'] if stock.positive and negative != "status" else p["status"])
+    # A worker supplies a unique ID only for an immutable resized source.
+    if region or max(w,h) > tile_size or pixel_um or negative=="status" or layer>=0:
+        source_id = 0
+    generation = p['generation']
+    developed_id = _developed_id(source_id, generation, s.stock, exposure, s.wb, s.push,
+                                  s.halation, s.paper, source_pitch) if source_id else 0
     positive = np.empty((out_h, out_w, 3), np.float32)
     neg = np.empty_like(positive) if negative in (True, "both") else None
     finished = 0
@@ -176,13 +200,15 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         if (x2-x1)*(y2-y1) <= 6_000_000:
             try:
                 src = np.ascontiguousarray(source[y1:y2, x1:x2], dtype=np.float32)
-                out = np.empty((th, tw, 3), np.float32)
-                lightbox = np.empty_like(out) if neg is not None else None
+                direct = tw==out_w
+                out = positive[y:y+th] if direct else np.empty((th, tw, 3), np.float32)
+                lightbox = None if neg is None else neg[y:y+th] if direct else np.empty_like(out)
                 plan = _Geometry(left, top, scale, source_pitch, x2-x1, y2-y1, x1, y1,
-                                 tw, th, s.stock, int(negative == "status"), layer, int(s.paper),
+                                 tw, th, stock.native, int(negative == "status"), layer, int(s.paper),
                                  int((bool(max_size) and region is None) or scale > 1000),
-                                 s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation,
-                                 s.grain, s.contrast, 2.**(.48*s.balance))
+                                 s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation*stock.halation,
+                                 s.grain, s.contrast, 2.**(.48*s.balance), stock.spacing,
+                                 generation, source_id, developed_id)
                 pointers = [a.ctypes.data if a is not None else None for a in
                             (p["params"], src, out, lightbox, p["raw"], p["curves"],
                              p["pre"], p["sigma"], scanner, p["neg"])]
@@ -195,8 +221,9 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
             except MemoryError:
                 error = -1
             if error == 0:
-                positive[y:y+th, x:x+tw] = out
-                if neg is not None:
+                if not direct:
+                    positive[y:y+th, x:x+tw] = out
+                if not direct and neg is not None:
                     neg[y:y+th, x:x+tw] = lightbox
                 finished += tw*th
                 if progress:

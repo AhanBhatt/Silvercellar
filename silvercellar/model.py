@@ -22,6 +22,48 @@ class Settings:
     format: str = "35mm"
     paper: bool = False
     seed: int = 1
+    scanner: str = 'Neutral'
+    diffusion: float = 0.
+    calibration: tuple = ()
+    masks: tuple = ()
+    protect_skin: float = 0.
+    lens: str = 'None'
+    aperture: float = 2.8
+    blades: int = 0
+    focus_m: float = 3.
+    bokeh: float = 0.
+    swirl: float = 0.
+    softness: float = 0.
+    ca: float = 0.
+    flare: float = 0.
+    ghosts: float = 0.
+    vignette: float = 0.
+    anamorphic: float = 1.
+    distortion: float = 0.
+    depth_map: str = ''
+    age: float = 0.
+    storage_c: float = 20.
+    exhaustion: float = 0.
+    temperature: float = 0.
+    seconds: float = 1.
+    cross_process: float = 0.
+    bleach: float = 0.
+    double_path: str = ''
+    double_ev: float = -1.
+    flash: float = 0.
+    scratches: float = 0.
+    pressure: float = 0.
+    leaks: float = 0.
+    invert: bool = False
+    restore: float = 0.
+    print_mode: str = 'Standard'
+    enlargement: float = 8.
+    enlarger_f: float = 8.
+    print_ev: float = 0.
+    grade: float = 2.
+    texture: float = 0.
+    hdr_ev: float = 0.
+    highlights: float = 0.
 
     def dump(self):
         return json.dumps(asdict(self), sort_keys=True)
@@ -32,4 +74,7 @@ class Settings:
 
     @classmethod
     def load(cls, value):
-        return cls(**json.loads(value))
+        def immutable(v):
+            return tuple(map(immutable, v)) if isinstance(v, list) else v
+        obj = json.loads(value)
+        return cls(**{k: immutable(v) for k, v in obj.items()})

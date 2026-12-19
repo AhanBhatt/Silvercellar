@@ -57,6 +57,9 @@ class Window(QMainWindow):
         self.loading=False
         self.closed=False
         self.queue=Queue(self)
+        # Load the device while Qt constructs the controls and decodes the file.
+        from . import engine
+        self.thumbnails.pool.submit(engine.device)
         self.create_ui()
         self.queue.changed.connect(lambda text:self.jobs.setText(" "+text))
         self.shortcuts()
@@ -365,13 +368,18 @@ class Window(QMainWindow):
         if self.mode==3:
             self.switch(0)
         else:
-            self.debounce.start(5 if commit else 85)
+            # Coalesce pointer events to the next available render. Restarting
+            # on each move would starve the renderer during continuous drags.
+            self.adjusting = not commit
+            if commit or not self.debounce.isActive():
+                self.debounce.start(1 if commit else 4)
 
     def history(self,direction):
         self.change(self.catalog.edit(self.key,direction=direction))
 
     def switch(self,mode):
         self.mode=mode
+        self.adjusting=False
         if mode!=0:
             self.ensure_thumbnail()
         self.debounce.stop()
@@ -397,6 +405,10 @@ class Window(QMainWindow):
 
     def request(self):
         if self.closed:
+            return
+        if self.mode == 0 and getattr(self, "adjusting", False) and self.loading:
+            # Let the running frame reach the screen instead of interrupting it.
+            self.debounce.start(5)
             return
         self.status.clear()
         self.status.setToolTip("")

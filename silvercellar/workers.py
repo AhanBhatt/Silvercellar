@@ -110,6 +110,7 @@ class Developer:
             cache_key = (key, settings.format, size)
             if self.preview_key != cache_key:
                 self.preview = imaging.resize(crop, size)
+                self.preview_id = engine.cache_id()
                 self.before = bitmap(self.preview)
                 self.preview_key = cache_key
             source = self.preview
@@ -120,7 +121,7 @@ class Developer:
             # Both sides of a comparison share one transform. Even the original is monitor managed.
             emit('original', self.before)
             check()
-            neg, pos = render(settings, max_size=size, negative='both')
+            neg, pos = render(settings, max_size=size, negative='both', source_id=self.preview_id)
             emit('negative', bitmap(neg))
             emit('positive', bitmap(pos))
         elif mode in (1, 2):
