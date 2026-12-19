@@ -1,16 +1,18 @@
 """The darkroom palette and reusable controls."""
 from functools import lru_cache
 from PySide6.QtCore import Qt, QSize, QRectF, QPointF, Signal
-from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor, QFont, QPen, QLinearGradient
+from PySide6.QtGui import (QIcon, QPixmap, QPainter, QColor, QFont, QFontMetrics,
+                            QPen, QLinearGradient, QPolygonF)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QWidget, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
-                               QSlider, QSizePolicy, QMenu)
+                               QSlider, QSizePolicy, QDialog, QGridLayout, QLineEdit, QScrollArea)
+from .film_guide import GUIDE
 from .model import DATA, STOCKS, NOTES
+from .stocks import CATALOG, STOCK_COLORS, DEFAULT_STOCK, RECOMMENDED
 
 GOLD = "#ffb463"
 TEXT = "#ebebeb"
 DIM = "#aaa9a8"
-from .stocks import CATALOG, STOCK_COLORS
 
 STYLE = """
 QWidget { background: transparent; color: #e4e3e1; font: 13px "Segoe UI"; outline: none; }
@@ -43,6 +45,8 @@ QPushButton#choice:checked { background:#38393d; color:#fff; }
 QPushButton#icon { padding:4px; }
 QPushButton#stock { background:#2a2b2d; border:1px solid #404144; border-radius:8px; }
 QPushButton#stock:hover { border-color:#b28253; background:#303134; }
+QPushButton#stock:checked { border-color:#ffb463; background:#332c26; }
+QPushButton#stock:focus { border-color:#ffcf9a; }
 QPushButton::menu-indicator { width:0; }
 QMenu { background:#27282a; border:1px solid #424348; padding:5px; }
 QMenu::item { padding:7px 26px 7px 14px; border-radius:4px; }
@@ -141,42 +145,89 @@ class Segments(QWidget):
         for i,b in enumerate(self.buttons):
             b.setChecked(i == index)
 
-class StockPicker(QPushButton):
-    picked = Signal(int)
-    def __init__(self):
+class _FilmButton(QPushButton):
+    """One film, with an independent guide action in both the rail and library."""
+    def __init__(self, stock, current=None):
         super().__init__()
         self.setObjectName("stock")
-        self.stock = 0
-        self.setFixedHeight(70)
+        self.in_library = current is not None
+        self.setFixedHeight(80 if self.in_library else 70)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
-        self.setAccessibleName("Select film stock")
-        self.setToolTip("Choose a film stock  ·  1 to 6")
-        self.clicked.connect(self.popup)
+        self.info = button(glyph="info", action=self.show_info)
+        self.info.setParent(self)
+        self.stock = stock
+        if self.in_library:
+            self.setCheckable(True)
+            self.setChecked(stock == current)
 
-    def popup(self):
-        m = QMenu(self)
-        m.setMinimumWidth(self.width())
-        groups = {}
-        for i,name in enumerate(STOCKS):
-            record = CATALOG[i]
-            if i==6:
-                m.addSeparator()
-            if i>=6 and record.brand not in groups:
-                groups[record.brand]=m.addMenu(record.brand)
-                groups[record.brand].setToolTipsVisible(True)
-            target=m if i<6 else groups[record.brand]
-            text = f"{name}     \t{i+1}" if i<6 else f"{name}     \t{record.evidence}"
-            a = target.addAction(icon("check" if i==self.stock else "film", STOCK_COLORS[i]), text)
-            a.setToolTip(f"{record.description}  ·  {record.evidence}")
-            a.triggered.connect(lambda _,i=i: self.picked.emit(i))
-        m.exec(self.mapToGlobal(self.rect().bottomLeft()))
-        m.deleteLater()
+    @property
+    def stock(self):
+        return self._stock
+
+    @stock.setter
+    def stock(self, i):
+        if getattr(self, "_stock", None) == i:
+            return
+        self._stock = i
+        record = CATALOG[i]
+        self.recommended = self.in_library and record.key in RECOMMENDED
+        self.setAccessibleName(f"Select {record.name}" + (", recommended" if self.recommended else ""))
+        shortcut = f"  ·  Shortcut {i+1}" if i < 6 else ""
+        self.setToolTip(f"{record.name}  ·  {record.evidence}{shortcut}\n{record.description}")
+        self.info.setToolTip(f"About {record.name}")
+        self.info.setAccessibleName(self.info.toolTip())
+        self.position_info()
+        self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.position_info()
+
+    def position_info(self):
+        self.title_font = font(16,600)
+        if self.in_library:
+            self.info.move(self.width()-40,25)
+            return
+        # Keep the button close to the name while reserving room for the chevron.
+        for size in (16,15,14,13):
+            self.title_font.setPixelSize(size)
+            end = 65 + QFontMetrics(self.title_font).horizontalAdvance(STOCKS[self.stock])
+            if end <= self.width()-62:
+                break
+        self.info.move(min(end, self.width()-62),10)
+
+    def show_info(self):
+        record = CATALOG[self.stock]
+        dialog = QDialog(self.window())
+        dialog.setWindowTitle("Film guide")
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.setFixedWidth(394)
+        body = box(dialog, True, 20, 9)
+        body.addWidget(label(record.name, "title"))
+        body.addWidget(label(f"{record.brand}  ·  ISO {record.iso}  ·  {record.process}  ·  {record.evidence}", "dim"))
+        body.addWidget(rule())
+        for heading, text in zip(("When to use it", "Development tip"), GUIDE[record.key]):
+            body.addWidget(label(heading, "warn"))
+            paragraph = label(text)
+            paragraph.setWordWrap(True)
+            body.addWidget(paragraph)
+        body.addWidget(button("Close", action=dialog.accept, style="rim"), 0, Qt.AlignRight)
+        dialog.open()
 
     def paintEvent(self,e):
         super().paintEvent(e)
         p=QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         i=self.stock
+        if self.recommended:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(GOLD))
+            p.drawPolygon(QPolygonF([QPointF(x,y) for x,y in ((62,0),(169,0),(163,9),(169,18),(62,18))]))
+            p.setFont(font(10,700))
+            p.setPen(QColor("#251b12"))
+            p.drawText(QRectF(62,0,101,18),Qt.AlignCenter,"RECOMMENDED")
+        p.translate(0,(self.height()-70)//2)
         c=QColor(STOCK_COLORS[i])
         p.setPen(Qt.NoPen)
         p.setBrush(QColor("#101112"))
@@ -187,20 +238,103 @@ class StockPicker(QPushButton):
         p.fillRect(16,24,31,15,QColor("#191a1b"))
         p.setFont(font(11,700,True))
         p.setPen(c)
-        p.drawText(QRectF(16,23,31,16),Qt.AlignCenter,STOCKS[i].split()[-1][:3])
+        p.drawText(QRectF(16,23,31,16),Qt.AlignCenter,str(CATALOG[i].iso))
         for x in range(19,45,4):
             p.fillRect(x,44,1+(x%3==0),6,QColor("#262420"))
         grad=QLinearGradient(16,0,47,0)
         for x,v in [(0,"#92000000"),(.24,"#30ffffff"),(.55,"#01000000"),(1,"#92000000")]:
             grad.setColorAt(x,QColor(v))
         p.fillRect(16,16,31,38,grad)
-        p.setFont(font(16,600))
+        if self.recommended:
+            p.translate(0,6)
+        p.setFont(self.title_font)
         p.setPen(QColor(TEXT))
-        p.drawText(62,31,p.fontMetrics().elidedText(STOCKS[i],Qt.ElideRight,self.width()-96))
+        p.drawText(62,31,p.fontMetrics().elidedText(STOCKS[i],Qt.ElideRight,self.info.x()-64))
         p.setFont(font(12))
         p.setPen(QColor(DIM))
-        p.drawText(62,50,p.fontMetrics().elidedText(NOTES[i],Qt.ElideRight,self.width()-96))
-        icon("chevron-down").paint(p,self.width()-30,27,16,16)
+        if self.in_library:
+            record = CATALOG[i]
+            note = f"{record.brand}  ·  {record.process}  ·  {record.evidence}"
+            p.drawText(62,50,p.fontMetrics().elidedText(note,Qt.ElideRight,self.info.x()-64))
+        else:
+            p.drawText(62,50,p.fontMetrics().elidedText(NOTES[i],Qt.ElideRight,self.width()-96))
+            icon("chevron-down").paint(p,self.width()-30,27,16,16)
+
+
+class FilmLibrary(QDialog):
+    picked = Signal(int)
+
+    def __init__(self, parent, current):
+        super().__init__(parent)
+        self.setWindowTitle("Film library")
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setMinimumWidth(612)
+        self.resize(700, 560)
+        body = box(self, True, 16, 10)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search films by name, maker or process")
+        self.search.setAccessibleName("Search films")
+        self.search.setClearButtonEnabled(True)
+        body.addWidget(self.search)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        contents = QWidget()
+        self.grid = QGridLayout(contents)
+        self.grid.setContentsMargins(0,0,6,0)
+        self.grid.setSpacing(8)
+        self.grid.setAlignment(Qt.AlignTop)
+        self.grid.setColumnStretch(0,1)
+        self.grid.setColumnStretch(1,1)
+        self.scroll.setWidget(contents)
+        body.addWidget(self.scroll)
+        self.empty = label("No matching films", "dim")
+        self.empty.setAlignment(Qt.AlignCenter)
+        body.addWidget(self.empty, 1)
+        # Only sort the presentation. Saved recipes and the 1–6 shortcuts use catalog IDs.
+        rank = {key: n for n, key in enumerate(RECOMMENDED)}
+        self.cards = []
+        for i in sorted(range(len(CATALOG)), key=lambda i: rank.get(CATALOG[i].key, len(rank))):
+            card = _FilmButton(i, current)
+            card.clicked.connect(lambda checked=False, i=i: self.choose(i))
+            self.cards.append(card)
+        self.search.textChanged.connect(self.filter_films)
+        self.search.returnPressed.connect(self.choose_first)
+        self.filter_films("")
+
+    def choose_first(self):
+        if self.grid.count():
+            self.choose(self.grid.itemAt(0).widget().stock)
+
+    def filter_films(self, query):
+        while self.grid.count():
+            self.grid.takeAt(0)
+        query = query.strip().casefold()
+        for card in self.cards:
+            film = CATALOG[card.stock]
+            match = query in f"{film.name} {film.brand} {film.process} {film.iso} {film.category}".casefold()
+            if match:
+                self.grid.addWidget(card, *divmod(self.grid.count(), 2))
+            card.setVisible(match)
+        self.scroll.setVisible(self.grid.count() > 0)
+        self.empty.setVisible(self.grid.count() == 0)
+        self.scroll.verticalScrollBar().setValue(0)
+
+    def choose(self, stock):
+        self.accept()
+        self.picked.emit(stock)
+
+
+class StockPicker(_FilmButton):
+    picked = Signal(int)
+
+    def __init__(self):
+        super().__init__(DEFAULT_STOCK)
+        self.clicked.connect(self.popup)
+
+    def popup(self):
+        library = FilmLibrary(self.window(), self.stock)
+        library.picked.connect(self.picked)
+        library.open()
 
 class Track(QSlider):
     committed = Signal()

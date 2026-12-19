@@ -74,7 +74,9 @@ const frames=[];
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff;
 const choices=()=>work.active?'b':'settings';
 const settings=()=>current?.[choices()];
-const defaults=()=>({...library.defaults,stock:4,seed:seed()});
+const defaults=()=>({...library.defaults,stock:library.stocks.findIndex(f=>f.key===library.recommended[0]),seed:seed()});
+let autoLight=false;
+try{autoLight=localStorage.getItem('silvercellar.autoLight')==='true';}catch{/* Storage may be disabled. */}
 const describe=f=>[f.brand,'ISO '+f.iso,f.process].join(' · ');
 function can(f){
   const node=el('span',undefined,'can');
@@ -269,7 +271,8 @@ function sync(){
   const b=$('stock');
   b.querySelector('.can').replaceWith(can(f));b.querySelector('strong').textContent=f.name;
   b.querySelector('small').textContent=describe(f);b.title=f.description+' · '+f.evidence;
-  b.hidden=work.pair;$('sides').hidden=!work.pair;
+  $('stockInfo').setAttribute('aria-label','About '+f.name);
+  $('chosenFilm').hidden=b.hidden=work.pair;$('sides').hidden=!work.pair;
   if(work.pair){
     for(const [index,label] of ['A','B'].entries()){
       const original=index&&current.bOriginal;
@@ -363,7 +366,7 @@ function accept(files){
   const images=[...files].filter(f=>isRaw(f)||f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic)$/i.test(f.name));
   if(!images.length){notice('Choose an image your browser can decode.');return;}
   const first=frames.length;
-  for(const f of images)add(f,f.name).readLight=true;
+  for(const f of images)add(f,f.name).readLight=autoLight;
   switchFrame(frames[first]);
 }
 
@@ -371,10 +374,51 @@ function editSide(index){
   if(index&&current.bOriginal)return librarySheet(1);
   work.active=index;sync();
 }
+// A separate modal keeps the library search, scroll position and A/B side intact.
+function filmInfo(f){
+  $('infoTitle').textContent=f.name;
+  const summary=el('div',undefined,'row'),spec=el('div');
+  spec.append(el('strong',describe(f)),el('small',f.category+' · '+f.evidence));
+  summary.append(can(f),spec);
+  $('infoBody').replaceChildren(summary,el('p',f.description),el('h3','When to use it'),
+    el('p',f.guide[0]),el('h3','Try this'),el('p',f.guide[1]));
+  $('filmInfo').showModal();
+  $('filmInfo').scrollTop=0;
+}
+$('infoClose').onclick=()=>$('filmInfo').close();
+
+function attachGuide(b,f){
+  let timer,blocked=false;
+  const cancel=()=>clearTimeout(timer);
+  b.onpointerdown=e=>{
+    cancel();
+    blocked=false;
+    if(!e.isPrimary||e.button!==0)return;
+    const {clientX:x,clientY:y}=e;
+    b.onpointermove=event=>{
+      if(Math.hypot(event.clientX-x,event.clientY-y)>9)cancel();
+    };
+    timer=setTimeout(()=>{
+      if(!b.isConnected||!$('sheet').open)return;
+      blocked=true;
+      filmInfo(f);
+    },520);
+  };
+  b.onpointerup=b.onpointercancel=b.onpointerleave=b.onlostpointercapture=cancel;
+  b.oncontextmenu=e=>e.preventDefault();
+  b.onkeydown=e=>{
+    if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();filmInfo(f);}
+  };
+  b.addEventListener('click',e=>{
+    if(blocked&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+    blocked=false;
+  },true);
+}
+
 function librarySheet(index=work.active){
   const base=index?current.b:current.settings;
   const body=show(work.pair?'Choose film for '+'AB'[index]:'Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
-  query.type='search';query.id='search';query.placeholder='Search film, brand or process';
+  query.type='search';query.id='search';query.placeholder='Search films';query.setAttribute('aria-label','Search by film, brand or process');category.setAttribute('aria-label','Film category');
   for(const tag of new Set(['All films',...library.stocks.map(s=>s.category)]))category.add(new Option(tag,tag));
   if(index){
     const source=action('Original photo',()=>{
@@ -388,28 +432,40 @@ function librarySheet(index=work.active){
     body.append(source);
   }
   filters.append(query,category);
-  const grid=el('div',undefined,'grid'),note=el('small');
+  const grid=el('div',undefined,'grid libraryGrid'),note=el('small');
+  // Sort display records only. Numeric IDs in saved edits never move.
+  const films=library.stocks.map((f,i)=>({f,i,rank:library.recommended.indexOf(f.key)}));
+  const order=({rank})=>rank<0?library.recommended.length:rank;
+  films.sort((a,b)=>order(a)-order(b));
   function update(){
     grid.replaceChildren();let n=0;
-    library.stocks.forEach((f,i)=>{
+    films.forEach(({f,i,rank})=>{
       if(category.value!=='All films'&&f.category!==category.value)return;
       if(![f.name,f.brand,f.description,f.process,f.iso].join(' ').toLowerCase().includes(query.value.toLowerCase()))return;
       const b=action('',()=>{
         // A fresh automatic Lamplight print already carries its own gate,
-        // optics and paper. Don't stack those on the two integrated stocks.
+        // optics and paper. Don't stack those on the recommended stocks.
         // Once edited, the photographer's choices take precedence.
-        const fresh=!index && current.autoPrint && (f.key==='arc'||f.key==='ember') &&
+        const fresh=!index && current.autoPrint && rank>=0 &&
           JSON.stringify(base)===JSON.stringify(current.autoPrint);
         const start=fresh?{...library.defaults,format:current.bOriginal?library.defaults.format:base.format}:base;
         apply({...start,stock:i},index);close();
       },'stock');
       const t=el('span');t.append(el('strong',f.name),el('small',f.brand+' · '+f.process));
-      b.append(can(f),t);b.title=f.description+' · '+f.evidence;press(b,!(index&&current.bOriginal)&&base.stock===i);grid.append(b);n++;
+      b.dataset.key=f.key;
+      b.setAttribute('aria-description',f.guide.join(' '));
+      b.append(can(f),t);
+      if(rank>=0)b.append(el('span','Recommended','ribbon'));
+      press(b,!(index&&current.bOriginal)&&base.stock===i);
+      attachGuide(b,f);
+      const card=el('div',undefined,'filmCard'),info=action('',()=>filmInfo(f),'filmInfo');
+      info.setAttribute('aria-label','About '+f.name);info.setAttribute('aria-haspopup','dialog');
+      card.append(b,info);grid.append(card);n++;
     });
     note.textContent=n+' films · '+(index&&current.bOriginal?'Choose any film to develop B.':library.stocks[base.stock].description);
   }
   category.onchange=query.oninput=update;
-  body.append(filters,note,grid);update();
+  body.append(filters,note,el('small','Tap to select a film. Touch and hold for details.','holdHint'),grid);update();
 }
 async function proofs(bracket=false){
   const base=settings(),shelf=show(bracket?'Exposure test strip':'Contact sheet',true),version=dialogVersion;
@@ -462,35 +518,51 @@ async function exportPhoto(){
   const body=show('Export photograph'),size=v.info;
   if(!size){body.append(el('p','Wait until the development is ready.'));return;}
   body.append(el('p',(work.pair?'AB'[work.active]+' · ':'')+f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
-  const format=el('select');
+  const format=el('select');format.setAttribute('aria-label','File format');
   for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp'],['16-bit PNG · sRGB','png16'],['32-bit TIFF · linear','tiff32'],['OpenEXR · linear float','exr']])format.add(new Option(title,value));
-  const side=el('select');
+  const side=el('select');side.setAttribute('aria-label','Print or negative');
   for(const option of [['Developed print','print'],['Negative','negative']])side.add(new Option(...option));
   const controls=el('div',undefined,'row');controls.append(format,side);
-  const status=el('small','Full resolution · saved on this device');
+  const status=el('small');
+  let file=null;
+  const share=action('Share photo',()=>navigator.share({files:[file]}));
   const download=action('Develop and save',async()=>{
+    if(file){save(file,file.name);return;}
     download.disabled=true;status.textContent='Developing…';
     const rev=dialogVersion,name=stem()+'-'+f.key;
     try{
       aux??=new Renderer();
       const kind=format.value,ext={png16:'png',tiff32:'tif',exr:'exr'}[kind];
-      const blob=await aux.run(current,s,{negative:side.value==='negative',mime:'image/'+kind,
+      const mime='image/'+kind;
+      const blob=await aux.run(current,s,{negative:side.value==='negative',mime,
         precision:ext?kind:undefined,linear:!!ext},ext?'precision':'encode',
-        n=>status.textContent=n===1?'Encoding…':Math.round(n*100)+'% developed');
+        n=>{if(rev===dialogVersion)status.textContent=n===1?'Encoding…':Math.round(n*100)+'% developed';});
       if(rev!==dialogVersion)return;
-      const filename=name+'.'+(ext||(blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1]));
-      save(blob,filename);status.textContent=filename+' · '+(blob.size/1048576).toFixed(2)+' MB';
-      download.hidden=true;
-      body.append(action('Save again',()=>save(blob,filename)));
-      if(navigator.canShare?.({files:[new File([blob],filename,{type:blob.type})]})){
-        body.append(action('Share photo',()=>navigator.share({files:[new File([blob],filename,{type:blob.type})]})));
+      // Some canvas encoders silently return PNG when the requested codec is unavailable.
+      if(!ext&&blob.type!==mime){
+        status.textContent='This browser cannot save '+(kind==='webp'?'WebP':kind.toUpperCase())+'. Choose another format.';
+        return;
       }
-    }finally{download.disabled=false;}
+      const filename=name+'.'+(ext||(kind==='jpeg'?'jpg':kind));
+      file=new File([blob],filename,{type:blob.type});
+      save(file,filename);status.textContent=filename+' · '+(file.size/1048576).toFixed(2)+' MB';
+      download.textContent='Save again';
+      share.hidden=!navigator.canShare?.({files:[file]});
+    }catch(e){
+      if(rev===dialogVersion)status.textContent=e.message||'Unable to save this photograph.';
+    }finally{if(rev===dialogVersion)download.disabled=false;}
   },'primary');
   const note=el('small','High-precision files preserve the computed film response. Source images enter the web engine as 8-bit sRGB. Linear files use sRGB primaries.');
-  const toggle=()=>note.hidden=!['png16','tiff32','exr'].includes(format.value);
-  format.onchange=toggle;toggle();
-  body.append(controls,note,status,download,action('Save .silver recipe',recipe));
+  const reset=()=>{
+    // Cancel pending work and invalidate late canvas callbacks without closing the dialog.
+    if(download.disabled)dismiss();
+    file=null;share.hidden=true;
+    download.disabled=false;download.textContent='Develop and save';
+    status.textContent='Full resolution · saved on this device';
+    note.hidden=!['png16','tiff32','exr'].includes(format.value);
+  };
+  format.onchange=side.onchange=reset;reset();
+  body.append(controls,note,status,download,share,action('Save .silver recipe',recipe));
 }
 async function offline(){
   const body=show('Offline library'),rev=dialogVersion;
@@ -567,7 +639,14 @@ async function menu(){
         switchFrame(frames[Math.min(idx,frames.length-1)]);close();
       }));
   }
-  body.append(options,el('h3','Explore the film'),
+  const auto=el('label','Auto-apply Lamplight to warm night photos on import'),toggle=el('input');
+  toggle.type='checkbox';toggle.id='autoLight';toggle.checked=autoLight;
+  toggle.onchange=()=>{
+    autoLight=toggle.checked;
+    try{localStorage.setItem('silvercellar.autoLight',String(autoLight));}catch{/* Session only. */}
+  };
+  auto.append(toggle);
+  body.append(options,auto,el('h3','Explore the film'),
     el('p','Scroll or pinch to zoom into any point. At grain scale, drag to orbit, Shift-drag or use two fingers to pan. Tap a grain for its development record.'),
     el('p','Compare starts with the untouched original on B. Tap either film name to change it. Tap A or B to edit and export that side. On a phone, drag the divider to see more of either view.'),
     el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
@@ -588,6 +667,7 @@ function controlsInit(){
   $('file').onchange=e=>{accept(e.target.files);e.target.value='';};
   const actions={
     stopRecording:()=>recorder?.toggle(),open:()=>$('file').click(),add:()=>$('file').click(),stock:librarySheet,
+    stockInfo:()=>filmInfo(library.stocks[settings().stock]),
     undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
     copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks,current.negativeScan,current.depthMap)),
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
@@ -609,9 +689,9 @@ function controlsInit(){
   $('original').onlostpointercapture=()=>work.reveal(false);
   document.addEventListener('dragover',e=>e.preventDefault());
   document.addEventListener('drop',e=>{e.preventDefault();close();accept(e.dataTransfer.files);});
-  document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!$('sheet').open)accept(e.clipboardData.files);});
+  document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!$('sheet').open&&!$('filmInfo').open)accept(e.clipboardData.files);});
   document.addEventListener('keydown',e=>{
-    if($('sheet').open||!current)return;
+    if($('sheet').open||$('filmInfo').open||!current)return;
     if(e.target.matches('input,select')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))return;
     const k=e.key.toLowerCase();
     const cmd=e.ctrlKey||e.metaKey;
@@ -622,7 +702,7 @@ function controlsInit(){
     if(key){e.preventDefault();$(key).click();}
     if(k==='tab'&&e.target===$('views')){e.preventDefault();$('wide').click();$('views').blur();}
   });
-  document.addEventListener('keyup',e=>{if(e.key===' ')work.reveal(false);});
+  document.addEventListener('keyup',e=>{if(e.key===' '&&work.original){e.preventDefault();work.reveal(false);}});
   window.onblur=()=>{if(work.original)work.reveal(false);};
 }
 

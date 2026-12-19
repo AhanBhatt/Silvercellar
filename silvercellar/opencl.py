@@ -222,8 +222,8 @@ class _Renderer:
             spill = {7: [195, 395, 520], 8: [295, 180, 125]}.get(g.stock, [103, 80, 65])
             lens = [4., 4., 4.] if g.stock == 5 else [4.2, 4., 4.4]
             scatter = profile[:6]
-            if g.stock in (7, 8):
-                spread = 16 if g.stock == 7 else 34
+            if g.stock in (7, 8, 9):
+                spread = {7: 16, 8: 34, 9: 17}[g.stock]
                 scatter = [F((x*x + spread*spread)**.5).value for x in scatter]
             spreads = (scatter[:3], scatter[3:6], [width]*3, spill,
                        [profile[9]]*3, [x*g.print_blur for x in lens])

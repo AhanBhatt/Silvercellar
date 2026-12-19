@@ -40,7 +40,7 @@ def driver():
 
 def test_opencl_tiles_and_layers(driver):
     photo = np.random.default_rng(52).random((61, 111, 3), dtype='f')
-    for index in (0, 5, 17, 44, 53, 54):
+    for index in (0, 5, 17, 44, 53, 54, 55):
         s = Settings(stock=index, seed=3, age=6, cross_process=.3, bleach=.17, paper=True)
         for variant in (dict(negative='both'), dict(negative='status'), dict(layer=1),
                         dict(region=(.05, .95, 34, 41, 2.2))):

@@ -97,6 +97,7 @@ function parameters(a,job,tile) {
     u.set([sharpen,10**(-dmax),gamma,sat,...gains,1],56);
   }
   u[80]=.43*s.diffusion;
+  u.set([a.sampledWidth,a.sampledHeight],82);
   if (s.calibration?.length) {
     u[81]=1;
     s.calibration.forEach((v,i)=>u[84+4*Math.floor(i/3)+i%3]=v);
@@ -144,7 +145,7 @@ function commands(a,job,tile,u,reuse) {
       blur(triple(115/sp),0,1,triple(.3),true,false,true);
     }
     step('expose');
-    const spread=stock.native===7?16:stock.native===8?34:0;
+    const spread=stock.native===7?16:stock.native===8?34:stock.native===9?17:0;
     const scales=i=>Array.from(p.params.subarray(i,i+3),v=>(spread?Math.hypot(v,spread):v)/sp);
     const scatter=Array.from(p.params.subarray(6,9));
     blur(scales(0),0,1,scatter.map(v=>1-v));

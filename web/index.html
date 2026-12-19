@@ -70,9 +70,12 @@
         <button id="stockB" data-icon="chevron" title="Choose film for B"><strong></strong></button>
       </div>
     </div>
-    <button id="stock" class="stock" title="Choose a film stock">
-      <span class="can"></span><span><strong></strong><small></small></span><i data-icon="chevron"></i>
-    </button>
+    <div id="chosenFilm">
+      <button id="stock" class="stock" title="Choose a film stock">
+        <span class="can"></span><strong></strong><small></small><i data-icon="chevron"></i>
+      </button>
+      <button id="stockInfo" class="filmInfo" aria-haspopup="dialog" aria-label="Film information"></button>
+    </div>
     <button id="reset" data-icon="reset" title="Reset development"></button>
   </div>
   <div id="tabs" class="switches">
@@ -103,6 +106,10 @@
  </div>
 </main>
 <dialog id="sheet"><div class="dialogHead"><h2></h2><button id="close" data-icon="close" title="Close"></button></div><div id="content"></div></dialog>
+<dialog id="filmInfo" aria-labelledby="infoTitle">
+  <div class="dialogHead"><h2 id="infoTitle"></h2><button id="infoClose" data-icon="close" title="Close film information"></button></div>
+  <div class="stack" id="infoBody"></div>
+</dialog>
 <template id="view">
   <canvas class="photo"></canvas><canvas class="volume"></canvas>
   <div class="badge"></div><div class="scale"><i></i><span></span></div>

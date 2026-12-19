@@ -37,7 +37,7 @@ const {chromium}=require("playwright-core"),fs=require("fs"),assert=require("nod
   for(const k of ['peak','mae','logH','density']) sums[k]=Math.max(...result.rows.map(r=>r[k]));
   console.log(result.backend,sums);
   fs.writeFileSync('.cache/parity-'+(gpu?'gpu':'cpu')+'.json',JSON.stringify({...result,sums},null,2)+'\n');
-  assert.equal(result.rows.length,55);assert.equal(sums.missing,0);assert.equal(sums.wrongState,0);
+  assert.equal(result.rows.length,56);assert.equal(sums.missing,0);assert.equal(sums.wrongState,0);
   assert(sums.peak<=1 && sums.mae<.05&&sums.logH<.001&&sums.density<.001);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

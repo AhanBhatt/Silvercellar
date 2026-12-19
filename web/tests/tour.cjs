@@ -30,7 +30,7 @@ fs.mkdirSync(out,{recursive:true});
   await p.click('#scientific');await pause(675);
   await p.selectOption('#mode','section');await pause(900);
   await p.click('#compare');await ready();
-  await p.click('#stockB');await p.locator('#content button.stock').nth(5).click();
+  await p.click('#stockB');await p.locator('#content button.stock[data-key=hp5]').click();
   await ready();await pause(1100);
   await p.selectOption('#mode','auto');await pause(500);
   await p.click('#compare');await p.click('#strata');await pause(860);

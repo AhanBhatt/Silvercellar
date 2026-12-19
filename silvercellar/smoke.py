@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from .window import Window, DEMOS
 from .model import Settings
+from .stocks import DEFAULT_STOCK
 
 def smoke(app,folder):
     output=Path(folder).resolve()
@@ -69,7 +70,7 @@ def smoke(app,folder):
         w.rail.apply(stock=3)
         wait(lambda: not w.debounce.isActive() and not w.loading)
         w.history(-1)
-        assert w.settings.stock==0
+        assert w.settings.stock==DEFAULT_STOCK
         w.history(1)
         assert w.settings.stock==3
         w.switch(1)

@@ -18,7 +18,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from silvercellar.model import Settings, GATES, SCANNERS, DATA
-from silvercellar.stocks import CATALOG
+from silvercellar.stocks import CATALOG, RECOMMENDED
+from silvercellar.film_guide import GUIDE
 
 def _constants(module, keys):
     """Read the desktop viewing constants without importing OpenCV for CI."""
@@ -66,7 +67,7 @@ def build(out):
     for stock in CATALOG:
         cell = float(np.float32(stock.spacing or {3: 2.45, 4: 3., 5: 2.6}.get(stock.native, 3.65)))
         records.append(dict(asdict(stock), profile=stock.profile, positive=stock.positive, mono=stock.mono,
-                            cell=cell, reciprocity=RECIPROCITY.get(stock.key, 1.20)))
+                            guide=GUIDE[stock.key], cell=cell, reciprocity=RECIPROCITY.get(stock.key, 1.20)))
         if stock.profile in profiles:
             continue
         data, tables = pack_profile(stock)
@@ -77,7 +78,7 @@ def build(out):
             path.write_bytes(gzip.compress(data, compresslevel=3, mtime=0))
         profiles[stock.profile] = dict(file=name, sha256=sha, tables=tables,
                                        size=len(data), compressed=path.stat().st_size)
-    catalog = dict(stocks=records, gates=GATES, defaults=asdict(Settings()), scanners=SCANNERS,
+    catalog = dict(stocks=records, recommended=RECOMMENDED, gates=GATES, defaults=asdict(Settings()), scanners=SCANNERS,
                    devices=DEVICES, prints=PRINTS, profiles=profiles,
                    lamplight=json.loads((DATA/"Lamplight.silver").read_text(encoding="utf-8")))
     (target / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")),

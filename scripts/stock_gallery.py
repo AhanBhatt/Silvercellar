@@ -31,7 +31,7 @@ def main():
     page=base.replace("/* STOCK_DATA */",data).replace("{{stock_count}}",str(len(records)))
     (OUT/"library.html").write_text(page,encoding="utf-8",newline="\n")
     night=read("Hansaplatz.jpg")
-    for key in ("arc","ember"):
+    for key in ("arc","ember","disposable"):
         keep(render(night,style(key)),key+"-print")
     print(len(records),"proofs | amber light, Hamburg | meter EV",meter)
 

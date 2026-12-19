@@ -77,7 +77,7 @@ fs.mkdirSync(folder,{recursive:true});
   const result=fs.readFileSync(folder+'/export.png');
   assert.deepEqual([result.readUInt32BE(16),result.readUInt32BE(20)],[540,360]);
   await p.click('#close');await p.click('#compare');await idle();
-  await p.click('#stockB');await p.locator('#content button.stock').nth(5).click();await idle();
+  await p.click('#stockB');await p.locator('#content button.stock[data-key=hp5]').click();await idle();
   await p.click('#strata');
   await p.waitForFunction(()=>[...document.querySelectorAll('.volume')].every(c=>+c.style.opacity>.99));
   await idle();await shot('paired');

@@ -139,7 +139,7 @@ fs.mkdirSync(dest,{recursive:true});
     assert.deepEqual(await page.evaluate(()=>window.recipe),source);
     // Select the single-record silver stock on B.
     await page.locator('#compare').click();
-    await page.click('#stockB');await page.locator('#content button.stock').nth(5).click();
+    await page.click('#stockB');await page.locator('#content button.stock[data-key=hp5]').click();
     await page.waitForFunction(()=>window.recipe.stock===5&&document.getElementById('progress').hidden);
     assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
     const other=await page.evaluate(()=>window.initial={...window.recipe});

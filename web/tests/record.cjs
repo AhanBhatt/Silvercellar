@@ -129,7 +129,7 @@ async function playback(page,bytes,mime){
     await page.locator('#compare').click();
     await page.waitForFunction(()=>document.querySelector('#progress').hidden&&!document.querySelector('#b').hidden);
     await still('original-pair');
-    await page.click('#stockB');await page.locator('#content button.stock').nth(5).click();
+    await page.click('#stockB');await page.locator('#content button.stock[data-key=hp5]').click();
     await page.waitForFunction(()=>document.querySelector('#progress').hidden);
     await menu('Record view');
     const stop=page.locator('#stopRecording');

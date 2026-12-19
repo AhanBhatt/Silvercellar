@@ -18,6 +18,7 @@ typedef struct {
     float exposure,wb,push,halation,grain,contrast,balance,spacing;
     ulong profile_id, source_id, developed_id;
     float fog, cross_process, bleach, print_blur;
+    int frame_w,frame_h;
 } Geometry;
 typedef struct {
     float scatter[10],matrix[9],mid[3],gamma[3];
@@ -143,6 +144,15 @@ __kernel void expose(Geometry g, __global const float *source, __global const fl
     float r=source[i*3]*g.wb, green=source[i*3+1], b=source[i*3+2]/g.wb;
     float sum=fmax(1.e-12f,r+green+b);
     float u=r/sum*120.f+40.f, v=green/sum*120.f+40.f;
+    if(g.stock==9) {
+        // Approximate cos^4 lens falloff in full-frame coordinates.
+        // All crops and export tiles see the same optical axis.
+        float dx=2.f*(g.ox+i%g.w)+1.f-g.frame_w;
+        float dy=2.f*(g.oy+i/g.w)+1.f-g.frame_h;
+        float norm=(float)g.frame_w*g.frame_w+(float)g.frame_h*g.frame_h;
+        float vignetting=1.f+.44f*(dx*dx+dy*dy)/norm;
+        sum/=vignetting*vignetting;
+    }
     for(int c=0;c<3;++c)
         raw[i*3+c]=fmax(0.f,bilinear(chroma,201,201,v,u,c)*sum*g.exposure);
 }
@@ -283,6 +293,19 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         // Return warm luminous glass towards ivory without lifting blacks.
         float shoulder=clip((y-.44f)*3.5f,0.f,1.f);
         rgb[2]+=.21f*shoulder*shoulder*(3.f-2.f*shoulder);
+    } else if(g.stock==9) {
+        // Disposable: olive print floor, cool mids, warmer reds and
+        // brighter direct highlights. Keep the response continuous.
+        float warm=clip((rgb[0]-rgb[1])/(y+.05f),0.f,1.f);
+        float high=y*y/(y*y+.22f);
+        float sat=.82f+.15f*warm;
+        for(int c=0;c<3;++c) {
+            float t=fmax(0.f,blend(y,rgb[c],sat));
+            rgb[c]=t*t/(t+.012f);
+        }
+        rgb[0]=.013f+rgb[0]*(.76f+.35f*high+.27f*warm);
+        rgb[1]=.019f+rgb[1]*(1.04f+.21f*high);
+        rgb[2]=.008f+rgb[2]*(1.24f-.14f*warm);
     }
     for(int c=0;c<3;++c) {
         float value=rgb[c];

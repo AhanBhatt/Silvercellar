@@ -6,10 +6,14 @@ import pytest
 from PySide6.QtCore import Qt, QMimeData, QUrl, QPoint
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialog, QLabel
 from silvercellar.__main__ import app
 from silvercellar.window import Window, DEMOS
 from silvercellar.exports import ExportDialog
 from silvercellar.model import Settings
+from silvercellar.stocks import CATALOG, DEFAULT_STOCK
+from silvercellar.film_guide import GUIDE
+from silvercellar.theme import FilmLibrary
 
 @pytest.fixture(scope="module")
 def qt():
@@ -36,6 +40,57 @@ def window(qt,tmp_path):
     finally:
         w.close()
         qt.processEvents()
+
+def test_film_picker_and_guides(window, qt, monkeypatch):
+    dialogs = []
+    original_open = QDialog.open
+
+    def hidden_open(dialog):
+        dialog.setAttribute(Qt.WA_DontShowOnScreen)
+        dialogs.append(dialog)
+        original_open(dialog)
+
+    def check_guide(button):
+        QTest.mouseClick(button.info, Qt.LeftButton)
+        guide = dialogs.pop()
+        film = CATALOG[button.stock]
+        assert {film.name, *GUIDE[film.key]} <= {w.text() for w in guide.findChildren(QLabel)}
+        guide.reject()
+
+    monkeypatch.setattr(QDialog, "open", hidden_open)
+    picker = window.rail.picker
+    assert window.settings.stock == picker.stock == DEFAULT_STOCK == 4
+    seed = window.settings.seed
+    check_guide(picker)
+    picker.click()
+    library = dialogs.pop()
+    assert isinstance(library, FilmLibrary)
+    qt.processEvents()
+    cards = library.cards
+    assert [CATALOG[c.stock].key for c in cards if c.recommended] == ["portra", "arc", "ember", "disposable"]
+    assert all(c.recommended for c in cards[:4])
+    assert sorted(c.stock for c in cards) == list(range(len(CATALOG)))
+    assert [c.stock for c in cards[4:]] == sorted(c.stock for c in cards[4:])
+    assert [c.stock for c in cards if c.isChecked()] == [4]
+    for card in cards:
+        check_guide(card)
+    assert window.settings.stock == 4 and library.isVisible()
+    library.search.setText("missing film")
+    QTest.keyClick(library.search, Qt.Key_Return)
+    assert library.empty.isVisible() and window.settings.stock == 4
+    library.search.setText("DISPOSABLE")
+    assert [c for c in cards if c.isVisible()] == [cards[3]]
+    cards[3].click()
+    assert window.settings.stock == picker.stock == cards[3].stock
+    check_guide(picker)
+    picker.click()
+    second = dialogs.pop()
+    second.search.setText("Tungsten 500T")
+    QTest.keyClick(second.search, Qt.Key_Return)
+    assert window.settings.stock == picker.stock == 2
+    window.rail.reset()
+    assert window.settings == Settings(seed=seed, stock=4)
+
 
 def test_drop_paste_and_edit(window,qt,tmp_path):
     w=window

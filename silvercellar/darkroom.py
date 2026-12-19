@@ -89,7 +89,7 @@ def process(s,ev):
     enlargement=1 if s.print_mode=='Contact print' else s.enlargement
     blur=(.08 if s.print_mode=='Contact print' else
           max(.1,(s.enlarger_f/8)*((1+enlargement)/enlargement)/(9/8)))
-    grain = s.grain * {7: 3.55, 8: 2.30}.get(CATALOG[s.stock].native, 1.)
+    grain = s.grain * {7: 3.55, 8: 2.30, 9: 2.85}.get(CATALOG[s.stock].native, 1.)
     return replace(s,paper=paper,push=push,grain=grain*(1+fog*.8)),ev,fog,blur
 
 

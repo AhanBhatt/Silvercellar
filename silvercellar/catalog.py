@@ -9,6 +9,7 @@ import sqlite3
 import uuid
 
 from .model import Settings, STOCKS
+from .stocks import DEFAULT_STOCK
 
 
 def catalog_path(root):
@@ -77,8 +78,9 @@ class Catalog:
                 if row:
                     return row[0]
             version = self.db.execute("SELECT COALESCE(MAX(version),0)+1 FROM frames WHERE path=?", (path,)).fetchone()[0]
+            settings = copy if copy is not None else replace(Settings.new(), stock=DEFAULT_STOCK)
             return self.db.execute("INSERT INTO frames(path,version,edits) VALUES (?,?,?)",
-                                   (path, version, (copy or Settings.new()).dump())).lastrowid
+                                   (path, version, settings.dump())).lastrowid
 
     def frame(self, key):
         return self.db.execute("SELECT * FROM frames WHERE id=?", (key,)).fetchone()

@@ -23,7 +23,7 @@ struct Params {
     gain: vec4f,       // per channel factors + additive mode
     grid: vec4f,       // first x,y cell, stride, number of layers
     size: vec4u,       // site count x,y and stage buffer dimensions
-    flags: vec4f,      // lens diffusion gain, calibration flag
+    flags: vec4f,      // lens diffusion gain, calibration flag, full sampled dimensions
     calibration: array<vec4f,10>,
 }
 @group(0) @binding(0) var<uniform> g: Params;
@@ -151,7 +151,14 @@ fn expose(@builtin(global_invocation_id) id:vec3u) {
     let a=g.maps.x+(u32(k.y)*201+u32(k.x))*3;
     let b=a+201*3;
     let c=mix(mix(readRGB(a),readRGB(a+3),f.x),mix(readRGB(b),readRGB(b+3),f.x),f.y);
-    raw[i]=vec4f(max(vec3f(0.),c*total*g.light.x),1.);
+    var light=total;
+    if (g.film.z==9.) {
+        let frame=g.flags.zw;
+        let d=2.*(g.tile.zw+vec2f(id.xy))+1.-frame;
+        let v=1.+.44*dot(d,d)/dot(frame,frame);
+        light/=v*v;
+    }
+    raw[i]=vec4f(max(vec3f(0.),c*light*g.light.x),1.);
 }
 fn stage(n:u32,i:u32) -> vec3f {
     switch n {
@@ -319,6 +326,11 @@ fn response(q:vec2u) -> vec3f {
             .058+1.6*t.b*t.b/(.15+t.b*t.b));
         let shoulder=clamp((y-.44)*3.5,0.,1.);
         rgb.b+=.21*shoulder*shoulder*(3.-2.*shoulder);
+    } else if (g.film.z==9.) {
+        let warm=clamp((rgb.r-rgb.g)/(y+.05),0.,1.);
+        let high=y*y/(y*y+.22);
+        let t=max(vec3f(0.),mix(vec3f(y),rgb,.82+.15*warm));
+        rgb=vec3f(.013,.019,.008)+t*t/(t+.012)*vec3f(.76+.35*high+.27*warm,1.04+.21*high,1.24-.14*warm);
     }
     if (g.film.z<=1.) {
         let shadows=1./(1.+5.*y);

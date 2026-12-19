@@ -349,7 +349,7 @@ def main(only):
     lut, A = sources()
     checks = []
     for stock in CATALOG[6:]:
-        if stock.source == 'v1':  # shared reference tables are baked separately
+        if stock.source == 'v1' or stock.source.startswith('shared:'):  # shared reference tables are baked separately
             continue
         if only and stock.key not in only:
             continue

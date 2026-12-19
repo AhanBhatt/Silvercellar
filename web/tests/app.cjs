@@ -32,8 +32,8 @@ async function test(b,mobile){
     assert.match(await p.locator('#filename').textContent(),/day/);
     const size=await p.locator('#dimensions').textContent();
     await click('#stock');
-    assert.equal(await p.locator('#content button.stock').count(),55);
-    await p.locator('#content button.stock').nth(3).click();
+    assert.equal(await p.locator('#content button.stock').count(),56);
+    await p.locator('#content button.stock[data-key="5203"]').click();
     await ready();
     await p.locator('#track-exposure').evaluate(n=>{n.value='0.55';n.dispatchEvent(new Event('input'));});
     await ready();
@@ -74,7 +74,7 @@ async function test(b,mobile){
     assert.ok(parseFloat(moved)<12,moved);
     await click('#compare');await ready();
     assert.equal(await p.innerText('#stockB strong'),'Original');
-    await click('#stockB');await p.locator('#content button.stock').nth(5).click();
+    await click('#stockB');await p.locator('#content button.stock[data-key=hp5]').click();
     await scope('b');await ready();await shot('pair');
     await click('#compare');await click('#fit');
     await click('#one');await ready();await click('#fit');

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QWidget, QScrollArea, QSizePolicy, QMenu, QInputD
 from .theme import box, label, rule, button, icon, StockPicker, Segments, Track, font, GOLD, TEXT, DIM
 from .viewer import fit
 from .model import Settings, STOCKS, GATES
-from .stocks import CATALOG
+from .stocks import DEFAULT_STOCK
 
 PARAMS = [
     ('exposure', 'Exposure', -4, 4, '{:+.2f} EV', 'Adjust the metered film exposure'),
@@ -27,7 +27,7 @@ class Adjustments(QScrollArea):
     def __init__(self,catalog):
         super().__init__()
         self.catalog=catalog
-        self.active=Settings()
+        self.active=Settings(stock=DEFAULT_STOCK)
         self.setWidgetResizable(True)
         self.setFixedWidth(288)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -102,9 +102,6 @@ class Adjustments(QScrollArea):
     def load(self,s):
         self.active=s
         self.picker.stock=s.stock
-        self.picker.update()
-        record=CATALOG[s.stock]
-        self.picker.setToolTip(f"{record.name}  ·  {record.evidence}\n{record.description}")
         i={"35mm":0,"6x6":1}.get(s.format,2)
         self.gate.buttons[2].setText("More" if i<2 else s.format)
         self.gate.select(i)
@@ -126,7 +123,7 @@ class Adjustments(QScrollArea):
         self.changed.emit(replace(self.active,**edits),True)
 
     def reset(self):
-        self.changed.emit(Settings(seed=self.active.seed),True)
+        self.changed.emit(Settings(stock=DEFAULT_STOCK,seed=self.active.seed),True)
 
     def save(self):
         name,ok=QInputDialog.getText(self,"Save recipe","Recipe name")

@@ -48,7 +48,7 @@ def test_studio_and_roll(tmp_path):
         w.switch(1)
         w.sheet_page(1)
         wait(qt,lambda:len(w.comparison.tiles)==6)
-        assert w.settings.stock==0
+        assert w.settings.stock==4
         w.apply_tile(1)
         assert w.settings.stock==7
         roll=RollDialog(w)

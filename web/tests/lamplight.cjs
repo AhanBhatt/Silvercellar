@@ -61,6 +61,9 @@ function scene(dark=6100,lit=330,mid=[144,114,82]){
     },Array.from(scene().data));
     const file={name:'chart.png',mimeType:'image/png',buffer:Buffer.from(buffer,'base64')};
     const url=site+'profiles/'+library.profiles[library.stocks[stock].profile].file;
+    await open(file);
+    assert.equal(await film(),'Portrait 400','even warm new photos start with the default');
+    await page.tap('#more');await page.check('#autoLight');await page.tap('#close');
     await page.route(url,r=>r.abort());
     await open(file);
     assert.equal(await film(),'Portrait 400','optional stock missing');

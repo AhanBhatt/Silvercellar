@@ -551,10 +551,20 @@
       "wrongState": 0,
       "logH": 1.7881393432617188e-7,
       "density": 5.960464477539063e-8
+    },
+    {
+      "stock": "Disposable",
+      "sites": 153,
+      "peak": 0,
+      "mae": 0,
+      "missing": 0,
+      "wrongState": 0,
+      "logH": 1.7881393432617188e-7,
+      "density": 2.2351741790771484e-8
     }
   ],
   "sums": {
-    "sites": 16477,
+    "sites": 16630,
     "missing": 0,
     "wrongState": 0,
     "peak": 0,

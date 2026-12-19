@@ -24,19 +24,40 @@ def test_catalog_identity():
 
 def test_density_interpolation():
     measured = dict(checks())
-    # Artistic scans sharing 5219 have no independent density readings.
+    # Artistic scans sharing a response table have no independent density readings.
     assert set(measured) == {s for s in CATALOG[6:]
-                             if s.source != 'v1' and not s.source.startswith('proxy:')}
+                             if s.source != 'v1' and not s.source.startswith(('proxy:', 'shared:'))}
     for stock, error in measured.items():
         assert np.mean(error) < .012, stock
         assert np.max(error) < .045, stock
 
 
-@pytest.mark.parametrize('index,key,name', [(53, 'arc', 'Arc 640T'), (54, 'ember', 'Ember 640T')])
-def test_creative_tungsten_recipes(index, key, name, tmp_path):
+@pytest.mark.parametrize('ev', [-2., 0., 1.])
+def test_disposable_day_and_night(ev):
+    # Creative intent on a synthetic patch strip, not a measured film target.
+    patches = [[0.]*3, [.18]*3, [.45]*3, [1.]*3, [.32, .14, .08]]
+    chart = np.repeat(np.array([patches], 'f'), 64, axis=1).repeat(256, axis=0)
+    s = Settings(stock=55, grain=0., seed=417)
+    clean = engine.render(chart, s, meter_ev=ev, backend='cpu')
+    black, gray, bright, white, warm = clean[128, 32::64]
+    assert black[1] > black[0] > black[2] > 0  # olive floor
+    assert gray[1] > gray[0] and bright[2] > bright[1] > bright[0]
+    assert white.mean() > bright.mean() > gray.mean() > black.mean()
+    assert warm[0] > warm[1] > warm[2]
+    assert (clean[0, 160] < bright).all()  # corner falloff
+    grain = engine.render(chart, replace(s, grain=1.), meter_ev=ev, backend='cpu')
+    assert (grain-clean)[105:151, 145:175].std() > .001
+
+
+@pytest.mark.parametrize('index,key,name,iso,profile', [
+    (53, 'arc', 'Arc 640T', 640, '5219'),
+    (54, 'ember', 'Ember 640T', 640, '5219'),
+    (55, 'disposable', 'Disposable', 800, 'stock-portra800'),
+])
+def test_creative_recipes(index, key, name, iso, profile, tmp_path):
     stock = CATALOG[index]
-    assert (stock.key, stock.name, stock.evidence, stock.iso) == (key, name, ART, 640)
-    assert stock.profile == '5219'
+    assert (stock.key, stock.name, stock.evidence, stock.iso) == (key, name, ART, iso)
+    assert stock.profile == profile
     path = tmp_path / (key + '.silver')
     settings = Settings(stock=index, seed=123, exposure=-.25, grain=1.2)
     exchange.save_recipe(path, settings)

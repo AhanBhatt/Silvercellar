@@ -77,13 +77,14 @@ def pair(a,b,name,left,right):
 
 
 def sheet(a):
-    columns=5
-    canvas,d=plate(5*334+30,((len(CATALOG)+4)//5)*260+120)
+    columns=7
+    rows=(len(CATALOG)+columns-1)//columns
+    canvas,d=plate(columns*334+30,rows*260+120)
     text(d,30,32,"STOCK INDEX    /    ONE METER READING",26,GOLD)
     text(d,canvas.width-30,32,"HAMBURG    ·    35 MM",25,PAPER,0,"rt")
     ev=engine.meter(a)
     for i,stock in enumerate(CATALOG):
-        x,y=30+334*(i%5),96+260*(i//5)
+        x,y=30+334*(i%columns),96+260*(i//columns)
         photo=render(a,Settings(stock=i,seed=SEED),max_size=370,meter_ev=ev)
         canvas.paste(ImageOps.fit(photo,(306,202)),(x,y))
         text(d,x,y+216,f"{i+1:02}",18,GOLD)

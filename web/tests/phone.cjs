@@ -29,8 +29,8 @@ fs.mkdirSync(path,{recursive:true});
  const select=async(side,stock)=>{
    await page.tap('#stock'+side);
    await page.locator('#content button.stock').first().waitFor({timeout:4000});
-   assert.equal(await page.locator('#content button.stock').count(),55);
-   await page.locator('#content button.stock').nth(stock).tap();await idle();
+   assert.equal(await page.locator('#content button.stock').count(),56);
+   await page.locator(`#content button.stock[data-key="${stock}"]`).tap();await idle();
  };
  const resetPage=async()=>{await page.waitForTimeout(400);await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);};
  try{
@@ -75,13 +75,13 @@ fs.mkdirSync(path,{recursive:true});
    await page.focus('#divider');await page.keyboard.press('ArrowLeft');assert.equal(await split(),77);
    await page.keyboard.press('Home');assert.equal(await split(),0);
    await drag(4,cy,195,cy);assert.equal(await split(),50);
-   await select('B',5);await shot('silver');
+   await select('B','hp5');await shot('silver');
    assert.equal(await current('B'),'Silver 400');assert.equal(await current('A'),originalA);
    assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
    const silver=await photo('b');
    assert.ok(first===await photo('a')&&silver!==original,'B stock leaves A unchanged');
    await page.tap('#export');assert.match(await page.innerText('#content p'),/^B · Silver 400/);await page.tap('#close');
-   await select('A',3);
+   await select('A','5203');
    assert.equal(await current('A'),'Daylight 50D');assert.ok(await photo('b')===silver);
    await page.tap('#sideB');assert.equal(await page.getAttribute('#sideB','aria-pressed'),'true');
    await page.tap('#stockB');await page.tap('.originalChoice');await idle();
@@ -96,7 +96,7 @@ fs.mkdirSync(path,{recursive:true});
    await page.locator('#sides').waitFor();await idle();
    assert.equal(await split(),24);assert.equal(await current('B'),'Original');
    assert.equal(await current('A'),'Daylight 50D');
-   await page.tap('#sideB');await page.locator('#content button.stock').nth(5).tap();await idle();
+   await page.tap('#sideB');await page.locator('#content button.stock[data-key=hp5]').tap();await idle();
    await drag(93,cy,195,cy);
    for(let i=0;i<5;i++){
      await touch('touchStart',[[176,cy],[214,cy]]);

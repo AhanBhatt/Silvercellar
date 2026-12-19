@@ -29,7 +29,7 @@ def test_original_and_format(target):
     assert np.array_equal(target, original)
 
 
-@pytest.mark.parametrize("stock", [*range(6), 53, 54])
+@pytest.mark.parametrize("stock", [*range(6), 53, 54, 55])
 def test_repeatability_and_stage_separation(stock, target):
     s = Settings(stock=stock, seed=192)
     kwargs = {"meter_ev": 0., "backend": "cpu", "pixel_um": 6.}
@@ -49,7 +49,7 @@ def test_repeatability_and_stage_separation(stock, target):
 
 
 @pytest.mark.parametrize("backend", ["cpu", "cuda"])
-@pytest.mark.parametrize("stock", [0, 53, 54])
+@pytest.mark.parametrize("stock", [0, 53, 54, 55])
 def test_overlapping_tiles_and_region(backend, stock):
     if backend == "cuda" and engine.device() != "cuda":
         pytest.skip("CUDA device unavailable")

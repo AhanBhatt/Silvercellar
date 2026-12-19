@@ -22,6 +22,8 @@ class Stock:
 
     @property
     def profile(self):
+        if self.source.startswith('shared:'):
+            return 'stock-' + self.source[7:]
         if self.source == 'v1':
             return "5219" if self.native in (0, 1, 2, 7, 8) else self.key
         return 'stock-' + self.key
@@ -215,7 +217,14 @@ CATALOG = (
     film('ember', 'Ember 640T', 'Silvercellar', X, 'Creative', 640,
          'Deep blacks, copper midtones and a soft red return around practical lights.',
          '#fc833e', 8, 4.05, 'v1', evidence=ART),
+    film('disposable', 'Disposable', 'Silvercellar', X, 'Creative', 800,
+         'Soft edges, cool daylight, olive shadows and punchy flash-like highlights.',
+         '#beda64', 9, 4.35, 'shared:portra800', evidence=ART, ev=.38, halo=1.6),
 )
+
+# Display order is independent of the IDs stored in recipes and catalogs.
+RECOMMENDED = ('portra', 'arc', 'ember', 'disposable')
+DEFAULT_STOCK = next(i for i, stock in enumerate(CATALOG) if stock.key == RECOMMENDED[0])
 
 STOCKS = tuple(s.name for s in CATALOG)
 NOTES = ('Creative  ·  Tungsten', 'Creative  ·  Cool shadows', '5219  ·  ECN-2',

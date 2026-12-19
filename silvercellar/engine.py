@@ -41,7 +41,8 @@ class _Geometry(C.Structure):
                 [(s, C.c_float) for s in ("exposure", "wb", "push", "halation", "grain",
                                            "contrast", "balance", "spacing")] +
                 [(s, C.c_uint64) for s in ("profile_id", "source_id", "developed_id")] +
-                [(s,C.c_float) for s in ("fog","cross_process","bleach","print_blur")])
+                [(s,C.c_float) for s in ("fog","cross_process","bleach","print_blur")] +
+                [("frame_w", C.c_int), ("frame_h", C.c_int)])
 
 
 @lru_cache(maxsize=3)
@@ -296,7 +297,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
                                  int((bool(max_size) and region is None) or scale > 1000),
                                  s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation*stock.halation,
                                  s.grain, s.contrast, 2.**(.48*s.balance), stock.spacing,
-                                 generation, source_id, developed_id, fog, s.cross_process, s.bleach, print_blur)
+                                 generation, source_id, developed_id, fog, s.cross_process, s.bleach, print_blur, w, h)
                 pointers = [a.ctypes.data if a is not None else None for a in
                             (p["params"], src, out, lightbox, p["raw"], p["curves"],
                              p["pre"], p["sigma"], scanner, p["neg"])]

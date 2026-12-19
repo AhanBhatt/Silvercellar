@@ -20,7 +20,7 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   await page.setInputFiles('#file','build/site/demos/day.jpg');await idle();
   await menu('Local adjustments');await page.getByRole('button',{name:'Apply',exact:true}).click();
   await idle();await page.click('#compare');await idle();
-  await page.click('#stockB');await page.locator('#content button.stock').nth(5).click();await idle();
+  await page.click('#stockB');await page.locator('#content button.stock[data-key=hp5]').click();await idle();
   await page.click('#sideA');
   // Edit the same control on both panes in one event-loop turn. Slider
   // coalescing must not group the two panes into one undo entry.

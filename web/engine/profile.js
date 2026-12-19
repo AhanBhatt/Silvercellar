@@ -127,7 +127,7 @@ export async function plan(image,settings={},opts={}) {
   const age=s.age*2**((s.storage_c-20)/10);
   const fog=Math.min(.45,.004*age);
   const push=clamp(s.push+1.5*Math.log2((1-.8*s.exhaustion)*2**(s.temperature/10)),-3,3);
-  const grain=s.grain*(stock.native===7?3.55:stock.native===8?2.30:1)*(1+fog*.8);
+  const grain=s.grain*(stock.native===7?3.55:stock.native===8?2.30:stock.native===9?2.85:1)*(1+fog*.8);
   const compensated=ev-Math.min(4,.028*age)-Math.log2(Math.max(1,s.seconds))*(1-1/stock.reciprocity);
   const exposure=2**(compensated+s.exposure+stock.exposure)*([0,1,7,8].includes(stock.native) ? 500/640 : 1);
   const wb=2**(.60*s.wb), balance=2**(.48*s.balance), halation=s.halation*stock.halation;

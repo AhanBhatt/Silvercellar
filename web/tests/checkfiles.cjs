@@ -19,7 +19,7 @@ const dest=optics?'.cache/optics-files/':'.cache/browser-files/';fs.mkdirSync(de
   for(const [index,label,stock,lens] of cases){
     await p.locator('.thumb').nth(index).click();await wait();
     if(label==='silver'){
-      await p.click('#stock');await p.locator('#content button.stock').nth(stock).click();await wait();
+      await p.click('#stock');await p.locator('#content button.stock[data-key=hp5]').click();await wait();
     }
     if(optics){
       await p.click('[data-tab="Process"]');await p.selectOption('#choice-lens',lens);await wait();

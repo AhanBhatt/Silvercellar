@@ -9,7 +9,7 @@ const site=process.env.SITE||'http://127.0.0.1:7142/';
     await p.goto(site);
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&!document.getElementById('export').disabled,null,{timeout:90000});
     await p.click('#more');await p.getByText('Offline library',{exact:true}).click();
-    assert.match(await p.innerText('#content'),/Save all 55 films/);
+    assert.match(await p.innerText('#content'),/Save all 56 films/);
     await p.getByText('Download all films',{exact:true}).click();
     const status=p.getByText('All film tables loaded.',{exact:true});
     await status.waitFor({timeout:540000});
@@ -22,7 +22,7 @@ const site=process.env.SITE||'http://127.0.0.1:7142/';
       return {stocks:stocks.length,unique: Object.keys(profiles).length,compressed:Object.values(profiles).reduce((n,p)=>n+p.compressed,0),
         checked:!!crypto.subtle,offline:!navigator.onLine};
     });
-    assert.equal(result.stocks,55);assert.ok(result.checked&&result.offline);
+    assert.equal(result.stocks,56);assert.ok(result.checked&&result.offline);
     // Pan F Plus uses a table outside the bundled set even when new films are appended.
     await p.click('#stock');await p.getByText('Pan F Plus',{exact:true}).click();
     await p.waitForFunction(()=>document.getElementById('progress').hidden);
