@@ -291,6 +291,7 @@ struct Geometry {
     uint32_t seed;
     float exposure,wb,push,halation,grain,contrast,balance,spacing;
     uint64_t profile_id, source_id, developed_id;
+    float fog, cross_process, bleach, print_blur;
 };
 struct Profile {
     float scatter[10],matrix[9],mid[3],gamma[3];
@@ -377,12 +378,32 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
             // approximated by speed, gamma and chemical fog perturbations.
             dye[i]=fmaxf(-.02f,(D+.035f*g.push)*(1.f+.105f*g.push)
                                 +.008f*fmaxf(0.f,g.push));
+            if(g.fog>0.f) {
+                float fog=g.fog*(g.stock==5 ? 1.f : c==0 ? .83f : c==1 ? 1.f : 1.31f);
+                dye[i]+=fog*fmaxf(0.f,1.f-D*.44f);
+            }
+            if(g.cross_process>0.f && g.stock!=5) {
+                // Estimated layer-dependent crossover around the speed point.
+                dye[i]=fmaxf(-.02f,dye[i]+g.cross_process*
+                    ((D-.52f)*(c==0 ? .24f : c==1 ? .36f : .07f)+(c==1 ? .035f : -.019f)));
+            }
         });
+        if(g.bleach>0.f && g.stock!=5) {
+            run(w*h,[=] DEV (int i) {
+                float d=.24f*dye[i*3]+.60f*dye[i*3+1]+.16f*dye[i*3+2];
+                for(int c=0;c<3;++c) {
+                    // Neutral retained silver density and reduced dye saturation.
+                    float value=dye[i*3+c];
+                    dye[i*3+c]=value+g.bleach*(.58f*d-.25f*value);
+                }
+            });
+        }
 
         // Effective enlarger blur projected back to the emulsion plane.
-        if(g.paper && !g.mode && g.layer<0 && sp<13.f) {
+        if(g.paper && !g.mode && g.layer<0 && sp<13.f*g.print_blur) {
             float lens[]={4.2f,4.f,4.4f};
             if(g.stock==5) lens[0]=lens[2]=4.f;
+            for(auto& v:lens) v*=g.print_blur;
             blur(dye,temp,signal,w,h,Filter(lens,sp));
         }
         }
@@ -406,7 +427,7 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
                 float q=g.stock==5 ? noise[0] : .96f*noise[c]+.28f*noise[(c+1)%3];
                 float residual=q*curve(sigma,base[c],c)*g.grain*(1.f+.15f*g.push);
                 original_d[c]=base[c]+residual;
-                if(g.paper && !g.mode && g.layer<0 && g.source_pitch<13.)
+                if(g.paper && !g.mode && g.layer<0 && g.source_pitch<13.*g.print_blur)
                     base[c]=bilinear(signal,w,h,u,v,c);
                 d[c]=base[c]+residual;
             }

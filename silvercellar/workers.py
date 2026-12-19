@@ -8,7 +8,7 @@ import traceback
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 from .catalog import atomic_output, destination
-from .model import Settings
+from .model import Settings, STOCKS
 
 class Interrupted(Exception):
     pass
@@ -125,8 +125,9 @@ class Developer:
             emit('negative', bitmap(neg))
             emit('positive', bitmap(pos))
         elif mode in (1, 2):
-            for i in range(6 if mode == 1 else 5):
-                s = replace(settings, stock=i) if mode == 1 else replace(settings, exposure=i-2)
+            start = (settings.stock//6)*6
+            for i in range(min(6, len(STOCKS)-start) if mode == 1 else 5):
+                s = replace(settings, stock=start+i) if mode == 1 else replace(settings, exposure=i-2)
                 emit('tile', (i, bitmap(render(s, max_size=size))))
             emit('ready', None)
         elif mode == 4:

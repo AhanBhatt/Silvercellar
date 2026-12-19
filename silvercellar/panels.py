@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QWidget, QScrollArea, QSizePolicy, QMenu, QInputD
     QListWidget, QListWidgetItem, QListView, QStyledItemDelegate, QAbstractItemView, QGridLayout)
 from .theme import box, label, rule, button, icon, StockPicker, Segments, Track, font, GOLD, TEXT, DIM
 from .viewer import fit
-from .model import Settings, STOCKS
+from .model import Settings, STOCKS, GATES
+from .stocks import CATALOG
 
 PARAMS = [
     ('exposure', 'Exposure', -4, 4, '{:+.2f} EV', 'Adjust the metered film exposure'),
@@ -43,9 +44,9 @@ class Adjustments(QScrollArea):
         self.picker=StockPicker()
         self.picker.picked.connect(lambda i:self.apply(stock=i))
         self.body.addWidget(self.picker)
-        self.gate=Segments(["35 mm", "6 × 6"])
+        self.gate=Segments(["35 mm", "6 × 6", "More"])
         self.gate.setToolTip("Full frame  ·  Center square crop")
-        self.gate.selected.connect(lambda i:self.apply(format=["35mm","6x6"][i]))
+        self.gate.selected.connect(self.set_format)
         self.body.addWidget(self.gate)
         self.tracks={}
         self.readouts={}
@@ -81,11 +82,25 @@ class Adjustments(QScrollArea):
         self.body.addStretch()
         self.load(self.active)
 
+    def set_format(self,i):
+        if i<2:
+            return self.apply(format=("35mm","6x6")[i])
+        m=QMenu(self)
+        for name,(w,h) in GATES.items():
+            m.addAction(f"{name}   ·   {w:g} × {h:g} mm",lambda k=name:self.apply(format=k))
+        m.exec(self.cursor().pos())
+        self.load(self.active)
+        m.deleteLater()
+
     def load(self,s):
         self.active=s
         self.picker.stock=s.stock
         self.picker.update()
-        self.gate.select(int(s.format=="6x6"))
+        record=CATALOG[s.stock]
+        self.picker.setToolTip(f"{record.name}  ·  {record.evidence}\n{record.description}")
+        i={"35mm":0,"6x6":1}.get(s.format,2)
+        self.gate.buttons[2].setText("More" if i<2 else s.format)
+        self.gate.select(i)
         self.paper.select(int(s.paper))
         for key,_,_,_,fmt,_ in PARAMS:
             t=self.tracks[key]

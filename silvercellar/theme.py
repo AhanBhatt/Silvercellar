@@ -10,7 +10,7 @@ from .model import DATA, STOCKS, NOTES
 GOLD = "#ffb463"
 TEXT = "#ebebeb"
 DIM = "#aaa9a8"
-STOCK_COLORS = ["#f8a458","#88bbe0","#e88265","#f3d368","#edaba5","#d6d6d4"]
+from .stocks import CATALOG, STOCK_COLORS
 
 STYLE = """
 QWidget { background: transparent; color: #e4e3e1; font: 13px "Segoe UI"; outline: none; }
@@ -150,8 +150,18 @@ class StockPicker(QPushButton):
     def popup(self):
         m = QMenu(self)
         m.setMinimumWidth(self.width())
+        groups = {}
         for i,name in enumerate(STOCKS):
-            a = m.addAction(icon("check" if i==self.stock else "film", STOCK_COLORS[i]), f"{name}     \t{i+1}")
+            record = CATALOG[i]
+            if i==6:
+                m.addSeparator()
+            if i>=6 and record.brand not in groups:
+                groups[record.brand]=m.addMenu(record.brand)
+                groups[record.brand].setToolTipsVisible(True)
+            target=m if i<6 else groups[record.brand]
+            text = f"{name}     \t{i+1}" if i<6 else f"{name}     \t{record.evidence}"
+            a = target.addAction(icon("check" if i==self.stock else "film", STOCK_COLORS[i]), text)
+            a.setToolTip(f"{record.description}  ·  {record.evidence}")
             a.triggered.connect(lambda _,i=i: self.picked.emit(i))
         m.exec(self.mapToGlobal(self.rect().bottomLeft()))
         m.deleteLater()
@@ -180,10 +190,10 @@ class StockPicker(QPushButton):
         p.fillRect(16,16,31,38,grad)
         p.setFont(font(16,600))
         p.setPen(QColor(TEXT))
-        p.drawText(62,31,STOCKS[i])
+        p.drawText(62,31,p.fontMetrics().elidedText(STOCKS[i],Qt.ElideRight,self.width()-96))
         p.setFont(font(12))
         p.setPen(QColor(DIM))
-        p.drawText(62,50,NOTES[i])
+        p.drawText(62,50,p.fontMetrics().elidedText(NOTES[i],Qt.ElideRight,self.width()-96))
         icon("chevron-down").paint(p,self.width()-30,27,16,16)
 
 class Track(QSlider):

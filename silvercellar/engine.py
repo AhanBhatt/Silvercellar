@@ -16,7 +16,7 @@ import threading
 
 import numpy as np
 
-from .model import DATA, Settings
+from .model import DATA, Settings, GATES
 
 NATIVE = Path(__file__).resolve().parent / "physical"
 _LOCK = threading.RLock()
@@ -40,7 +40,8 @@ class _Geometry(C.Structure):
                 [("seed", C.c_uint32)] +
                 [(s, C.c_float) for s in ("exposure", "wb", "push", "halation", "grain",
                                            "contrast", "balance", "spacing")] +
-                [(s, C.c_uint64) for s in ("profile_id", "source_id", "developed_id")])
+                [(s, C.c_uint64) for s in ("profile_id", "source_id", "developed_id")] +
+                [(s,C.c_float) for s in ("fog","cross_process","bleach","print_blur")])
 
 
 @lru_cache(maxsize=2)
@@ -119,7 +120,8 @@ def pitch(image: np.ndarray, settings: Settings) -> float:
     h, w = image.shape[:2]
     if settings.format == "6x6":
         return 56000. / min(h, w)
-    return min(36000. / max(h, w), 24000. / min(h, w))
+    width, height = GATES[settings.format]
+    return min(1000*width / max(h, w), 1000*height / min(h, w))
 
 
 def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=None,
@@ -162,11 +164,50 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
             and .001 <= source_pitch <= 1e6 and abs(cx) <= 10 and abs(cy) <= 10
             and abs(ev) < 64):
         raise ValueError("Invalid render geometry or metering")
+    from . import darkroom
+    original = source
+    settings, ev, fog, print_blur = darkroom.process(settings,ev)
+    if darkroom.before(settings):
+        source = darkroom.prepare(source,settings,source_pitch)
+        source_id = 0
+    if fog or settings.cross_process or settings.bleach or print_blur!=1:
+        source_id=0
+    if settings.diffusion:
+        from .scan import diffuse
+        source = diffuse(source, settings.diffusion, source_pitch)
+        source_id = 0
     x0, y0 = cx*w*source_pitch - out_w*scale*.5, cy*h*source_pitch - out_h*scale*.5
+    def extract(a):
+        if region is None:
+            return a
+        from .workers import original_region
+        return original_region(a,region,source_pitch,lambda:None)
+
+    def finish(a):
+        from .scan import view
+        if settings.protect_skin and not stock.mono:
+            from .masks import protect
+            a=protect(extract(original),a,settings.protect_skin)
+        if darkroom.after(settings):
+            a=darkroom.print_view(a,settings,scale,x0,y0)
+        return view(a,settings,scale)
+
+    if settings.invert:
+        # A scanned emulsion already contains dyes, optical spread and grain.
+        neg=extract(source)
+        if negative=="status":
+            return -np.log10(np.maximum(1.e-8,neg))
+        if layer>=0:
+            return np.repeat(neg[...,layer,None],3,axis=2)
+        if negative is True:
+            return neg
+        pos=finish(extract(darkroom.invert(source,settings)))
+        if progress: progress(1.)
+        return (neg,pos) if negative=="both" else pos
     halo = 103. if settings.stock <= 1 else 65. if stock.native == 4 else 50.
     padding = (min(128, math.ceil(3 * halo / source_pitch)) +
                min(128, math.ceil(3 * float(p["scatter"][9]) / source_pitch)) +
-               (min(128, math.ceil(13.2 / source_pitch)) if settings.paper else 0) + 2)
+               (min(128, math.ceil(13.2 * print_blur / source_pitch)) if settings.paper else 0) + 2)
     chosen = device() if backend == "auto" else backend
     native = _load(chosen)
     s = settings
@@ -208,13 +249,13 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
                                  int((bool(max_size) and region is None) or scale > 1000),
                                  s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation*stock.halation,
                                  s.grain, s.contrast, 2.**(.48*s.balance), stock.spacing,
-                                 generation, source_id, developed_id)
+                                 generation, source_id, developed_id, fog, s.cross_process, s.bleach, print_blur)
                 pointers = [a.ctypes.data if a is not None else None for a in
                             (p["params"], src, out, lightbox, p["raw"], p["curves"],
                              p["pre"], p["sigma"], scanner, p["neg"])]
                 error = native.process(C.byref(plan), *pointers)
                 retry = error not in (0, -1, 2) or (error and max(tw, th) <= 128)
-                if retry and backend == "auto" and chosen == "cuda":
+                if retry and backend == "auto" and chosen in ("cuda","opencl"):
                     error = _load("cpu").process(C.byref(plan), *pointers)
                 if error not in (0, -1, 2):
                     raise RuntimeError(f"{chosen} render failed ({error})")
@@ -246,6 +287,8 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     for y in range(0, out_h, step):
         for x in range(0, out_w, step):
             tile(x, y, min(out_w-x, step), min(out_h-y, step))
+    if layer<0 and negative in (False,"both"):
+        positive = finish(positive)
     if negative == "both":
         return neg, positive
     return neg if negative is True else positive

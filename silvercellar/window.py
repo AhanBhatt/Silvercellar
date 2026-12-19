@@ -104,16 +104,19 @@ class Window(QMainWindow):
         self.negative=button("Negative","film",self.compare,"Show the developed negative  ·  N",toggle=True)
         self.split=button("Split","columns-2",self.compare,"Drag the divider  ·  B",toggle=True)
         self.scope=button("Microscope","microscope",self.scope_mode,"Grain microscope  ·  M",toggle=True)
+        self.suggest=button("Suggest",action=lambda:self.advise("suggest"),tip="Five developments for this frame")
         self.layers=Segments(LAYERS)
         self.layers.selected.connect(self.layer)
         self.hint=label("","dim")
+        self.previous_sheet=button("‹", action=lambda:self.sheet_page(-1),tip="Previous six stocks")
+        self.next_sheet=button("›", action=lambda:self.sheet_page(1),tip="Next six stocks")
         self.grid=button("","grid-3x3",self.compare,"Preview the output crop  ·  G",toggle=True)
         self.fit=button("Fit",action=lambda:self.viewer.reset(),tip="Fit photograph  ·  0")
         self.minus=button("","minus",lambda:self.viewer.magnify(1/1.4),"Zoom out")
         self.plus=button("","plus",lambda:self.viewer.magnify(1.4),"Zoom in")
         self.panel=button("","panel-right",self.collapse,"Toggle adjustments  ·  Tab",toggle=True)
         self.panel.setChecked(True)
-        for item in [self.negative,self.split,self.scope,self.layers,self.hint]:
+        for item in [self.negative,self.split,self.scope,self.suggest,self.layers,self.previous_sheet,self.hint,self.next_sheet]:
             tools.addWidget(item)
         tools.addStretch()
         for item in [self.grid,self.minus,self.fit,self.plus,self.panel]:
@@ -329,6 +332,14 @@ class Window(QMainWindow):
             return
         self.roll.setCurrentItem(item)
         m=QMenu(self)
+        m.addAction("Suggest developments…",lambda:self.advise("suggest"))
+        m.addAction("Match reference…",lambda:self.advise("match"))
+        m.addAction("Virtual rolls…",self.batch_roll)
+        m.addAction("Develop video…",self.video)
+        m.addAction("Calibrate film profile…",lambda:self.advise("profile"))
+        if self.settings.calibration:
+            m.addAction("Clear profile correction",lambda:self.change(replace(self.settings,calibration=())))
+        m.addSeparator()
         m.addAction("New virtual copy",self.duplicate)
         m.addAction("Export…",self.export_dialog)
         m.addSeparator()
@@ -353,6 +364,8 @@ class Window(QMainWindow):
     def change(self,settings,commit=True):
         old=self.settings
         self.settings=settings
+        if settings.stock!=old.stock:
+            self.sheet_start=settings.stock//6*6
         if commit:
             self.commit()
             self.render.stop()
@@ -379,6 +392,7 @@ class Window(QMainWindow):
 
     def switch(self,mode):
         self.mode=mode
+        self.sheet_start=self.settings.stock//6*6
         self.adjusting=False
         if mode!=0:
             self.ensure_thumbnail()
@@ -389,13 +403,15 @@ class Window(QMainWindow):
         self.scope.setText(" Close microscope" if mode==4 else " Microscope")
         self.viewer.set_scope(mode==4)
         self.nav.select(mode if mode<4 else 0)
-        for ctl in (self.negative,self.split,self.grid):
+        for ctl in (self.negative,self.split,self.grid,self.suggest):
             ctl.setVisible(mode==0)
         for ctl in (self.scope,self.fit,self.plus,self.minus):
             ctl.setVisible(mode in (0,4))
         self.layers.setVisible(mode==4)
         self.panel.setVisible(mode!=3)
         self.hint.setVisible(mode in (1,2,3))
+        self.previous_sheet.setVisible(mode==1)
+        self.next_sheet.setVisible(mode==1)
         self.hint.setText({1:"Locked exposure    ·    Select a stock",2:"One-stop increments    ·    Select an exposure",3:"Originals and virtual copies"}.get(mode,""))
         self.collapse()
         self.stack.setCurrentWidget(self.table if mode==3 else self.comparison if mode in (1,2) else self.viewer)
@@ -416,13 +432,17 @@ class Window(QMainWindow):
             self.table.populate(self.catalog.frames(),self.key,self.thumbs,self.originals)
             return
         if self.mode in (1,2):
-            names=STOCKS if self.mode==1 else ["−2 EV","−1 EV","0 EV","+1 EV","+2 EV"]
-            self.comparison.setup(names,self.settings.stock if self.mode==1 else self.settings.exposure+2)
+            start=self.sheet_start
+            if self.mode==1:
+                self.hint.setText(f"Stocks   {start+1}–{min(start+6,len(STOCKS))}  /  {len(STOCKS)}")
+            names=STOCKS[start:start+6] if self.mode==1 else ["−2 EV","−1 EV","0 EV","+1 EV","+2 EV"]
+            self.comparison.setup(names,self.settings.stock-start if self.mode==1 else self.settings.exposure+2)
         self.loading=True
         self.viewer.clear_detail()
         self.status.setText("Developing…")
         mode=6 if self.mode==4 else self.mode
-        self.render.submit(self.developer.process,self.path,self.settings,mode,1600 if mode==0 else 640)
+        preview_settings=replace(self.settings,stock=self.sheet_start) if mode==1 else self.settings
+        self.render.submit(self.developer.process,self.path,preview_settings,mode,1600 if mode==0 else 640)
 
     def receive(self,event):
         ticket,topic,data=event
@@ -433,7 +453,7 @@ class Window(QMainWindow):
             w,h,pitch,ev,device=data
             v.dimensions=(w,h)
             v.pitch=pitch
-            gate="6 × 6  ·  Center crop" if self.settings.format=="6x6" else "35 mm"
+            gate="6 × 6  ·  Center crop" if self.settings.format=="6x6" else self.settings.format
             self.info.setText(f"{w} × {h}    ·    {gate}    ·    {device.upper()}")
             self.info.setToolTip(f"Meter correction {ev:+.2f} EV    ·    {pitch:.2f} µm per source pixel")
         elif topic=="error":
@@ -474,8 +494,12 @@ class Window(QMainWindow):
                 v.update()
                 self.status.clear()
 
+    def sheet_page(self,delta):
+        self.sheet_start=((self.sheet_start//6+delta)%((len(STOCKS)+5)//6))*6
+        self.request()
+
     def apply_tile(self,index):
-        self.change(replace(self.settings,stock=index) if self.mode==1 else replace(self.settings,exposure=index-2))
+        self.change(replace(self.settings,stock=self.sheet_start+index) if self.mode==1 else replace(self.settings,exposure=index-2))
         self.switch(0)
 
     def compare(self):
@@ -524,12 +548,47 @@ class Window(QMainWindow):
             self.show_jobs()
         dlg.deleteLater()
 
+    def video(self):
+        from .motion import MotionDialog
+        dlg=MotionDialog(parent=self,settings=self.settings,path=None)
+        dlg.exec()
+        dlg.deleteLater()
+
+    def batch_roll(self):
+        from .roll_ui import RollDialog
+        self.commit()
+        dlg=RollDialog(self)
+        if dlg.exec():
+            for k in dlg.keys:
+                self.thumbs.pop(k,None)
+            # select() commits the displayed version before switching.
+            self.settings=Settings.load(self.catalog.frame(self.key)['edits'])
+            self.select(self.key,True)
+        dlg.deleteLater()
+
+    def advise(self, mode):
+        from .advisor_ui import AdvisorDialog
+        dlg=AdvisorDialog(self,self.path,self.settings,mode)
+        if dlg.exec():
+            if dlg.profile_name:
+                self.catalog.save(dlg.profile_name,dlg.settings)
+            self.change(dlg.settings)
+        dlg.deleteLater()
+
     def menu(self):
         m=QMenu(self)
         m.addAction("Open photographs…\tCtrl+O",self.open_files)
         m.addAction("Open folder…\tCtrl+Shift+O",self.open_folder)
         m.addAction("Paste photograph\tCtrl+V",lambda:self.paste())
         m.addAction("Open sample photographs",lambda:self.import_files(DEMOS))
+        m.addSeparator()
+        m.addAction("Suggest developments…",lambda:self.advise("suggest"))
+        m.addAction("Match reference…",lambda:self.advise("match"))
+        m.addAction("Virtual rolls…",self.batch_roll)
+        m.addAction("Develop video…",self.video)
+        m.addAction("Calibrate film profile…",lambda:self.advise("profile"))
+        if self.settings.calibration:
+            m.addAction("Clear profile correction",lambda:self.change(replace(self.settings,calibration=())))
         m.addSeparator()
         m.addAction("New virtual copy\tCtrl+D",self.duplicate)
         m.addAction("Remove version…",self.remove_frame)

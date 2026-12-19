@@ -16,6 +16,9 @@ def app():
     return qt
 
 def main():
+    if len(sys.argv)==4 and sys.argv[1]=="--ofx-bridge":
+        from silvercellar.ofx_bridge import serve
+        return serve(sys.argv[2],int(sys.argv[3]))
     qt=app()
     if len(sys.argv)==3 and sys.argv[1]=="--self-test":
         from silvercellar.smoke import smoke

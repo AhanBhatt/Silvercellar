@@ -1,5 +1,5 @@
 """Thread-confined catalog. An export always records an immutable edit snapshot."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 import json
 import os
@@ -61,7 +61,7 @@ class Catalog:
         with self.db:
             self.db.execute("DELETE FROM frames WHERE id=?", (key,))
 
-    def edit(self, key, settings=None, direction=0):
+    def edit(self, key, settings=None, direction=0, *, transaction=True):
         row = self.frame(key)
         undo, redo = json.loads(row['history']), json.loads(row['future'])
         current = row['edits']
@@ -77,7 +77,7 @@ class Catalog:
                 return settings
             undo.append(current)
             redo = []
-        with self.db:
+        with (self.db if transaction else nullcontext()):
             self.db.execute("UPDATE frames SET edits=?,history=?,future=? WHERE id=?",
                             (new, json.dumps(undo[-80:]), json.dumps(redo), key))
         return Settings.load(new)
@@ -125,6 +125,7 @@ def destination(job):
         return Path(job['dest']) / src.name
     suffix = dict(jpeg=".jpg", png=".png", tiff16=".tif", tiff32=".tif")[job['kind']]
     stock = STOCKS[Settings.load(job['edits']).stock].replace(" ", "-")
+    stock = re.sub(r'[<>:"/\\|?*]', '-', stock)
     return Path(job['dest']) / f"{src.stem[:160]}_{stock}{suffix}"
 
 @contextmanager

@@ -5,8 +5,11 @@ import json
 import secrets
 
 DATA = Path(__file__).resolve().parent / 'data'
-STOCKS = ("Night 640T", "Chrome 640T", "Tungsten 500T", "Daylight 50D", "Portrait 400", "Silver 400")
-NOTES = ("Creative  ·  Tungsten", "Creative  ·  Cool shadows", "5219  ·  ECN-2", "5203  ·  ECN-2", "Portra  ·  C-41", "HP5 Plus  ·  B&W")
+from .stocks import STOCKS, NOTES
+GATES = {"8mm": (4.8,3.5), "16mm": (10.26,7.49), "35mm": (36.,24.),
+         "645": (56.,41.5), "6x6": (56.,56.), "6x7": (69.,56.),
+         "4x5": (120.,95.), "8x10": (245.,195.)}
+SCANNERS = ("Neutral","Noritsu","Frontier","Coolscan","V850","Drum","DSLR")
 FORMATS = {"jpeg": "JPEG   ·   sRGB", "png": "PNG   ·   sRGB", "tiff16": "16-bit TIFF   ·   sRGB", "tiff32": "32-bit float TIFF   ·   Linear", "original": "Original   ·   Exact copy"}
 
 @dataclass(frozen=True, slots=True)
