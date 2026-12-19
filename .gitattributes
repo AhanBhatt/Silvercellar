@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.dll binary
+*.ico binary
+*.npz binary
+*.jpg binary
+*.png binary
+**/SPEKTRAFILM_LICENSE.txt -text
