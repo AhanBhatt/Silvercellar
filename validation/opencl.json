@@ -1,0 +1,28 @@
+[
+  {
+    "adapter": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "scan_print_pairs": 106,
+    "channels": 1305072,
+    "linear_rgb_mean": 6.580032163583382e-08,
+    "linear_rgb_p999": 9.5367431640625e-07,
+    "linear_rgb_max": 2.5033950805664062e-06,
+    "seconds_4242x2828": [
+      0.15760320000117645,
+      0.13339299999643117,
+      0.1283108999778051
+    ]
+  },
+  {
+    "adapter": "AMD Radeon(TM) Graphics",
+    "scan_print_pairs": 106,
+    "channels": 1305072,
+    "linear_rgb_mean": 5.519641632645289e-08,
+    "linear_rgb_p999": 9.5367431640625e-07,
+    "linear_rgb_max": 3.2186508178710938e-06,
+    "seconds_4242x2828": [
+      0.43156950001139194,
+      0.39107899999362417,
+      0.38826350000454113
+    ]
+  }
+]
