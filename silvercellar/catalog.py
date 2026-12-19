@@ -1,5 +1,5 @@
 """Thread-confined catalog. An export always records an immutable edit snapshot."""
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import replace
 import json
 import os
@@ -10,11 +10,40 @@ import uuid
 
 from .model import Settings, STOCKS
 
+
+def catalog_path(root):
+    """Fork the v1 snapshot once. Older binaries cannot read v2 edit JSON."""
+    legacy = root / "darkroom.sqlite"
+    current = root / "darkroom-v2.sqlite"
+    if legacy.is_file() and not current.exists():
+        temp = root / f".catalog-{uuid.uuid4().hex}.sqlite"
+        try:
+            with closing(sqlite3.connect(legacy.resolve().as_uri() + "?mode=ro", uri=True)) as old:
+                with closing(sqlite3.connect(temp)) as new:
+                    old.backup(new)
+                    new.execute("PRAGMA journal_mode=DELETE")
+                    if new.execute("PRAGMA quick_check").fetchone() != ("ok",):
+                        raise sqlite3.DatabaseError("The Silvercellar 1 catalog failed verification.")
+            # The main window owns the catalog lock. Secondary readers must
+            # never replace a newer database created while taking the snapshot.
+            try:
+                if os.name == "nt":
+                    temp.rename(current)
+                else:
+                    os.link(temp, current)
+            except FileExistsError:
+                pass
+        finally:
+            temp.unlink(missing_ok=True)
+    return current
+
+
 class Catalog:
     def __init__(self, root):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.root / "darkroom.sqlite")
+        self.path = catalog_path(self.root)
+        self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
             PRAGMA journal_mode=WAL;
@@ -123,7 +152,7 @@ def destination(job):
     src = Path(job['path'])
     if job['kind'] == 'original':
         return Path(job['dest']) / src.name
-    suffix = dict(jpeg=".jpg", png=".png", tiff16=".tif", tiff32=".tif")[job['kind']]
+    suffix = dict(jpeg=".jpg", png=".png", tiff16=".tif", tiff32=".tif", exr=".exr")[job['kind']]
     stock = STOCKS[Settings.load(job['edits']).stock].replace(" ", "-")
     stock = re.sub(r'[<>:"/\\|?*]', '-', stock)
     return Path(job['dest']) / f"{src.stem[:160]}_{stock}{suffix}"
