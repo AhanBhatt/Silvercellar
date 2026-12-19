@@ -54,6 +54,33 @@ def test_ember_print_adapts_to_full_scene_without_recoloring_negative():
     np.testing.assert_array_equal(crop, full[40:56, 56:72])
 
 
+def test_aura_blue_light_is_area_weighted_and_print_only():
+    # An otherwise dark frame with a small tungsten lamp. Add progressively
+    # larger patches of blue light away from the lamp and the center swatch.
+    source = np.full((192, 144, 3), .004, dtype='f')
+    source[68:78, 12:35] = [1., .61, .19]
+    source[88:104, 64:80] = [.013, .015, .035]
+    source[6:8, 6:8] = [0., 0., 1.]
+    assert engine.aura_light(source) == (0., 0.)
+    source[8:24, 10:26] = [.02, .04, .21]
+    assert 0 < engine.aura_light(source)[1] < 1
+    source[8:40, 10:110] = [.02, .04, .21]
+    assert engine.aura_light(source) == (0., 1.)
+    assert engine.aura_light(source[:, 8:-8]) == (0., 1.)
+
+    s = Settings(stock=54, grain=0.)
+    opts = dict(backend='cpu', negative='both', meter_ev=.52, pixel_um=90.)
+    negative, mixed = engine.render(source, s, **opts)
+    original, copper = engine.render(source, s, _light=(0., 0.), **opts)
+    np.testing.assert_array_equal(negative, original)
+    assert mixed[96, 72, 2] > mixed[96, 72, 0] * 4
+    assert copper[96, 72, 0] > copper[96, 72, 2]
+    _, patch = engine.render(source, s, region=(.5, .5, 24, 24, 90.), **opts)
+    np.testing.assert_array_equal(patch, mixed[84:108, 60:84])
+    _, tiled = engine.render(source, s, tile_size=48, **opts)
+    np.testing.assert_array_equal(tiled, mixed)
+
+
 @pytest.mark.parametrize('ev', [-2., 0., 1.])
 def test_disposable_day_and_night(ev):
     # Creative intent on a synthetic patch strip, not a measured film target.

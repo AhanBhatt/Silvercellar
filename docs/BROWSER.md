@@ -57,7 +57,9 @@ The **Export** panel can stay open. Changing the format or switching between pri
 
 ## Arc and Aura 640T
 
-Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and cool light around screens, or **Aura 640T** for cool window light and a soft red glow around lamps. Frames and recipes saved as Equinox or Ember open as Aura. Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos.
+Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and a cyan halo. **Aura 640T** keeps blue light from screens alongside warm highlights, and gives a single lamp in a dark room a copper glow. The scan reads the whole frame, so zooming into a lamp leaves the surrounding color balance intact. Frames and recipes saved as Equinox or Ember open as Aura.
+
+Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos. Aura keeps the original framing. A portrait from a 4:3 camera will include more at the sides than a 3:2 print of the same height.
 
 Choosing either film on A immediately after an automatic Lamplight print starts with clean development controls. If you adjusted the print first, the film change keeps those edits. For a bright night-mode capture, try reducing exposure while watching the darkest part of the frame. [How the two films work](STOCKS.md#arc-and-aura-640t)
 
@@ -245,6 +247,9 @@ node web/tests/export-switch.cjs --fallback
 node web/tests/export-switch.cjs --webkit --cpu
 node web/tests/tungsten.cjs
 node web/tests/tungsten.cjs --cpu
+node web/tests/aura-mixed.cjs
+node web/tests/aura-mixed.cjs --cpu
+node web/tests/aura-mixed.cjs --webkit
 node web/tests/lamplight.cjs
 node web/tests/lamplight.cjs --cpu
 node web/tests/match-light.cjs

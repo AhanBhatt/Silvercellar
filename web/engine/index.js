@@ -97,6 +97,7 @@ function parameters(a,job,tile) {
     u.set([sharpen,10**(-dmax),gamma,sat,...gains,1],56);
   }
   u[80]=.43*s.diffusion;
+  u[83]=a.blueLight;
   // The site pass reuses this slot after exposure. Blur flags change between passes.
   u.set([a.sampledWidth,a.sampledHeight],72);
   if (s.calibration?.length) {

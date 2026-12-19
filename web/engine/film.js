@@ -13,7 +13,7 @@ struct Params {
     maps: vec4u,       // raw, curve, pre and sigma table offsets
     hdr: vec4f,        // exposure gain, compression, flash and HDR gain
     aperture: vec4f,   // integer and fractional cell coordinates of output sample 0
-    source: vec4f,     // sample 0, output stride and Ember print adaptation
+    source: vec4f,     // sample 0, output stride and Aura broad light
     decode: vec4f,     // uploaded dimensions, pixel offset in original image
     scale: vec4f,      // reduction factors and top-left rounding remainder
     printer: vec4f,    // grade contrast, print exposure, projection, linear readback
@@ -23,7 +23,7 @@ struct Params {
     gain: vec4f,       // per channel factors + additive mode
     grid: vec4f,       // sampled frame size at exposure, then first cell, stride, layers
     size: vec4u,       // site count x,y and stage buffer dimensions
-    flags: vec4f,      // lens diffusion gain, calibration flag, blur axis
+    flags: vec4f,      // lens diffusion gain, calibration flag, blur axis, Aura blue light
     calibration: array<vec4f,10>,
 }
 @group(0) @binding(0) var<uniform> g: Params;
@@ -328,6 +328,21 @@ fn response(q:vec2u) -> vec3f {
             .058+1.6*t.b*t.b/(.15+t.b*t.b));
         let shoulder=clamp((y-.44)*3.5,0.,1.);
         rgb.b+=.21*shoulder*shoulder*(3.-2.*shoulder);
+        if (g.flags.w>0.) {
+            // Mixed light. Preserve the blue record and the warm return
+            // around strong exposures in the same scan.
+            let r=scanRGB.r;
+            let green=scanRGB.g;
+            let b=scanRGB.b;
+            let rose=max(0.,r-green-.0035);
+            let cool=max(0.,b-green);
+            let glow=rose/(1.+120.*r*r);
+            let mixed=vec3f(
+                max(0.,r-.014)*(.98+.61/(1.+5.*r)+.44*r*r)+5.*glow-.46*r*rose+.055*cool,
+                max(0.,green-.0095)*(1.09+.36/(1.+10.*green)+.17*green*green)+.30*rose+.58*glow+.11*cool,
+                max(0.,mix(b,green,.44)-.003)*(1.21+3.82/(1.+38.*b))+.46*r*rose);
+            rgb=mix(rgb,mixed,g.flags.w);
+        }
         if (g.source.w>0.) {
             let l=max(0.,y-.004);
             let key=l*(.553+.139/(l+.088))*(1.-.55/(1.+520.*l*l));

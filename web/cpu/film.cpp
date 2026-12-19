@@ -90,7 +90,7 @@ extern "C" void tile(const double* p, const uint8_t* pixels, uint8_t* rgba,
     g.seed=p[14];g.exposure=p[15];g.wb=p[16];g.push=p[17];g.halation=p[18];
     g.grain=p[19];g.contrast=p[20];g.balance=p[21];g.spacing=p[22];
     g.fog=p[23];g.cross_process=p[24];g.bleach=p[25];g.print_blur=p[26];
-    g.frame_w=p[81];g.frame_h=p[82];g.ambient=p[83];
+    g.frame_w=p[81];g.frame_h=p[82];g.ambient=p[83];g.blue_light=p[84];
     int n=g.w*g.h;
     std::vector<float> src(3*n);
     float lut[256];

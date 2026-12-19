@@ -218,8 +218,8 @@ GUIDE: dict[str, tuple[str, str]] = {
         'Look for a bright line against darkness. Lower halation until the light has a clear white core.',
     ),
     'ember': (
-        'Try window light for quiet whites and cool shadows, or a single lamp for a copper glow.',
-        'Judge exposure on the lit side of a face. The print adapts to the light across the whole frame.',
+        'Try a single lamp for a copper glow. Under mixed light, blue screens stay cool beside warm highlights.',
+        'Meter for the lit side of a face. In window light, look for quiet whites and cooler shadows.',
     ),
     'disposable': (
         'Take it to a party, a beach or a street fair for casual snapshots with visible grain.',

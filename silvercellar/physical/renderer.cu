@@ -316,7 +316,7 @@ struct Geometry {
     uint64_t profile_id, source_id, developed_id;
     float fog, cross_process, bleach, print_blur;
     int frame_w,frame_h;
-    float ambient;
+    float ambient,blue_light;
 };
 struct Profile {
     float scatter[10],matrix[9],mid[3],gamma[3];
@@ -381,7 +381,7 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
         auto weights=f.scatter+6;
         blur(raw,temp,signal,w,h,Filter(f.scatter,sp),1-weights[0],1-weights[1],1-weights[2]);
         blur(raw,temp,signal,w,h,Filter(f.scatter+3,sp),weights[0],weights[1],weights[2],true);
-        // Arc favors the blue record. Ember favors red. Broad lobes
+        // Arc favors the blue record. Aura favors red. Broad lobes
         // carry only strong exposures, before log exposure and development.
         bool arc=g.stock==7, ember=g.stock==8;
         float width=arc ? 92.f : ember ? 83.f : g.stock==4 ? 65.f : 50.f;
@@ -516,7 +516,7 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
                 for(int c=0;c<3;++c) {
                     float chroma=g.stock==7 ? .64f : c==2 ? .21f : .40f;
                     d[c]=base[c]+chroma*(d[c]-base[c])+(1.f-chroma)*common;
-                    // Bright Ember prints suppress more grain at the scanner,
+                    // Bright Aura prints suppress more grain at the scanner,
                     // leaving the negative and individual dye records intact.
                     if(g.ambient>0.f) d[c]=blend(d[c],base[c],.22f*g.ambient);
                 }
@@ -543,6 +543,21 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
                 t=fmaxf(0.f,blend(y,rgb[2],.62f)-.0041f);
                 rgb[2]=t*(1.17f+7.0f/(1.f+12.f*t+105.f*t*t));
             } else if(g.stock==8) {
+                float mixed[3];
+                if(g.blue_light>0.f) {
+                    // Keep blue emission separate from the red return around
+                    // point sources. The shoulder rolls both toward pearl.
+                    float r=rgb[0], green=rgb[1], b=rgb[2];
+                    float rose=fmaxf(0.f,r-green-.0035f);
+                    float cool=fmaxf(0.f,b-green);
+                    float glow=rose/(1.f+120.f*r*r);
+                    mixed[0]=fmaxf(0.f,r-.014f)*(.98f+.61f/(1.f+5.f*r)+.44f*r*r)
+                            +5.f*glow-.46f*r*rose+.055f*cool;
+                    mixed[1]=fmaxf(0.f,green-.0095f)*(1.09f+.36f/(1.f+10.f*green)+.17f*green*green)
+                            +.30f*rose+.58f*glow+.11f*cool;
+                    mixed[2]=fmaxf(0.f,blend(b,green,.44f)-.003f)*(1.21f+3.82f/(1.f+38.f*b))
+                            +.46f*r*rose;
+                }
                 // A print with broad illumination needs a neutral shoulder.
                 // Keep the low-key copper response for isolated practicals.
                 float day[3];
@@ -566,6 +581,9 @@ extern "C" SC_EXPORT int process(const Geometry* plan, const Profile* profile,
                 // Return warm luminous glass towards ivory without lifting blacks.
                 float shoulder=clip((y-.44f)*3.5f,0.f,1.f);
                 rgb[2]+=.21f*shoulder*shoulder*(3.f-2.f*shoulder);
+                if(g.blue_light>0.f) {
+                    for(int c=0;c<3;++c) rgb[c]=blend(rgb[c],mixed[c],g.blue_light);
+                }
                 if(g.ambient>0.f) {
                     for(int c=0;c<3;++c) rgb[c]=blend(rgb[c],day[c],g.ambient);
                 }

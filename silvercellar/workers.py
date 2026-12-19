@@ -132,7 +132,7 @@ class Developer:
             primed = _preview_tasks.submit(_prime, settings.stock)
             self.source = imaging.read(Path(path))
             self.ev = engine.meter(self.source)
-            self.ambient = None
+            self.aura_light = None
             primed.result()
             self.key = key
         check()
@@ -150,9 +150,9 @@ class Developer:
             source = self.preview
         def render(s, **kw):
             check()
-            if CATALOG[s.stock].native == 8 and self.ambient is None:
-                self.ambient = engine.ember_ambient(self.source)
-            return engine.render(source, s, meter_ev=self.ev, progress=check, _ambient=self.ambient, **kw)
+            if CATALOG[s.stock].native == 8 and self.aura_light is None:
+                self.aura_light = engine.aura_light(self.source)
+            return engine.render(source, s, meter_ev=self.ev, progress=check, _light=self.aura_light, **kw)
         if mode == 0:
             # Both sides of a comparison share one transform. Even the original is monitor managed.
             emit('original', self.before)

@@ -40,6 +40,7 @@ class Field:
         self.backend = backend
         self.meter_ev = engine.meter(image) if meter_ev is None else meter_ev
         self.stock = stock = CATALOG[settings.stock]
+        self._light = engine.aura_light(image) if stock.native == 8 else None
         self.pitch = engine.pitch(image, settings) if pixel_um is None else float(pixel_um)
         if not .001 <= self.pitch <= 1e6:
             raise ValueError('Invalid source pitch')
@@ -76,6 +77,7 @@ class Field:
         """Develop a window with engine.render's normalized region convention."""
         kwargs.setdefault("backend", self.backend)
         kwargs.setdefault("pixel_um", self.pitch)
+        kwargs.setdefault("_light", self._light)
         if region is not None or not kwargs.get("max_size"):
             kwargs.setdefault("_prepared", self._prepared)
         positive = (region is not None and not kwargs.get("_probe") and kwargs.get("layer", -1) < 0

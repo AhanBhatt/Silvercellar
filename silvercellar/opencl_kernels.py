@@ -19,7 +19,7 @@ typedef struct {
     ulong profile_id, source_id, developed_id;
     float fog, cross_process, bleach, print_blur;
     int frame_w,frame_h;
-    float ambient;
+    float ambient,blue_light;
 } Geometry;
 typedef struct {
     float scatter[10],matrix[9],mid[3],gamma[3];
@@ -261,7 +261,7 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         for(int c=0;c<3;++c) {
             float chroma=g.stock==7 ? .64f : c==2 ? .21f : .40f;
             d[c]=base[c]+chroma*(d[c]-base[c])+(1.f-chroma)*common;
-            // Bright Ember prints suppress more grain at the scanner,
+            // Bright Aura prints suppress more grain at the scanner,
             // leaving the negative and individual dye records intact.
             if(g.ambient>0.f) d[c]=blend(d[c],base[c],.22f*g.ambient);
         }
@@ -288,6 +288,21 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         t=fmax(0.f,blend(y,rgb[2],.62f)-.0041f);
         rgb[2]=t*(1.17f+7.0f/(1.f+12.f*t+105.f*t*t));
     } else if(g.stock==8) {
+        float mixed[3];
+        if(g.blue_light>0.f) {
+            // Keep blue emission separate from the red return around
+            // point sources. The shoulder rolls both toward pearl.
+            float r=rgb[0], green=rgb[1], b=rgb[2];
+            float rose=fmax(0.f,r-green-.0035f);
+            float cool=fmax(0.f,b-green);
+            float glow=rose/(1.f+120.f*r*r);
+            mixed[0]=fmax(0.f,r-.014f)*(.98f+.61f/(1.f+5.f*r)+.44f*r*r)
+                    +5.f*glow-.46f*r*rose+.055f*cool;
+            mixed[1]=fmax(0.f,green-.0095f)*(1.09f+.36f/(1.f+10.f*green)+.17f*green*green)
+                    +.30f*rose+.58f*glow+.11f*cool;
+            mixed[2]=fmax(0.f,blend(b,green,.44f)-.003f)*(1.21f+3.82f/(1.f+38.f*b))
+                    +.46f*r*rose;
+        }
         // A print with broad illumination needs a neutral shoulder.
         // Keep the low-key copper response for isolated practicals.
         float day[3];
@@ -311,6 +326,9 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         // Return warm luminous glass towards ivory without lifting blacks.
         float shoulder=clip((y-.44f)*3.5f,0.f,1.f);
         rgb[2]+=.21f*shoulder*shoulder*(3.f-2.f*shoulder);
+        if(g.blue_light>0.f) {
+            for(int c=0;c<3;++c) rgb[c]=blend(rgb[c],mixed[c],g.blue_light);
+        }
         if(g.ambient>0.f) {
             for(int c=0;c<3;++c) rgb[c]=blend(rgb[c],day[c],g.ambient);
         }

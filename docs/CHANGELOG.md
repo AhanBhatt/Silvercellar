@@ -6,6 +6,8 @@ Equinox 640T is now **Aura 640T**. It remains the default for new imports. The n
 
 [Disposable](STOCKS.md#disposable) adds soft optics, olive shadows and cool daylight. Aura keeps bright rooms closer to neutral while preserving the copper glow around isolated lamps. These updates apply to the browser and Windows source.
 
+A subsequent [Aura scan adjustment](STOCKS.md#arc-and-aura-640t) preserves blue light from screens and LEDs alongside warm highlights. It also affects scenes with large blue areas such as open sky. Saved recipes use the updated scan when rendered again. Existing exported files and the negative stay unchanged.
+
 Changing format or print type in the browser clears the previous export and cancels pending saves. Releasing Space after viewing the original keeps Compare active.
 
 The [zoomed print](BROWSER.md#zooming-into-the-print) now resolves film detail during a pinch and refines it when you pause. Panning requests the next region before you reach the edge. Fit clears the enlarged view, and high-density screens enter Strata sooner.
