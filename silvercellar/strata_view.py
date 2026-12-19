@@ -33,7 +33,7 @@ def _tiles(emit, stop, cache, field, job):
 def _probe(emit, stop, field, row, x, y):
     info = field.inspect(row) if row is not None else None
     if not stop.is_set():
-        emit("probe", (info, field.ray(x, y)))
+        emit("probe", (info, field.ray(x, y,views=False)))
 
 
 def _point(rect, xy):
@@ -69,13 +69,15 @@ class Navigator(QWidget):
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         p.drawImage(r, pane.overview)
         pts = cam.footprint(pane.field, pane.width(), pane.height(),
-                            self.scope.separation, self.scope.section, pane.flat)
+                            self.scope.separation, self.scope.section, pane.flat,
+                            (self.scope.near,self.scope.far),pane.layer)
         poly = QPolygonF([_point(r, xy) for xy in pts])
         center = _point(r, cam.xy)
         p.setClipRect(r.adjusted(-1,-1,1,1))
         for width, color in [(3.5,"#89101010"), (1.4,GOLD)]:
             p.setPen(QPen(QColor(color), width))
-            p.drawPolygon(poly)
+            if not poly.isEmpty():
+                p.drawPolygon(poly)
             if poly.boundingRect().width()<18 or poly.boundingRect().height()<18:
                 p.drawEllipse(center, 6, 6)
                 for v in (QPointF(1,0), QPointF(0,1)):
@@ -136,12 +138,15 @@ class Overlay(QWidget):
             tip = v.issue
         elif f.settings.invert:
             tip = "Inverted scan  ·  emulsion unknown"
+        elif f.settings.grain==0:
+            tip = "Grain off  ·  zero contribution"
         elif v.pending:
             tip = "Resolving…"
         elif v.flat:
-            tip = "Integrated  ·  zoom to resolve" if cam.mode!="photo" else "Developed photograph"
+            tip = ("Isolated record  ·  transmission" if v.layer>=0 else
+                   "Integrated  ·  zoom to resolve" if cam.mode!="photo" else "Developed photograph")
         else:
-            tip = f"{len(v.batch):,} sites" if v.batch is not None else "Loading"
+            tip = f"{len(v.batch):,} sites in memory" if v.batch is not None else "Loading"
             if v.job and v.job.stride>1:
                 tip += f"  ·  {v.job.stride}× subsample"
         p.setFont(font(12,600))
@@ -168,6 +173,12 @@ class Overlay(QWidget):
             tw = p.fontMetrics().horizontalAdvance(text)+24
             plate(w-tw-16,h-50,tw,34)
             line(w-tw-4,h-29,text,TEXT,12,True)
+        if v.flat and v.selection is not None:
+            # The picked site's physical position survives photo / volume switching.
+            p.setPen(QPen(QColor(GOLD),1.5))
+            p.setBrush(Qt.NoBrush)
+            rel = (v.selection-cam.center(f)[:2])/cam.pitch
+            p.drawEllipse(QPointF(w/2+rel[0],h/2+rel[1]),8,8)
         if cam.mode=="light" and not v.flat:
             p.setPen(QPen(QColor("#bc121212"),3))
             p.setBrush(Qt.NoBrush)
@@ -175,8 +186,8 @@ class Overlay(QWidget):
             p.setPen(QPen(QColor("#e8ffffff"),1))
             p.drawEllipse(QPointF(w/2,h/2),5,5)
         if not v.flat and v.scope.scientific and cam.mode!="light" and w>545:
-            keys = [("AgX","#a8becf"), ("Ag","#ececec")] if f.stock.mono else [
-                ("AgX","#b1c2d8"),("R","#fb8975"),("G","#77dfac"),("B","#7bb8ff")]
+            keys = [("AgX","#ffdd99"), ("Ag","#ececec")] if f.stock.mono else [
+                ("AgX","#ffdd99"),("R","#fb8975"),("G","#77dfac"),("B","#7bb8ff")]
             plate(w-16-47*len(keys),16,47*len(keys),33)
             for i,(title,tint) in enumerate(keys):
                 line(w-4-47*(len(keys)-i),37,title,tint)
@@ -206,7 +217,7 @@ class Pane(QWidget):
         self.wakeup = QTimer(self, singleShot=True)
         self.wakeup.timeout.connect(self.resolve)
         self.drag = None
-        self.requested = None
+        self.requested = self.resolve_key = None
 
     @property
     def flat(self):
@@ -239,6 +250,8 @@ class Pane(QWidget):
         self.selected = -1
         self.pending = False
         self.issue = ""
+        self.resolve_key = None
+        self.drag = None
         if self.surface is not None:
             self.surface.hide()
         self.update()
@@ -259,6 +272,8 @@ class Pane(QWidget):
     def receive_photo(self,event):
         if self.accept(self.photo,event):
             region,layer,photo = event[2]
+            if region is not None and (not self.flat or self.resolve_key!=(region,layer)):
+                return
             if region is None:
                 self.overview = photo
                 if self.flat:
@@ -285,7 +300,9 @@ class Pane(QWidget):
 
     def receive_probe(self,event):
         if self.accept(self.probe,event):
-            self.scope.measure(self,*event[2])
+            info,ray = event[2]
+            if info is not None or (self.scope.camera.mode=="light" and not self.flat):
+                self.scope.measure(self,info,ray)
 
     def refresh(self):
         if self.field is None:
@@ -293,6 +310,7 @@ class Pane(QWidget):
         cam = self.scope.camera
         if self.flat:
             if self.requested is not None:
+                self.pending = False
                 self.tiles.stop()
                 self.requested = None
             if self.surface:
@@ -301,6 +319,9 @@ class Pane(QWidget):
             self.hud.update()
             self.wakeup.start(60)
         else:
+            if self.resolve_key is not None:
+                self.photo.stop()
+                self.resolve_key = None
             if self.surface is None:
                 from .strata_gl import create_surface
                 self.surface = create_surface(self)
@@ -310,10 +331,13 @@ class Pane(QWidget):
             job = plan(self.field,cam.center(self.field),cam.pitch,self.width(),self.height())
             if self.requested!=job:
                 self.requested = job
-                self.pending = True
-                self.tiles.submit(_tiles,self.cache,self.field,job)
+                self.pending = job!=self.job
+                if self.pending:
+                    self.tiles.submit(_tiles,self.cache,self.field,job)
+                else:
+                    self.tiles.stop()
             self.present()
-            if cam.mode=="light":
+            if cam.mode=="light" and self.selected_id is None:
                 self.wakeup.start(85)
 
     def present(self):
@@ -323,7 +347,7 @@ class Pane(QWidget):
             self.surface.present(self.batch,cam.center(f),cam.rotation,cam.pitch,
                 mode=cam.mode,scientific=s.scientific,separation=s.separation,
                 clip=(s.near*f.thickness,s.far*f.thickness),layer=self.layer,
-                selected=self.selected,mono=f.stock.mono,section_um=s.section)
+                selected=self.selected,mono=f.stock.mono,section_um=s.section,cell=f.cell)
             self.surface.show()
         self.hud.update()
 
@@ -334,17 +358,18 @@ class Pane(QWidget):
         if self.flat and not self.overview.isNull():
             if self.layer<0 and cam.pitch>=f.width/self.overview.width():
                 self.pending = False
-                self.detail = None
+                self.detail = self.resolve_key = None
                 self.photo.stop()
                 self.update()
                 self.hud.update()
             else:
                 region = (*cam.xy,self.width(),self.height(),cam.pitch)
-                if self.detail is None or self.detail[:2]!=(region,self.layer):
+                if self.resolve_key!=(region,self.layer):
+                    self.resolve_key = (region,self.layer)
                     self.pending = True
                     self.hud.update()
                     self.photo.submit(_render,f,region,self.layer)
-        elif cam.mode=="light" and not self.flat:
+        elif cam.mode=="light" and not self.flat and self.selected_id is None:
             self.probe.submit(_probe,f,None,*cam.center(f)[:2])
 
     def paintEvent(self, _):
@@ -407,16 +432,30 @@ class Pane(QWidget):
             self.pick(e.position())
         self.drag = None
 
+    def deselect(self):
+        self.selected = -1
+        self.selection = self.selected_id = None
+        self.probe.stop()
+        self.present()
+
     def pick(self,pos):
         i = self.surface.pick(pos.x(),pos.y())
+        self.scope.active = self.index
+        for v in self.scope.panes:
+            if v is not self:
+                v.deselect()
         self.selected = i
-        self.selected_id = None
+        self.selected_id = self.selection = None
         self.wakeup.stop()
         self.probe.stop()
         if 0<=i<len(self.batch):
             row = self.batch[i].copy()
             self.selected_id = tuple(int(row[k]) for k in ("layer","cell_x","cell_y"))
-            self.probe.submit(_probe,self.field,row,float(row["x"]),float(row["y"]))
+            self.selection = self.field.cell*np.array([c+(((int(row["seed"])>>s)&255)+.5)/256.
+                for c,s in zip(self.selected_id[1:],(0,8))])
+            self.probe.submit(_probe,self.field,row,*self.selection)
+        elif self.scope.camera.mode=="light":
+            self.wakeup.start(10)
         self.scope.measure(self,None,None)
         self.present()
 

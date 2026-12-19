@@ -81,7 +81,7 @@ class Camera:
             delta = 1.-old/self.pitch
             self.pan(dx*delta, dy*delta, field, rotation)
 
-    def footprint(self, field, w, h, spread, section, flat):
+    def footprint(self, field, w, h, spread, section, flat, clip=(0.,1.), layer=-1):
         """Intersect the sampled film prism with the four camera edge planes.
 
         Project its convex vertices onto the film for the full-frame navigator.
@@ -94,9 +94,21 @@ class Camera:
         radius = reach(field, self.pitch, w, h)
         p = self.center(field)
         r = self.rotation
-        half = np.array([radius, min(section/2, radius) if self.mode=="section" else radius,
-                         field.thickness/2 + (spread if field.layers>1 else 0.)])
-        offsets = np.array([0.,0.,field.thickness/2-p[2]])
+        # Clip each physical record BEFORE display separation. Include only
+        # those bands that can reach this view, even in edge-on orientation.
+        z0,z1 = np.array(clip)*field.thickness
+        bands = []
+        for i in range(field.layers):
+            if layer>=0 and field.layers-1-i!=layer:
+                continue
+            band = field.thickness/field.layers
+            gap = (i-1)*spread if field.layers>1 else 0.
+            lo,hi = max(z0,band*i),min(z1,band*(i+1))
+            if hi>lo:
+                bands.append((lo+gap,hi+gap))
+        if not bands:
+            return np.empty((0,2))
+        half = np.array([radius, min(section/2, radius) if self.mode=="section" else radius,0.])
         u,v = w*self.pitch/2, h*self.pitch/2
         # Clip the XY polygon against each frustum plane at each end of
         # the stack and include the box-edge intersections in between.
@@ -104,7 +116,6 @@ class Camera:
         limits = np.array([*half, u, v])
         origin = axes.copy()
         origin[3:] = 0
-        centers = origin @ offsets
         import itertools
         vertices = []
         for ids in itertools.combinations(range(5),3):
@@ -112,9 +123,13 @@ class Camera:
             mat = axes[rows]
             if abs(np.linalg.det(mat)) < 1e-8:
                 continue
-            pts = (CORNERS*limits[rows]+centers[rows]) @ np.linalg.inv(mat).T
-            mask = (np.abs(pts@axes.T-centers) <= limits+1e-6).all(1)
-            vertices.extend(pts[mask,:2])
+            inv = np.linalg.inv(mat).T
+            for lo,hi in bands:
+                limits[2] = (hi-lo)*.5
+                centers = origin[:,2]*((lo+hi)*.5-p[2])
+                pts = (CORNERS*limits[rows]+centers[rows]) @ inv
+                mask = (np.abs(pts@axes.T-centers) <= limits+1e-6).all(1)
+                vertices.extend(pts[mask,:2])
         if not vertices:
             return np.empty((0,2))
         import cv2

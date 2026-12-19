@@ -85,6 +85,7 @@ class Strata(QWidget):
         self.camera = Camera()
         self.key = self.other = None
         self.saved = host.catalog.get("strata",{})
+        self.active = 0
         self.comparing = False
         self.scientific = False
         self.layer = -1
@@ -146,6 +147,7 @@ class Strata(QWidget):
         self.layers.setToolTip("Photosensitive record. Monochrome has a single silver layer.")
         layout.addWidget(self.layers)
         self.reading = label("","number")
+        self.reading.setStyleSheet("QLabel {background:#141517; padding:8px; border-radius:5px;}")
         self.reading.setWordWrap(True)
         self.reading.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.reading.hide()
@@ -219,12 +221,14 @@ class Strata(QWidget):
     def bind(self,image,settings,ev,overview):
         self.recipes[0].load(settings)
         self.panes[0].bind(image,settings,ev,overview)
+        self.active = 0
         self.reading.hide()
         if self.comparing:
             self.reference(self.other)
         self.resized()
 
     def compare(self,value):
+        self.active = 0
         self.comparing = value
         self.panes[1].setVisible(value)
         self.recipes[1].setVisible(value)
@@ -250,15 +254,26 @@ class Strata(QWidget):
     def set_mode(self,i):
         self.cancel_zoom()
         self.camera.mode = MODES[i]
-        self.reading.hide()
+        if i==3 or self.panes[self.active].selected_id is None:
+            for v in self.panes:
+                v.deselect()
+            self.reading.hide()
         self.refresh()
 
     def appear(self,i):
         self.scientific = bool(i)
+        for v in self.panes:
+            if v.selected>=0 and not i and v.batch[v.selected]["state"]==0:
+                v.deselect()
+                self.reading.hide()
         self.refresh()
 
     def isolate(self,i):
         self.layer = i-1
+        for v in self.panes:
+            if i and v.selected_id and v.selected_id[0]!=i-1:
+                v.deselect()
+                self.reading.hide()
         self.refresh()
 
     def cut(self,key,value):
@@ -267,11 +282,24 @@ class Strata(QWidget):
         if key=="far" and value<self.near:
             self.tracks["near"][0].setValue(round(value*100))
         setattr(self,key,value)
+        self.show_cut(key)
         self.refresh()
+
+    def show_cut(self,key):
+        value = getattr(self,key)
+        if key in ("near","far"):
+            f = self.panes[0].field
+            if not f:
+                return
+            value *= f.thickness
+        self.tracks[key][1].setText(f"{value:.2f} µm")
 
     def reset(self):
         self.cancel_zoom()
         self.camera.reset_angles()
+        for pane in self.panes:
+            pane.deselect()
+        self.reading.hide()
         self.camera.pitch = .085
         self.camera.fitted = False
         for track,_,_ in self.tracks.values():
@@ -347,11 +375,12 @@ class Strata(QWidget):
         self.cuts.setVisible(volume)
         self.tracks["section"][2].setVisible(cam.mode=="section")
         self.tracks["separation"][2].setVisible(color)
-        for key,(_,lbl,_) in self.tracks.items():
-            value = getattr(self,key)*(f.thickness if key in ("near","far") else 1.)
-            lbl.setText(f"{value:.2f} µm")
+        for key in self.tracks:
+            self.show_cut(key)
 
     def measure(self,pane,info,ray):
+        if pane.index!=self.active:
+            return
         if not ray:
             self.reading.hide()
             return
@@ -362,15 +391,24 @@ class Strata(QWidget):
             layer = "Silver" if pane.field.layers==1 else ("Red","Green","Blue")[info["layer"]]
             lines = [f"{head}   {material}   /   {layer}",
                      f"Cell  {info['cell_x']} · {info['cell_y']}",
-                     f"XYZ  {info['x']:.1f}  {info['y']:.1f}  {info['z']:.2f}",
+                     f"XY  {info['x']:.2f}  {info['y']:.2f} µm",
+                     f"Depth {info['z']:.3f} µm",
                      "Size  "+" × ".join(f"{2*info[k]:.2f}" for k in ("rx","ry","rz"))+" µm",
                      f"log H {info['exposure']:+.3f}   P {info['probability']:.1%}",
                      f"D {info['density']:.4f}   ΔD/px {info['pixel_delta']:+.5f}"]
         else:
             lines.append(f"{head}   Center ray   /   film normal")
-        lines.append("T   "+"  ".join(f"{v:.1%}" for v in ray["transmission"]))
+        if not info:
+            lines.append("D   "+"  ".join(f"{v:.3f}" for v in ray["density"]))
+        lines.append("T/base  "+" ".join(f"{v:.1%}" for v in ray["transmission"]))
         self.reading.setText("\n".join(lines))
-        self.reading.setToolTip("XYZ and full axis lengths in µm. Density contribution at center and signed grain increment over the source pixel. T is RGB transmission above base along the film normal, before display cuts.")
+        tip = ("Full axes in µm. D is the central density contribution. ΔD/px is the signed grain increment over the source pixel.\n"
+               "T/base is RGB transmission relative to the film base, along the film normal before display cuts.\n"
+               "The probe uses a source-pixel aperture. Transmission above 100% can occur in the fitted model.")
+        if info:
+            tip += (f"\nFrame seed {pane.field.settings.seed}   ·   Pixel {info['pixel_x']}, {info['pixel_y']}"
+                    "\nΔD (RGB)  "+"  ".join(f"{d:+.6f}" for d in info["pixel_delta_rgb"]))
+        self.reading.setToolTip(tip)
         self.reading.show()
         self.scroller.ensureWidgetVisible(self.reading)
 
