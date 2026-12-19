@@ -74,6 +74,7 @@ try {
 
     # The container has no interactive desktop. Exercise the Qt GUI offscreen.
     $env:QT_QPA_PLATFORM = 'offscreen'
+    $env:QT_QPA_FONTDIR = Join-Path $env:SystemRoot 'Fonts'
     $env:QT_OPENGL = 'software'
     $env:SILVERCELLAR_BACKEND = 'cpu'
     $env:SILVERCELLAR_STRATA = 'cpu'

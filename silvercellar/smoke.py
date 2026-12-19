@@ -28,7 +28,17 @@ def smoke(app,folder):
         for _ in range(3):
             app.processEvents()
         target=w.queue if name=="queue" else w
-        if not target.grab().save(str(output/(name+".png"))):
+        shot=target.grab()
+        if name in ("scope","section","light","comparison"):
+            # Sample the composed window, away from the HUD and the split.
+            for pane in w.strata.panes:
+                if not pane.isVisible():
+                    continue
+                center=pane.mapTo(w,pane.rect().center())
+                ratio=shot.devicePixelRatioF()
+                patch=shot.copy(round(center.x()*ratio)-64, round(center.y()*ratio)-64,128,128)
+                check_pixels(patch.toImage())
+        if not shot.save(str(output/(name+".png"))):
             raise RuntimeError("Screenshot failed")
     try:
         from . import imaging
@@ -82,28 +92,35 @@ def smoke(app,folder):
             raise RuntimeError("Strata returned an empty emulsion")
         result["strata_sites"]=len(view.batch)
         result["strata_device"]=view.surface.backend
-        capture("scope")
         import numpy as np
-        def verify_surface(pane):
-            im = pane.surface.capture()
-            if im.isNull() or np.frombuffer(im.constBits(),dtype=np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*4:4].std()<.4:
+        def check_pixels(im):
+            from PySide6.QtGui import QImage
+            im=im.convertToFormat(QImage.Format_RGBA8888)
+            if im.isNull() or np.frombuffer(im.constBits(),dtype=np.uint8).reshape(
+                    im.height(),im.bytesPerLine())[:,:im.width()*4].reshape(-1,4)[:,:3].std(axis=0).max()<.4:
                 raise ValueError("Empty microscope frame")
+        def verify_surface(pane):
+            check_pixels(pane.surface.capture())
+        # A software surface paints asynchronously. Resolve the current
+        # pose before sampling the complete window for the evidence record.
         verify_surface(view)
+        capture("scope")
         w.modes.pick(2)
         w.strata.appearance.pick(1)
         w.strata.tracks["separation"][0].setValue(160)
-        capture("section")
         verify_surface(view)
+        capture("section")
         w.modes.pick(3)
         wait(lambda:w.strata.reading.isVisible())
-        capture("light")
         verify_surface(view)
+        capture("light")
         w.modes.pick(1)
         w.dual.click()
         b=w.strata.panes[1]
         wait(lambda:b.batch is not None and not b.pending and not view.pending)
-        capture("comparison")
+        verify_surface(view)
         verify_surface(b)
+        capture("comparison")
         x,y=w.strata.camera.xy
         w.modes.pick(0)
         wait(lambda:view.detail is not None and b.detail is not None)
