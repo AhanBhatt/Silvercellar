@@ -1,21 +1,16 @@
-# Strata development checkpoint
+# Strata implementation record
 
-Work paused on `codex/strata-checkpoint`. The published release remains v2.0.0. The camera and tile-cache milestone is on main at `641948f`.
+Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silvercellar/commit/14b4102). This file tracks the work behind Silvercellar 2.1.0.
 
-## Saved work
+| Area | Implementation | Verification |
+| --- | --- | --- |
+| Film coordinates and camera | [Navigation, tiling, LOD](../silvercellar/strata_space.py) | [Coordinate and eviction tests](../tests/test_strata_space.py) |
+| Film and scan | [Projected grain field](EMULSION.md) | [Source-pixel and aperture checks](../tests/test_emulsion.py) |
+| Native graphics | [GPU and software views](STRATA_GRAPHICS.md) | [Pixel, clipping and pick tests](../tests/test_strata_gl.py) |
+| Windows integration | [Workspace and controls](STRATA.md) | [Interaction and reopening tests](../tests/test_strata_window.py) |
+| Scientific checks | [Measurement report](STRATA_SCIENCE.md) | [Experiment](../validation/strata.py) and [regressions](../tests/test_strata_validation.py) |
+| Delivery | [Installation evidence and timing](STRATA_QA.md) | [Packaging](BUILD.md) and [release verifier](../scripts/verify_release.py) |
 
-- Native CPU, CUDA and generated OpenCL renderer changes, emulsion field, source-window cache and grain inspection.
-- In-app M shortcut, Photo, Grains, Cross-section and Light transport views, camera, navigator, layer controls and synchronized comparison. OpenGL instancing and software fallback.
-- Initial validation script and updated Qt and packaging smoke paths.
+## Open evidence gaps
 
-## Evidence at pause
-
-Three camera and cache tests passed. Nine focused Qt tests passed. The native regression run passed 39 tests before the final source-cache and RGB contribution edits. A native GPU smoke test rendered an actual image field. Software rendering was smoke tested with synthetic records. These checks cover only part of the requested release validation.
-
-## Resume here
-
-1. Rebuild the native libraries and rerun the suite. Add dedicated emulsion tests, GL and CPU pixel and picking tests, plus end-to-end interaction, comparison and reopening tests.
-2. Rerun `validation/strata.py` after reviewing the latest coordinate projection and local-window changes. Earlier numerical output predates those edits and is unsuitable as release evidence. Verify aperture integration against exported images and report uncertainty and model assumptions.
-3. Inspect real Windows captures at varied scales and film formats. Check depth, clipping, light transport, occlusion and CPU responsiveness. Measure frame latency, GPU memory and fallback behavior.
-4. Finish scientific and user documentation, actual screenshots, recordings, diagrams, README and benchmark reports. Build and test the installer and portable ZIP, verify checksums and publish only after release validation.
-
+Independent micrographs with known stock, development, thickness and spectral response would improve the morphology and depth priors. The Fujifilm Pro 400H proxy is low relative to the published granularity. Native AMD and Intel device testing, additional operator studies and independent timing on high-DPI and 4K monitors remain open. The reports identify which observations concern this build.

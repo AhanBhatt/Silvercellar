@@ -1,0 +1,90 @@
+# Strata  /  A guide to the grain microscope
+
+[Watch the Windows walkthrough](gallery/strata.mp4) · [How a site develops](EMULSION.md) · [Graphics and controls](STRATA_GRAPHICS.md) · [Measurements](STRATA_SCIENCE.md) · [Release tests](STRATA_QA.md)
+
+Open a photograph in Silvercellar, choose a film and press **M**. Strata opens over the middle of the film the first time. Press **0** to see the whole frame. Zoom toward a highlight, then follow it into a shadow. The same film coordinates work in all four views.
+
+[![Strata with an individual grain selected in Portrait 400](gallery/strata-inspect.png)](gallery/strata-inspect.png)
+
+## Try the two-minute inspection
+
+1. Open the bundled Hansaplatz photograph. Choose **Portrait 400**, then press **M**. Select **Photo** and **Fit**. Double-click a window or the edge of a lamp. Use the wheel for smaller moves. Drag the navigator to move to a distant part of the frame.
+2. Choose **Grains**. Drag to orbit. Click a dye cloud to read its position, estimated size, exposure and development state. Choose **Photo** again. The ring locates the site on the film plane. Photo looks straight through the film and preserves the camera target and magnification.
+3. Choose **Scientific** in Grains. The colors identify the sensitivity records. The pale amber plates mark undeveloped silver-halide sites in the model before fixing. Turn on **Optical** to hide them.
+4. Choose **Cross-section**. Widen **Y slice** or adjust **Spread** to separate the records. Move **Near** and **Far** together to examine a thin interval in depth. Press **R** to restore the default scale, orientation and cuts around the current location.
+5. Switch to **Light transport**. Inspect transmission or choose **Scientific** to see absorption. Orbit to increase the path through the coating. The full-film probe always reads along the film normal.
+6. Turn on **Compare**. Choose **Silver 400** for B and try a one-stop push. Hold Shift and drag in either pane. Both follow the same location. Return to **Photo** and **Fit** to see the prints. Exit with **M** or **Esc**.
+
+| Photo | Grains |
+| --- | --- |
+| [![Full-frame developed photograph](gallery/strata-frame.png)](gallery/strata-frame.png) | [![Optical view of the developed sites](gallery/strata-grains.png)](gallery/strata-grains.png) |
+| **Cross-section** | **Light transport** |
+| [![Three records in scientific color](gallery/strata-section.png)](gallery/strata-section.png) | [![Light through developed material](gallery/strata-light.png)](gallery/strata-light.png) |
+
+## Navigate
+
+| Action | Control |
+| --- | --- |
+| Enter or leave Strata | M |
+| Return to the darkroom | Esc |
+| Fit the full frame | 0 or Fit |
+| Zoom at the pointer | Wheel or trackpad |
+| Zoom at the center | + or − |
+| Move from the overview to a detail | Double-click |
+| Pan the photograph | Drag |
+| Pan in 3D | Shift-drag, right drag or middle drag |
+| Orbit and roll | Drag or Alt-drag |
+| Select a site | Click a visible grain |
+| Restore orbit, cuts and magnification here | R or the circular arrow |
+| Edit A with the ordinary adjustments | Tab |
+
+The navigator outlines the projected footprint of the camera in A. When the footprint is smaller than the reticle, the reticle marks its location. The scale bar reports film distance per logical screen pixel. Magnification uses the display's logical DPI. For measurements use the bar and the film coordinates, as physical display size varies. The film origin is the upper left of the cropped source. Depth increases toward the support.
+
+At wide angles of view Strata shows an integrated image. Scroll in until individual sites resolve. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
+
+## From exposure to a pixel
+
+```mermaid
+flowchart LR
+    A[Linear photograph] --> B[Exposure and stock response]
+    F[Frame seed and film gate] --> C[Site address and development]
+    B --> C
+    C --> D[Depth profile]
+    C --> E[Core and material]
+    D --> G[Aperture integral]
+    D --> H[Light transport]
+    E --> I[Grains and cross-section]
+    G --> J[Print and scan]
+    B --> G
+    J --> K[Photo and export]
+```
+
+## Read a grain
+
+**Optical** colors represent the modeled material. **Scientific** colors represent the light that exposed the record. A red-sensitive site in color film forms cyan dye. Developed conventional black-and-white sites carry metallic silver.
+
+- **Cell** identifies the location in a sensitivity record. The recipe seed, record and cell coordinates form the full address. Saving the recipe with its original frame preserves that realization. Changing stock may change spacing.
+- **XY, Depth, Size** use micrometres. Size reports the three full axes of the modeled core. Its optical influence can extend beyond that core.
+- **log H** is effective log exposure. **P** estimates the development probability conditional on depth. The actual state comes from the seeded simulation.
+- **D** is the selected site's peak column density. **ΔD/px** is its signed fluctuation over the source pixel containing its center, relative to the statistical mean. Hover over the reading for the source pixel and RGB contributions.
+- **T/base** gives the full modeled RGB transmission relative to the base. Without a selection, Light transport uses an aperture one source pixel wide at the camera target. With a selection it samples the containing source pixel. This relative quantity can exceed 100% near clear film. The image in Light transport isolates attenuation from the positive developed material. The probe also includes smooth film response, fluctuations and interlayer coupling. Display cuts and separation leave the probe unchanged.
+
+[![Developed density per micrometre in a true-scale section](gallery/strata-density.png)](gallery/strata-density.png)
+
+The chart samples a 48 µm line through the simulated emulsion along the film plane. Vertical distance and horizontal distance use the same scale. The rendered cores in Grains help identify individual sites. The broader density distributions above determine their contribution along a light path.
+
+## Compare two developments
+
+[![A linked Portrait 400 and Silver 400 view](gallery/strata-compare.png)](gallery/strata-compare.png)
+
+A edits the current catalog version. Undo and redo work as in the darkroom. B is a session-only comparison. Its bookmark menu can copy A or load a saved recipe. The comparison locks film format and seed to A. Exposure, development and stock can differ. The depth window is proportional to coating thickness across the two stocks. Slider distances refer to A. Export always uses the catalog version A. To retain an alternative, create a new copy in the darkroom and apply the recipe there.
+
+[View the finished prints](gallery/strata-prints.png) · [Inspect before-fix markers](gallery/strata-scientific.png)
+
+## Reproducibility and limits
+
+The catalog saves the most recent inspected frame's camera target, pitch, mode and orientations. Reopening the frame reconstructs the field from the original pixels, recipe and seed. No particle cloud is stored. Grain strength zero leaves site addresses available with zero density contribution. Inverted scans have unknown physical grains, so the viewer shows the scan without inventing an emulsion.
+
+The model uses an effective site for a grain or cluster. Depth, dimensions, roughness and some material properties are estimates. Optical shading illustrates the configuration. It is not calibrated to a specific microscope, illuminant or objective. The [scientific report](STRATA_SCIENCE.md) separates numerical consistency, manufacturer chart checks and unmeasured properties.
+
+Strata uses desktop OpenGL 3.3 when available. Set `SILVERCELLAR_STRATA=cpu` before launching to select the software view. This setting is independent of the CUDA, OpenCL or CPU film engine. The software renderer refines a reduced-resolution view when the camera stops. All processing runs locally.

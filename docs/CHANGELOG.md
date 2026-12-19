@@ -1,5 +1,11 @@
 # Change history
 
+## 2.1 · Strata
+
+[Release notes](RELEASE-2.1.0.md) · [Changes from 2.0.0](https://github.com/AhanBhatt/Silvercellar/compare/v2.0.0...v2.1.0)
+
+The new [microscope](STRATA.md) links four views of the same seeded emulsion. Rotate and slice the layers, measure a site, compare developments and return to the photograph. The film renderer samples development at each site’s source position. This can change fine grain around transitions relative to 2.0. The opt-in updater now verifies the public repository by ID and name.
+
 [2.0.0 release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) · [Changes since 1.0.0](https://github.com/AhanBhatt/Silvercellar/compare/v1.0.0...v2.0.0)
 
 Versions 1.1 to 1.5 are development milestones on the main branch. Their changes ship together in 2.0.0.

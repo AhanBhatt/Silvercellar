@@ -23,7 +23,7 @@ def shot(w):
     return Image.frombytes("RGB",(image.width(),image.height()),image.constBits(),"raw","RGB",image.bytesPerLine())
 
 
-def main():
+def main(develop_only=False):
     qt=app()
     OUT.mkdir(parents=True,exist_ok=True)
     def wait(fn):
@@ -112,6 +112,8 @@ def main():
             snap(32)
             gif("develop",records)
             encode("develop",records)
+            if develop_only:
+                return
             records=[]
             snap(30)
             dlg=dialog(AdvisorDialog(w,w.path,w.settings,"suggest"))
@@ -173,4 +175,8 @@ def main():
             qt.processEvents()
 
 
-if __name__=="__main__":main()
+if __name__=="__main__":
+    import argparse
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--develop-only",action="store_true")
+    main(**vars(args.parse_args()))
