@@ -1,0 +1,136 @@
+"""Behavioral tests using real photographs, registered transforms and synthetic targets."""
+from dataclasses import replace
+
+import cv2
+import numpy as np
+import pytest
+from PIL import Image
+
+from silvercellar import advisor, advisor_profile as profiles, engine, imaging
+from silvercellar.model import DATA, Settings
+
+
+@pytest.fixture(scope="module")
+def photos():
+    return [imaging.read(path, max_side=420) for path in sorted((DATA/"demos").glob("*.jpg"))]
+
+
+def test_scene_analysis_suggestions_and_metadata(tmp_path, photos):
+    dark = photos[0]*.025
+    target = tmp_path/"phone.jpg"
+    exif = Image.Exif()
+    exif[271], exif[272], exif[305] = "Apple", "iPhone 14", "Smart HDR"
+    Image.fromarray(imaging.display(dark)).save(target, exif=exif)
+    scene = advisor.analyze(dark, target)
+    assert scene.night and scene.phone and scene.processed and scene.hdr
+    choices = advisor.suggest(dark, Settings(seed=4), scene=scene)
+    assert len({c.settings.dump() for c in choices}) == 5
+    assert choices[0].title == "Available light"
+    assert all(c.settings.seed == 4 for c in choices)
+    assert any(c.title == "Quiet color" for c in choices)
+    bright = np.full((200, 120, 3), .1, np.float32)
+    bright[:40] = 7.
+    bright[50:120, 24:100] = [.58, .32, .18]
+    cast = advisor.analyze(bright)
+    assert cast.hdr and cast.skin > .06 and cast.clipped > .15 and cast.span > 6
+    assert advisor.suggest(bright, Settings())[0].settings.protect_skin > 0
+
+
+def test_match_keeps_locked_values_and_orders_proofs(photos):
+    source = photos[1]
+    settings = Settings(stock=4, seed=20, grain=.31, diffusion=.15, halation=.3)
+    target = engine.render(source, replace(settings, exposure=-1.4), max_size=420)
+    progress = []
+    locks = set(advisor.LOCKS) - {"exposure"}
+    choices = advisor.match(source, target, settings, progress.append, locked=locks)
+    assert len({c.settings.dump() for c in choices}) == 3
+    assert progress == sorted(progress) and progress[0] == 0 and progress[-1] == 1
+    assert [c.score for c in choices] == sorted(c.score for c in choices)
+    assert all(0 < c.confidence < 1 for c in choices)
+    assert all(replace(c.settings, exposure=0.) == settings for c in choices)
+    assert abs(choices[0].settings.exposure+1.4) < .25
+    with pytest.raises(ValueError, match="Unlock"):
+        advisor.match(source, target, settings, locked=advisor.LOCKS)
+    with pytest.raises(ValueError, match="Unknown"):
+        advisor.match(source, target, settings, locked=["foo"])
+
+
+def test_match_runs_renderer_across_native_stocks(photos):
+    a, b = photos
+    ranked = advisor.match(a, b, Settings())
+    assert len({choice.settings.stock for choice in ranked}) == 3
+    for choice in ranked:
+        assert Settings.load(choice.settings.dump()) == choice.settings
+        assert np.isfinite(engine.render(a, choice.settings, max_size=220)).all()
+    assert len(advisor._response(a, b)) == 30
+
+
+def test_automatic_registration_and_bad_pair(photos):
+    source, other = photos
+    h, w = source.shape[:2]
+    transform = cv2.getRotationMatrix2D((w/2, h/2), -3, 1.03)
+    transform[:, 2] += (11, -6)
+    scan = cv2.warpAffine(source, transform, (w, h))
+    registration = profiles.register(source, scan)
+    assert registration.inliers >= 100 and registration.overlap > .85
+    assert registration.correlation > .90
+    with pytest.raises(ValueError, match="Registration"):
+        profiles.register(source, other)
+    with pytest.raises(ValueError, match="Chart"):
+        profiles.calibrate([profiles.Pair(source, other, chart=True)], Settings(), auto_base=False)
+
+
+def test_chart_in_perspective():
+    rng = np.random.default_rng(37)
+    patches = rng.uniform(.02, .8, size=(4, 6, 3)).astype(np.float32)
+    patches[-1] = np.array([.85, .56, .35, .17, .08, .02])[:, None]
+    chart = np.zeros((200, 300, 3), np.float32)
+    for y, x in np.ndindex(4, 6):
+        chart[50*y+4:50*y+46, 50*x+4:50*x+46] = patches[y, x]
+    source = np.float32([[0, 0], [299, 0], [299, 199], [0, 199]])
+    corners = np.float32([[72, 54], [420, 63], [460, 295], [47, 278]])
+    warped = cv2.warpPerspective(chart, cv2.getPerspectiveTransform(source, corners), (520, 340),
+                                 borderValue=(.8, .8, .8))
+    scan = np.rot90(warped)
+    matrix = profiles.detect_chart(scan)
+    assert matrix is not None
+    recovered, _ = profiles._patches(scan, matrix)
+    np.testing.assert_allclose(recovered, patches.reshape(-1, 3), atol=.001)
+    fit = profiles.calibrate([profiles.Pair(chart, scan, chart=True)], Settings(), auto_base=False)
+    assert not fit.independent and "24 color patches" in fit.report
+    assert "Internal spatial check" in fit.summary
+
+
+def test_brackets_and_independent_check_never_leak(photos):
+    settings = Settings(grain=0.)
+    a, b = photos
+
+    def pair(src, ev=0., holdout=False):
+        predicted = engine.render(src, settings, meter_ev=engine.meter(src)+ev, max_size=840)
+        return profiles.Pair(src, predicted * np.float32([1.03, .97, .94]), ev, holdout=holdout)
+
+    training = [pair(a), pair(a, 1.)]
+    check = pair(b, holdout=True)
+    fit = profiles.calibrate([check, *training], settings, auto_base=False)
+    assert fit.independent and "+1.00 EV" in fit.report
+    assert len(fit.settings.calibration) == 30
+    assert fit.validation < fit.before*.45
+    assert 0 <= fit.interval[0] <= fit.interval[1]
+    changed = replace(check, scan=check.scan*.8)
+    second = profiles.calibrate([changed, *training], settings, auto_base=False)
+    np.testing.assert_allclose(fit.settings.calibration, second.settings.calibration)
+    assert second.validation > fit.validation
+    brackets = profiles.calibrate(training, settings, auto_base=False)
+    assert not brackets.independent and "Bracket check" in brackets.summary
+    with pytest.raises(ValueError, match="repeated"):
+        profiles.calibrate(training+[training[0]], settings, auto_base=False)
+    with pytest.raises(ValueError, match="Invalid"):
+        advisor.apply_calibration(a, Settings(calibration=(float("nan"),)*30))
+
+
+def test_cancel_stops_match(photos):
+    def stop(value):
+        if value > 0.:
+            raise InterruptedError
+    with pytest.raises(InterruptedError):
+        advisor.match(*photos, Settings(), stop)
