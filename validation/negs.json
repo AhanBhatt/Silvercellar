@@ -1,0 +1,47 @@
+{
+  "Negs": {
+    "release": "0.21.0",
+    "archive_sha256": "3c30e53a88bf247b5cba9faa39fceae7ae7941c608593455819d243fffc9a164",
+    "backend": "wgpu (GPU)",
+    "pipeline_ms": [
+      77,
+      38,
+      38,
+      39,
+      38,
+      38,
+      38,
+      38
+    ],
+    "warm_median_ms": 38
+  },
+  "Silvercellar": {
+    "backend": "cuda",
+    "pipeline_ms": [
+      107.828,
+      20.07,
+      20.717,
+      19.92,
+      20.546,
+      19.767,
+      19.757,
+      20.003
+    ],
+    "warm_median_ms": 20.003
+  },
+  "photo": "Hansaplatz.jpg",
+  "source_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+  "shape": [
+    1200,
+    1800,
+    3
+  ],
+  "camera": {
+    "auto_exposure": false,
+    "film_format_mm": 36.0
+  },
+  "difference_de00": {
+    "mean": 2.1131454608942586,
+    "p95": 3.9392086301395635
+  }
+}
