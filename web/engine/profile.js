@@ -60,10 +60,12 @@ export const srgb = Float32Array.from({length:256}, (_, i) => {
 const metered = new WeakMap();
 const clamp = (n,a,b) => Math.max(a,Math.min(n,b));
 
-export function meter(image) {
+export function meter(image) {return metering(image).ev;}
+
+function metering(image) {
   const {width,height,data} = image;
   const cached = metered.get(image);
-  if (cached && cached.data===data) return cached.ev;
+  if (cached && cached.data===data) return cached;
   const samples=[];
   for (let y=0; y<height; y+=Math.max(1,height>>8)) {
     for (let x=0; x<width; x+=Math.max(1,width>>8)) {
@@ -79,8 +81,12 @@ export function meter(image) {
   const median = quantile(.5), white = quantile(.992);
   const ev = white<=.001 ? 0 : clamp(.3*Math.log2(.18/Math.max(median,.01)) +
     .7*Math.log2(.94/white),-1.55,median<.04 ? .52 : 1.2);
-  metered.set(image,{data,ev});
-  return ev;
+  // Match engine.ember_ambient on the full image, before any preview or tile.
+  const coverage=samples.reduce((sum,y)=>sum+Math.min(1,y/.45),0)/samples.length;
+  const t=clamp((coverage-.29)/.315,0,1);
+  const result={data,ev,ambient:t*t*(3-2*t)};
+  metered.set(image,result);
+  return result;
 }
 
 // Match Python's ties-to-even round() when a preview dimension lands on a half.
@@ -123,7 +129,9 @@ export async function plan(image,settings={},opts={}) {
     throw new Error('Invalid personal color response.');
   }
   const p=await profile(s.stock);
-  const ev=opts.meterEV ?? opts.meterEv ?? meter(image);
+  const meterSource=opts.meterSource??image;
+  const ev=opts.meterEV ?? opts.meterEv ?? meter(meterSource);
+  const ambient=stock.native===8?metering(meterSource).ambient:0;
   const age=s.age*2**((s.storage_c-20)/10);
   const fog=Math.min(.45,.004*age);
   const push=clamp(s.push+1.5*Math.log2((1-.8*s.exhaustion)*2**(s.temperature/10)),-3,3);
@@ -141,7 +149,7 @@ export async function plan(image,settings={},opts={}) {
   const layer=opts.layer??-1;
   if (![exposure,wb,grain,push,fog,halation,balance,print_blur,ev].every(Number.isFinite) ||
       ![-1,0,1,2].includes(layer)) throw new RangeError('Invalid development parameters.');
-  return {s,stock,p,ev,exposure,wb,balance,push,grain,halation,fog,paper,print_blur,table,
+  return {s,stock,p,ev,ambient,exposure,wb,balance,push,grain,halation,fog,paper,print_blur,table,
     sourceWidth,sourceHeight,sourceX,sourceY,sampledWidth,sampledHeight,sourcePitch,framePitch,
     frameWidth,frameHeight,width,height,pitch,x0,y0,cell:stock.cell,layers:stock.mono?1:3,
     preview:!!((opts.maxSize&&!region)||level>0||opts.preview||pitch>1000), negative:!!opts.negative && layer<0,layer,

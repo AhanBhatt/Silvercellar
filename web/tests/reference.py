@@ -18,7 +18,7 @@ def build():
     tests=[]
     for i,stock in enumerate(CATALOG):
         s=Settings(stock=i,format='8mm',seed=417,exposure=.15,wb=-.22,push=.25,grain=.8,
-                   paper=bool(i%2),halation=.77)
+                   paper=bool(i%2),halation=.77,diffusion=.45 if stock.key=='disposable' else 0.)
         field=Field(source,s,meter_ev=0,backend="cpu")
         region=(.5,.5,20,14,field.pitch)
         out=engine.render(source,s,meter_ev=0,region=region,backend='cpu')

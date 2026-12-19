@@ -218,7 +218,7 @@ GUIDE: dict[str, tuple[str, str]] = {
         'Look for a bright line against darkness. Lower halation until the light has a clear white core.',
     ),
     'ember': (
-        'A single lamp or candle beside a face brings out copper skin tones and deep blacks.',
+        'Choose a lamp or candle for copper skin tones, or window light for a softer, cooler print.',
         'Use the lit cheek to judge exposure and let the unlit side fall into silhouette.',
     ),
     'disposable': (

@@ -42,7 +42,7 @@ class _Geometry(C.Structure):
                                            "contrast", "balance", "spacing")] +
                 [(s, C.c_uint64) for s in ("profile_id", "source_id", "developed_id")] +
                 [(s,C.c_float) for s in ("fog","cross_process","bleach","print_blur")] +
-                [("frame_w", C.c_int), ("frame_h", C.c_int)])
+                [("frame_w", C.c_int), ("frame_h", C.c_int), ("ambient", C.c_float)])
 
 
 @lru_cache(maxsize=3)
@@ -128,6 +128,16 @@ def meter(image: np.ndarray) -> float:
     return float(np.clip(ev, -1.55, .52 if median < .04 else 1.2))
 
 
+def ember_ambient(image):
+    """Estimate broad illumination for the print. A small lamp cannot dominate."""
+    h, w = image.shape[:2]
+    sample = image[::max(1, h // 256), ::max(1, w // 256)]
+    y = sample @ np.array([.2126, .7152, .0722], np.float32)
+    coverage = np.nan_to_num(y/.45).clip(0., 1.).mean(dtype=np.float64)
+    t = float(np.clip((coverage-.29)/.315, 0., 1.))
+    return t*t*(3.-2.*t)
+
+
 def crop(image: np.ndarray, settings: Settings) -> np.ndarray:
     """Fit the uncropped image inside 35 mm, or use a square 6×6 gate."""
     if settings.format == "6x6":
@@ -148,7 +158,7 @@ def pitch(image: np.ndarray, settings: Settings) -> float:
 
 def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=None,
            negative=False, progress=None, backend="auto", region=None, layer=-1,
-           tile_size=2048, pixel_um=None, source_id=0, _probe=0, _prepared=None, _skin=None):
+           tile_size=2048, pixel_um=None, source_id=0, _probe=0, _prepared=None, _skin=None, _ambient=None):
     """Develop a whole frame or a continuous film window.
 
     region = (center_x, center_y, width_px, height_px, micrometres_per_pixel).
@@ -170,6 +180,9 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         raise ValueError("Incompatible emulsion probe")
     ev = meter(image) if meter_ev is None else meter_ev
     stock = CATALOG[settings.stock]
+    ambient = 0.
+    if stock.native == 8 and not _probe and negative != "status" and layer < 0:
+        ambient = ember_ambient(image) if _ambient is None else _ambient
     p = _profile(stock.profile)
     source = crop(image, settings)
     source_pitch = pitch(image, settings) if pixel_um is None else float(pixel_um)
@@ -297,7 +310,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
                                  int((bool(max_size) and region is None) or scale > 1000),
                                  s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation*stock.halation,
                                  s.grain, s.contrast, 2.**(.48*s.balance), stock.spacing,
-                                 generation, source_id, developed_id, fog, s.cross_process, s.bleach, print_blur, w, h)
+                                 generation, source_id, developed_id, fog, s.cross_process, s.bleach, print_blur, w, h, ambient)
                 pointers = [a.ctypes.data if a is not None else None for a in
                             (p["params"], src, out, lightbox, p["raw"], p["curves"],
                              p["pre"], p["sigma"], scanner, p["neg"])]

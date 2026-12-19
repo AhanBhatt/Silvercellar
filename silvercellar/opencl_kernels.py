@@ -19,6 +19,7 @@ typedef struct {
     ulong profile_id, source_id, developed_id;
     float fog, cross_process, bleach, print_blur;
     int frame_w,frame_h;
+    float ambient;
 } Geometry;
 typedef struct {
     float scatter[10],matrix[9],mid[3],gamma[3];
@@ -260,6 +261,9 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         for(int c=0;c<3;++c) {
             float chroma=g.stock==7 ? .64f : c==2 ? .21f : .40f;
             d[c]=base[c]+chroma*(d[c]-base[c])+(1.f-chroma)*common;
+            // Bright Ember prints suppress more grain at the scanner,
+            // leaving the negative and individual dye records intact.
+            if(g.ambient>0.f) d[c]=blend(d[c],base[c],.22f*g.ambient);
         }
     }
     float rgb[3];
@@ -284,6 +288,20 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         t=fmax(0.f,blend(y,rgb[2],.62f)-.0041f);
         rgb[2]=t*(1.17f+7.0f/(1.f+12.f*t+105.f*t*t));
     } else if(g.stock==8) {
+        // A print with broad illumination needs a neutral shoulder.
+        // Keep the low-key copper response for isolated practicals.
+        float day[3];
+        if(g.ambient>0.f) {
+            float l=fmax(0.f,y-.004f);
+            float key=l*(.553f+.139f/(l+.088f))*(1.f-.55f/(1.f+520.f*l*l));
+            float cool=key*.21f/(1.f+12.f*l*l);
+            float cyan=clip((rgb[2]-rgb[0])/(y+.04f),0.f,1.f);
+            for(int c=0;c<3;++c) {
+                float tint=c==0 ? -.76f : c==1 ? .05f : 1.24f;
+                float sat=.45f+cyan*(c==0 ? .56f : c==1 ? .4f : .15f);
+                day[c]=fmax(0.f,key+cool*tint+sat*(rgb[c]-y));
+            }
+        }
         float t=fmax(0.f,blend(y,rgb[0],.52f)-.0049f);
         rgb[0]=t*(1.04f+1.79f/(1.f+18.f*t));
         t=fmax(0.f,blend(y,rgb[1],.79f)-.014f);
@@ -293,6 +311,9 @@ __kernel void scan_film(Geometry g, Profile f, __global const float *raw, __glob
         // Return warm luminous glass towards ivory without lifting blacks.
         float shoulder=clip((y-.44f)*3.5f,0.f,1.f);
         rgb[2]+=.21f*shoulder*shoulder*(3.f-2.f*shoulder);
+        if(g.ambient>0.f) {
+            for(int c=0;c<3;++c) rgb[c]=blend(rgb[c],day[c],g.ambient);
+        }
     } else if(g.stock==9) {
         // Disposable: olive print floor, cool mids, warmer reds and
         // brighter direct highlights. Keep the response continuous.

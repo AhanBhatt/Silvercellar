@@ -88,7 +88,7 @@ function parameters(a,job,tile) {
     ...[p.raw,p.curves,p.pre,p.sigma].map(t=>t.byteOffset/4)],24);
   u.set([2**s.hdr_ev,s.highlights,s.flash*.018,s.hdr_gain,
     Math.floor(ox),Math.floor(oy),ox-Math.floor(ox),oy-Math.floor(oy),
-    (left+pitch/2)/sp-.5-x,(top+pitch/2)/sp-.5-y,pitch/sp,0,
+    (left+pitch/2)/sp-.5-x,(top+pitch/2)/sp-.5-y,pitch/sp,a.ambient,
     sw,sh,sx+a.sourceX,sy+a.sourceY,
     rx,ry,x*rx-sx,y*ry-sy,
     2**((grade-2)*.20),2**s.print_ev,+(s.print_mode==='Slide projection'),+!!job.linear],32);
@@ -97,7 +97,8 @@ function parameters(a,job,tile) {
     u.set([sharpen,10**(-dmax),gamma,sat,...gains,1],56);
   }
   u[80]=.43*s.diffusion;
-  u.set([a.sampledWidth,a.sampledHeight],82);
+  // The site pass reuses this slot after exposure. Blur flags change between passes.
+  u.set([a.sampledWidth,a.sampledHeight],72);
   if (s.calibration?.length) {
     u[81]=1;
     s.calibration.forEach((v,i)=>u[84+4*Math.floor(i/3)+i%3]=v);

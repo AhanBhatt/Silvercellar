@@ -44,7 +44,7 @@ export async function createCPU() {
       const scan=a.scanner;
       let grade=s.grade;
       if(stock.mono||stock.positive) grade+=s.print_mode==='Cinema print'?.65:s.print_mode==='Photographic paper'?.08:0;
-      const params=alloc(83*8),P=new Float64Array(memory(),params,83);
+      const params=alloc(84*8),P=new Float64Array(memory(),params,84);
       P.set([left,top,pitch,sp,n,m,x0,y0,width,height,stock.native,a.layer,+a.paper,+a.preview,
         s.seed>>>0,a.exposure,a.wb,a.push,a.halation,a.grain,s.contrast,a.balance,a.cell,
         a.fog,s.cross_process,s.bleach,a.print_blur,+a.negative,s.hdr_ev,s.highlights,s.flash,s.diffusion,
@@ -57,7 +57,7 @@ export async function createCPU() {
       P[49]=+!!image.reduced;
       P[50]=+!!s.calibration?.length;
       if(P[50]) P.set(s.calibration,51);
-      P.set([a.sampledWidth,a.sampledHeight],81);
+      P.set([a.sampledWidth,a.sampledHeight,a.ambient],81);
       const arrays=[p.params,p.raw,p.curves,p.pre,p.sigma,a.table,p.neg];
       const pointers=arrays.map(arr=>{
         const ptr=alloc(arr.byteLength);

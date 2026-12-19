@@ -215,7 +215,7 @@ CATALOG = (
          'Cobalt shadows, cyan light spill and pearl highlights under hard point lights.',
          '#659dff', 7, 4.65, 'v1', evidence=ART),
     film('ember', 'Ember 640T', 'Silvercellar', X, 'Creative', 640,
-         'Deep blacks, copper midtones and a soft red return around practical lights.',
+         'Copper glow around lamps at night, quieter whites and cool shadows in brighter scenes.',
          '#fc833e', 8, 4.05, 'v1', evidence=ART),
     film('disposable', 'Disposable', 'Silvercellar', X, 'Creative', 800,
          'Soft edges, cool daylight, olive shadows and punchy flash-like highlights.',

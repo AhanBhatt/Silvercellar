@@ -32,6 +32,28 @@ def test_density_interpolation():
         assert np.max(error) < .045, stock
 
 
+def test_ember_print_adapts_to_full_scene_without_recoloring_negative():
+    # Meter and patch are fixed. Only change the area lit around the patch.
+    s = Settings(stock=54, grain=0., halation=0.)
+    options = dict(meter_ev=0., pixel_um=100., backend='cpu', negative='both')
+    night = np.full((96, 128, 3), .004, dtype='f')
+    room = np.full_like(night, .42)
+    for image in [night, room]:
+        image[32:64, 48:80] = [.5, .35, .17]
+    neg_n, print_n = engine.render(night, s, **options)
+    neg_r, print_r = engine.render(room, s, **options)
+    np.testing.assert_array_equal(neg_n[48, 64], neg_r[48, 64])
+    assert engine.ember_ambient(night) == 0 and engine.ember_ambient(room) == 1
+    assert 0 < engine.ember_ambient((night+room)/2) < 1
+    assert print_n[48, 64, 0] > 4 * print_n[48, 64, 2]
+    assert 1 < print_r[48, 64, 0] / print_r[48, 64, 2] < 1.7
+    # A dark patch within an otherwise bright scene keeps the same scan at zoom.
+    room[32:64, 48:80] = [.1, .07, .04]
+    _, crop = engine.render(room, s, region=(.5, .5, 16, 16, 100.), **options)
+    _, full = engine.render(room, s, **options)
+    np.testing.assert_array_equal(crop, full[40:56, 56:72])
+
+
 @pytest.mark.parametrize('ev', [-2., 0., 1.])
 def test_disposable_day_and_night(ev):
     # Creative intent on a synthetic patch strip, not a measured film target.

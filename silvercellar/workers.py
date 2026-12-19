@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 from .catalog import atomic_output, destination
 from .model import Settings, STOCKS
+from .stocks import CATALOG
 
 class Interrupted(Exception):
     pass
@@ -19,7 +20,6 @@ _preview_tasks = ThreadPoolExecutor(2, thread_name_prefix='display')
 def _prime(stock):
     """Overlap cold profile decompression and display setup with camera I/O."""
     from . import engine, imaging, darkroom
-    from .stocks import CATALOG
     engine._profile(CATALOG[stock].profile)
     imaging._display_table()
 
@@ -127,6 +127,7 @@ class Developer:
             primed = _preview_tasks.submit(_prime, settings.stock)
             self.source = imaging.read(Path(path))
             self.ev = engine.meter(self.source)
+            self.ambient = None
             primed.result()
             self.key = key
         check()
@@ -144,7 +145,9 @@ class Developer:
             source = self.preview
         def render(s, **kw):
             check()
-            return engine.render(source, s, meter_ev=self.ev, progress=check, **kw)
+            if CATALOG[s.stock].native == 8 and self.ambient is None:
+                self.ambient = engine.ember_ambient(self.source)
+            return engine.render(source, s, meter_ev=self.ev, progress=check, _ambient=self.ambient, **kw)
         if mode == 0:
             # Both sides of a comparison share one transform. Even the original is monitor managed.
             emit('original', self.before)

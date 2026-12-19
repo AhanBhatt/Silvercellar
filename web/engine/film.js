@@ -13,7 +13,7 @@ struct Params {
     maps: vec4u,       // raw, curve, pre and sigma table offsets
     hdr: vec4f,        // exposure gain, compression, flash and HDR gain
     aperture: vec4f,   // integer and fractional cell coordinates of output sample 0
-    source: vec4f,     // source texel coordinates of sample 0 and output stride
+    source: vec4f,     // sample 0, output stride and Ember print adaptation
     decode: vec4f,     // uploaded dimensions, pixel offset in original image
     scale: vec4f,      // reduction factors and top-left rounding remainder
     printer: vec4f,    // grade contrast, print exposure, projection, linear readback
@@ -21,9 +21,9 @@ struct Params {
     gains: vec4f,      // scanner gains + active
     kernel: vec4u,     // stage in/out, taps, weight offset
     gain: vec4f,       // per channel factors + additive mode
-    grid: vec4f,       // first x,y cell, stride, number of layers
+    grid: vec4f,       // sampled frame size at exposure, then first cell, stride, layers
     size: vec4u,       // site count x,y and stage buffer dimensions
-    flags: vec4f,      // lens diffusion gain, calibration flag, full sampled dimensions
+    flags: vec4f,      // lens diffusion gain, calibration flag, blur axis
     calibration: array<vec4f,10>,
 }
 @group(0) @binding(0) var<uniform> g: Params;
@@ -153,7 +153,7 @@ fn expose(@builtin(global_invocation_id) id:vec3u) {
     let c=mix(mix(readRGB(a),readRGB(a+3),f.x),mix(readRGB(b),readRGB(b+3),f.x),f.y);
     var light=total;
     if (g.film.z==9.) {
-        let frame=g.flags.zw;
+        let frame=g.grid.xy;
         let d=2.*(g.tile.zw+vec2f(id.xy))+1.-frame;
         let v=1.+.44*dot(d,d)/dot(frame,frame);
         light/=v*v;
@@ -302,6 +302,7 @@ fn response(q:vec2u) -> vec3f {
     if (!mono()) {
         let neutral=dot(residual,vec3f(.28,.58,.14));
         d=base+mix(vec3f(neutral),residual,select(vec3f(.4,.4,.21),vec3f(.64),g.film.z==7.));
+        if (g.source.w>0.) {d=mix(d,base,.22*g.source.w);}
     }
     var rgb=vec3f(0.);
     if (mono()) {rgb=vec3f(d.r+table[g.layout0.y]);}
@@ -319,6 +320,7 @@ fn response(q:vec2u) -> vec3f {
             t.g*(1.06+.95*t.g/(t.g+.015)/(1.+4.8*t.g)),
             t.b*(1.17+7.0/(1.+12.*t.b+105.*t.b*t.b)));
     } else if (g.film.z==8.) {
+        let scanRGB=rgb;
         let t=max(vec3f(0.),mix(vec3f(y),rgb,vec3f(.52,.79,.68))-vec3f(.0049,.014,.049));
         rgb=t*vec3f(
             1.04+1.79/(1.+18.*t.r),
@@ -326,6 +328,15 @@ fn response(q:vec2u) -> vec3f {
             .058+1.6*t.b*t.b/(.15+t.b*t.b));
         let shoulder=clamp((y-.44)*3.5,0.,1.);
         rgb.b+=.21*shoulder*shoulder*(3.-2.*shoulder);
+        if (g.source.w>0.) {
+            let l=max(0.,y-.004);
+            let key=l*(.553+.139/(l+.088))*(1.-.55/(1.+520.*l*l));
+            let cool=key*.21/(1.+12.*l*l);
+            let cyan=clamp((scanRGB.b-scanRGB.r)/(y+.04),0.,1.);
+            let sat=.45+cyan*vec3f(.56,.4,.15);
+            let day=max(vec3f(0.),key+cool*vec3f(-.76,.05,1.24)+sat*(scanRGB-y));
+            rgb=mix(rgb,day,g.source.w);
+        }
     } else if (g.film.z==9.) {
         let warm=clamp((rgb.r-rgb.g)/(y+.05),0.,1.);
         let high=y*y/(y*y+.22);

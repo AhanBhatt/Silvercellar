@@ -92,7 +92,7 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
       }
       return engine.sites(opts);
     }
-    const o={...opts,cancel,meterEV,progress:value=>notify(id,{progress:type==='precision'?value*.8:value})};
+    const o={...opts,cancel,meterEV,meterSource:image,progress:value=>notify(id,{progress:type==='precision'?value*.8:value})};
     if(engine.backend==='WebAssembly' && o.maxSize && type==='preview') o.maxSize=Math.min(o.maxSize,560);
     const result=await engine.develop(camera,settings,o);
     lastSettings=key;
