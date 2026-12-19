@@ -19,6 +19,7 @@ The digital side is Silvercellar's decoded, display-encoded photograph. The deve
 
 - [Reference match](gallery/match.jpg) starts with an 1100 px Hamburg photograph. A Silver 400 development with contrast 1.08 and grain 0.8 serves as the target. The search returns three editable attempts. Load [A](gallery/match-1.json), [B](gallery/match-2.json) or [C](gallery/match-3.json) through **Exchange → Load recipe**. All three files were checked with the desktop loader. This exercise uses a synthetic reference. [Actual film scans](comparison.md#what-transfers-to-real-film) are evaluated separately.
 - [From import to microscope](gallery/develop.mp4) and [reference to roll](gallery/match.mp4) are silent, scripted recordings of the Windows Qt application at 1440 × 924. The recorder captures completed widget paints from an isolated catalog. It holds each view for reading and omits processing waits. These are workflow demonstrations. Use the [latency tests](performance.md) for responsiveness.
+- [Three exposures](gallery/motion.mp4) is a six-second development rendered through the [Motion dialog](gallery/motion.png). The input is a sequence of digital camera moves over Hamburg, Geranium and Lakeside. Each lasts two seconds. At frames 48 and 96, keyframes change film. The source and export use 1920 × 1080 at 24 fps. The [script](../scripts/motion_gallery.py) checks the two hard cuts and all 144 exported timestamps.
 - [Sixty proofs](gallery/roll.png) compares the first match, Portrait 400 and Night 640T. The roll contains two samples, three camera files and 15 reframed details made from the four digital images. The [review view](gallery/review.png) shows the lighting and exposure controls.
 - The [source curves](gallery/science.png) plot the [published chart readings](../validation/README.md). [Timing](gallery/timing.png) and [renderer comparison](gallery/comparison.png) use the committed JSON observations. The [film plate](gallery/process.png) uses a negative, a microscope region and a 2383 print of Hansaplatz. The [architecture](gallery/architecture.png) shows which stages stills and motion share.
 
@@ -30,6 +31,7 @@ Run in the [locked Windows development environment](BUILD.md) from the source ro
 .venv/Scripts/python.exe scripts/fetch_photos.py --raw --demos
 .venv/Scripts/python.exe -m scripts.gallery
 .venv/Scripts/python.exe -m scripts.record
+.venv/Scripts/python.exe -m scripts.motion_gallery
 .venv/Scripts/python.exe -m scripts.plates
 ```
 

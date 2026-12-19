@@ -65,6 +65,14 @@ Start with **Suggest** for five developments based on the photograph. Or bring a
 
 A virtual roll groups frames by light, flags outliers and lets you adjust individual exposures. For a personal profile, bring paired digital photographs and film scans, then reserve a separate pair for validation. The [calibration tutorial](docs/advisor.md) includes a real Gold 200 example and its residual errors.
 
+## Three exposures in motion
+
+Watch the light change as the sequence moves from the harbor to a geranium, then to the lake. Each cut changes the film. The meter stays fixed within a shot while the grain changes frame by frame.
+
+[![Motion timeline with three keyed stocks and the Gold 200 flower shot](docs/gallery/motion.png)](docs/gallery/motion.mp4)
+
+[View the six-second export](docs/gallery/motion.mp4) · [How it was made](docs/gallery.md#experiments-and-recordings) · [Video test results](docs/MOTION.md)
+
 ## Inside the darkroom
 
 Light that spreads across the emulsion changes the exposure of nearby grains. Printing through a developed negative changes how those grain clouds appear. Silvercellar keeps exposure, development and printing separate so you can inspect each step and change the size of the film gate without losing the physical scale of the grain.
