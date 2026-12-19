@@ -101,6 +101,13 @@ def weights(centers, radii, edges):
     return width * avg / np.diff(edges)
 
 
+def centers(rows, cell):
+    """Recover the exact subcell offsets independently of packed draw coordinates."""
+    x = cell*(rows["cell_x"] + ((rows["seed"] & 255) + .5)/256)
+    y = cell*(rows["cell_y"] + ((rows["seed"] >> 8 & 255) + .5)/256)
+    return x, y
+
+
 def reconstruct(field, region, base):
     """Project the *actual records* in a window onto the smooth layer image.
 
@@ -138,8 +145,7 @@ def reconstruct(field, region, base):
         coeff = layer["delta"] / local
         # Test both the unrounded cell offsets retained in each site and
         # the absolute float32 centers transferred to the 3-D viewer.
-        x_exact = field.cell*(layer["cell_x"] + ((layer["seed"] & 255) + .5)/256)
-        y_exact = field.cell*(layer["cell_y"] + ((layer["seed"] >> 8 & 255) + .5)/256)
+        x_exact, y_exact = centers(layer, field.cell)
         r = layer["radius"].astype(float)
         for j, (xc, yc) in enumerate(((x_exact, y_exact), (layer["x"], layer["y"]))):
             wx = weights(xc.astype(float), r, x)
@@ -224,7 +230,7 @@ def sweep(backend):
         tile = f.tile(x-32, y-32, x+32, y+32)
         second = emulsion.Field(data, Settings.load(s.dump()), backend=backend)
         halo = second.tile(x-64, y-64, x+64, y+64)
-        xx, yy = halo["x"].astype(float), halo["y"].astype(float)
+        xx, yy = centers(halo, f.cell)
         inside = halo[(xx >= x-32) & (xx < x+32) & (yy >= y-32) & (yy < y+32)]
         keys = ["layer", "cell_x", "cell_y"]
         a, b = (np.sort(z, order=keys) for z in (tile, inside))
@@ -239,10 +245,10 @@ def sweep(backend):
 
 
 def fuji_proxy(stock):
-    """Approximate the sample level in the Fujifilm C200 / PRO 400H data sheets.
+    """Keep the v2.1.0 C200 / PRO 400H comparison reproducible.
 
-    These sheets do not specify a matching spectral instrument. Report all
-    Status M channels, with the green record used to locate the exposure.
+    Both profiles already draw on the published granularity via the upstream
+    data. These numbers are diagnostics and cannot serve as held-out evidence.
     """
     def green(level):
         return float(measure.density(targets.solid(level, 3), stock, 10)[1, 1, 1])
@@ -267,6 +273,117 @@ def fuji_proxy(stock):
                 stops=mid, mean_D=samples.mean(axis=(0, 1)), n=len(samples)*samples.shape[1],
                 status_m_rms=1000*samples.reshape(-1, 3).std(axis=0, ddof=1),
                 status_m_rms_by_seed=1000*samples.std(axis=1, ddof=1))
+
+
+def disc_density(transmission, pitch):
+    """Integrate 48 µm discs with the same 256² coverage grid at each pitch."""
+    if not 0 < pitch <= 48:
+        raise ValueError("Invalid aperture pitch")
+    side = round(48/pitch)
+    h, w = transmission.shape
+    if side * pitch != 48 or 256 % side or h % side or w % side:
+        raise ValueError("Aperture diameter must cover whole pixels and subpixels")
+    grid = np.arange(256) - 127.5
+    disc = np.hypot(grid[:, None], grid[None, :]) <= 128
+    weights = disc.reshape(side, 256//side, side, 256//side).mean(axis=(1, 3))
+    weights /= weights.sum()
+    blocks = transmission.reshape(h//side, side, w//side, side)
+    mean = np.einsum("iajb,ab->ij", blocks, weights)
+    if np.any(mean <= 0) or not np.isfinite(mean).all():
+        raise ValueError("Invalid aperture transmission")
+    return -np.log10(mean).ravel()
+
+
+def plate_transmission(stock, signal, level, n, pitch, seed=None):
+    """One uniform exposure in either a simulated status band or D65 luminance."""
+    visual = signal == "D65_Y"
+    settings = Settings(stock=stock, grain=float(seed is not None), seed=1 if seed is None else seed)
+    data = engine.render(targets.solid(level, n), settings, meter_ev=0., backend="cpu",
+                         pixel_um=pitch, negative=True if visual else "status")
+    if visual:
+        # Uninverted linear D65 transmission, before the positive or slide view.
+        return data @ [.2126, .7152, .0722]
+    return 10.**-data[..., "RGB".index(signal)].astype(float)
+
+
+def exposure_for_density(stock, signal):
+    """Grain off. Target +1 D above minimum on negatives, gross 1 D on slides."""
+    def density(level):
+        return float(-np.log10(plate_transmission(stock, signal, level, 3, 10.)[1, 1]))
+
+    reversal = engine.CATALOG[stock].positive
+    target = 1. if reversal else density(0.) + 1.
+    # Endpoints ordered by increasing density, including descending slide curves.
+    lo, hi = (8., -8.) if reversal else (-8., 8.)
+    if not density(.18*2**lo) < target < density(.18*2**hi):
+        raise ValueError("Aperture target outside the film response")
+    for _ in range(20):
+        ev = (lo+hi)/2
+        actual = density(.18*2**ev)
+        if actual < target:
+            lo = ev
+        else:
+            hi = ev
+    if abs(target-actual) > .001:
+        raise ValueError("Density solve failed")
+    return ev, target
+
+
+def sampling_summary(samples):
+    """Bootstrap entire independently seeded fields to preserve spatial structure."""
+    n = len(samples)
+    means = samples.mean(axis=1)
+    centered = ((samples-means[:, None])**2).sum(axis=1)
+    idx = np.random.default_rng(71153).integers(n, size=(10000, n))
+    resampled = means[idx]
+    # Pooled sum of squares = within-field SS + between-field SS.
+    ss = centered[idx].sum(axis=1) + samples.shape[1]*np.sum(
+        (resampled-resampled.mean(axis=1, keepdims=True))**2, axis=1)
+    pooled = 1000*np.sqrt(ss/(samples.size-1))
+    return dict(discs=samples.size, mean_D=samples.mean(), rms=1000*samples.std(ddof=1),
+                rms_by_seed=1000*samples.std(axis=1, ddof=1),
+                seed_percentiles_025_975=np.quantile(pooled, [.025, .975]))
+
+
+def plate_samples(stock, signal, ev, pitch, seeds):
+    """One 576 × 576 µm field per seed, disjoint 48 µm apertures."""
+    return np.stack([disc_density(plate_transmission(
+        stock, signal, .18*2**ev, round(576/pitch), pitch, seed), pitch) for seed in seeds])
+
+
+def rms_sensitivity(stock):
+    """Keep acquisition settings independent of the manufacturer's RMS value."""
+    reversal = engine.CATALOG[stock].positive
+    principal = "D65_Y" if reversal else "G"
+    seeds = list(range(401, 413))
+    report = dict(stock=STOCKS[stock], primary=principal, seeds=seeds,
+                  status="A" if reversal else "M", density_basis="gross" if reversal else "above_minimum",
+                  diameter_um=48, field_side_um=576, at_1p5_um={}, paired_pitch=[])
+    for signal in (("D65_Y", "G") if reversal else ("G", "R", "B", "D65_Y")):
+        ev, target = exposure_for_density(stock, signal)
+
+        discs = plate_samples(stock, signal, ev, 1.5, seeds)
+        report["at_1p5_um"][signal] = dict(stops=ev, target_D=target, **sampling_summary(discs))
+        if signal == principal:
+            # The same three realizations at every pitch isolate aperture discretization.
+            for pitch in (3., 1.5, .75):
+                group = discs[:3] if pitch == 1.5 else plate_samples(stock, signal, ev, pitch, seeds[:3])
+                report["paired_pitch"].append(dict(pitch_um=pitch, seeds=seeds[:3],
+                                                   rms=1000*group.std(ddof=1)))
+    return report
+
+
+def granularity_checks():
+    # Sources and processing conditions in docs/STRATA_SCIENCE.md. Never pass
+    # the published RMS to the renderer, exposure solve or measurement operator.
+    out = []
+    for key, reference, independent in (("c200", 4, False), ("400h", 4, False),
+                                        ("velvia100", 8, True), ("e100", 8, True)):
+        stock = next(i for i, item in enumerate(engine.CATALOG) if item.key == key)
+        item = rms_sensitivity(stock)
+        item.update(manufacturer=reference, rms_held_out=independent)
+        out.append(item)
+    return out
 
 
 def holdouts():
@@ -357,8 +474,15 @@ def exports():
                 ray = field.ray((x+.5)*field.pitch, (y+.5)*field.pitch)
                 rays.append(dict(x=x, y=y, density=ray["density"], transmission=ray["transmission"],
                                  max_abs=np.abs(ray["positive"]-pixels[y, x]).max()))
+            # Synthetic TIFF metadata includes creation time. Hash the decoded
+            # little-endian float32 RGB samples so reruns have stable evidence.
+            if source == target:
+                rgb = image.astype("<f4", copy=False).tobytes()
+                digest = dict(linear_rgb_sha256=hashlib.sha256(rgb).hexdigest())
+            else:
+                digest = dict(source_sha256=hashlib.sha256(source.read_bytes()).hexdigest())
             results.append(dict(source=source.name, stock=STOCKS[settings.stock], gate=settings.format,
-                                source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                                **digest,
                                 size=[w, h], pitch_um=field.pitch, patches=patches, rays=rays,
                                 from_sites=[from_sites(field, pixels, x, y)
                                             for x, y in ((0, 0), (w//2-4, h//2-4), (w-8, h-8))]))
@@ -368,7 +492,8 @@ def exports():
 def fingerprint():
     manifest = measure.fingerprint()
     root = Path(__file__).resolve().parent.parent
-    for path in [Path(__file__), *(root / "silvercellar" / f"{p}.py"
+    for path in [Path(__file__), root/"scripts/bake_stocks.py", root/"scripts/stock_sources.json",
+                 *(root / "silvercellar" / f"{p}.py"
                                  for p in ("emulsion", "workers", "imaging", "catalog"))]:
         manifest[path.relative_to(root).as_posix()] = hashlib.sha256(
             path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
@@ -387,7 +512,8 @@ def run(backend):
                   for i in (2, 3, 4, 5, 17) for x in (.1, .38, .65, .85)],
         gates=[projection(2, .5, backend, fmt=g, center=(.922, .835)) for g in GATES],
         spectrum=[power_test(i, backend) for i in (2, 3, 5)],
-        chart=holdouts(), fuji_proxy=[fuji_proxy(i) for i in (14, 15)], exports=exports())
+        chart=holdouts(), fuji_proxy=[fuji_proxy(i) for i in (14, 15)],
+        granularity_checks=granularity_checks(), exports=exports())
 
 
 def main():

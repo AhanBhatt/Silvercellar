@@ -19,6 +19,8 @@ The strongest check goes through the actual export queue. It writes full-resolut
 
 The TIFF crops touch the upper-left and lower-right boundaries and straddle the center. To reconstruct them, the experiment reads the **pre-grain** response and profile tables, obtains all contributing sites including overhanging ones, integrates their signed contributions in float64 and evaluates the appropriate scan curve or trilinear lookup. This calculation bypasses the native grain summation and final color transform. It still shares the film exposure model, tables and site generator. Mean absolute RGB error was **2.76 × 10⁻⁸**. Omitting the site contributions raised it to **0.00861**.
 
+The report hashes the bundled photographs as files. The generated wedge uses a hash of the decoded linear RGB samples in little-endian float32 order to exclude changing TIFF timestamps.
+
 A separate regression removes exactly one developed site. The difference in its source pixel must agree with the inspector's channel densities and transmission factors. These describe the change in the negative. The appearance after printing, scanning, masks and display transforms can change nonlinearly. The three TIFF cases exercise the neutral scanner and default postprocessing. They do not cover every edit combination.
 
 ## What a site represents
@@ -98,16 +100,50 @@ These are absolute errors averaged over readings and channels. The [check tables
 
 Dashes indicate missing checks. The 5219 density comparison is provisional because the chart identifies a process where a densitometer condition is expected. The HP5 curve uses a relative exposure origin. [Digitization notes](../validation/README.md) estimate reading uncertainties of approximately ±0.01–0.03 D, 3–6% relative for MTF and 5–10% relative for granularity. Some point errors exceed those ranges. Additional uncertainty from scene spectra, manufacturing batches and processing is unquantified.
 
-### A separate Fujifilm check
+### Fujifilm negatives · calibration checks
 
-Both [C200, section 16](https://asset.fujifilm.com/master/emea/files/2020-10/98c3d5087c253f51c132a5d46059f131/films_c200_datasheet_01.pdf#page=5) and [Pro 400H, section 16](https://asset.fujifilm.com/www/ca/files/2025-06/b8bbe7c2d0dab05bc53a4160d0e1d7b7/films_pro-400h_datasheet_01.pdf#page=7) report diffuse RMS granularity **4** at 1.0 D above minimum with a 48 µm aperture. The instrument's spectral response is unspecified. We find the exposure using the simulated Status M green channel and report all three channels over 1,728 discs per stock, pooled across three seeds.
+Both [C200, section 16](https://asset.fujifilm.com/master/emea/files/2020-10/98c3d5087c253f51c132a5d46059f131/films_c200_datasheet_01.pdf#page=5) and [Pro 400H, section 16](https://asset.fujifilm.com/www/ca/files/2025-06/b8bbe7c2d0dab05bc53a4160d0e1d7b7/films_pro-400h_datasheet_01.pdf#page=7) report diffuse RMS granularity **4** at 1.0 D above minimum with a 48 µm aperture. Neither section specifies the instrument's spectral response.
+
+**Correction to the v2.1.0 interpretation.** The published values had already informed both profiles upstream. The pinned [C200](https://github.com/JanLohse/spectral_film_lut/blob/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c/src/spectral_film_lut/data/negative_film/fuji_c200.py#L271-L411) and [Pro 400H](https://github.com/JanLohse/spectral_film_lut/blob/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c/src/spectral_film_lut/data/negative_film/fuji_pro_400h.py#L249-L389) tables both borrow a Kodak 5207 granularity curve. C200 uses a scalar anchor of 4. Pro 400H uses 3.5, an upstream judgment about its high minimum density. [Silvercellar's profile builder](../scripts/bake_stocks.py#L207-L225) normalizes each channel to the supplied anchor before conversion into dye coordinates. Covariance, aperture integration and spectral mixing also affect the resulting RMS.
+
+The [original v2.1.0 results](https://github.com/AhanBhatt/Silvercellar/blob/v2.1.0/validation/strata.json) remain in the `fuji_proxy` section. All three bands below use the same green-selected exposure and 1,728 discs per film pooled across three seeds.
 
 | Film | Red | Green | Blue | Green range across seeds |
 |---|---:|---:|---:|---:|
 | C200 | 4.10 | 3.89 | 3.96 | 3.81–4.00 |
 | Pro 400H | 3.29 | 3.30 | 3.47 | 3.18–3.37 |
 
-Pro 400H runs low on this proxy across all three seeds. Different spectral weighting and the estimated granularity curve are possible contributors. A stock-specific calibration would require matching the actual instrument and processing conditions. Neither profile was tuned against this check.
+### Two held-out granularity measurements
+
+[Fujichrome Velvia 100, AF3-202E §19](https://asset.fujifilm.com/master/emea/files/2020-10/2f3c7f90a0b0c6e605e84f98b7d489c2/films_velvia-100_datasheet_01.pdf#page=8) and [Kodak Ektachrome E100, E-4000 p. 3](https://www.kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/e4000_ektachrome_100.pdf#page=3) each report **8** with a 48 µm aperture at **gross diffuse visual density 1.0**. These two slide profiles use a generic density-dependent noise estimate with a 0.009 D amplitude parameter. Their published RMS values were withheld from the model. Other properties, including the characteristic curves and spectral sensitivities, depend on existing fits. Independence here applies only to the scalar granularity targets.
+
+For a visual density proxy we take the D65 lightbox transmission before the positive display transform. Linear RGB weights 0.2126, 0.7152 and 0.0722 approximate luminance. This spectral weighting cannot reproduce an unknown laboratory instrument exactly. The results below use the same unmodified profiles as the earlier run.
+
+### Sampling uncertainty and sensitivity
+
+For each film we use 12 new seeds, 401–412. We solve for exposure with grain off, separately for every signal. The negative target is 1 D above that signal's minimum. The reversal target is 1 D including the base. We then enable normal grain, integrate transmitted light over disjoint discs and take 1,000 times the sample standard deviation of aperture densities. Each 576 µm square field contains 144 discs. The primary result pools 1,728 discs at 1.5 µm sampling.
+
+| Film | Primary signal | Published | Simulated | 95% seed interval | Other signals at their own target exposures |
+|---|---|---:|---:|---:|---|
+| C200 | Status M green | 4 | 3.94 | 3.82–4.08 | Red 3.91, blue 4.01, D65 luminance 2.91 |
+| Pro 400H | Status M green | 4 | 3.40 | 3.32–3.47 | Red 3.34, blue 3.35, D65 luminance 2.31 |
+| Velvia 100 | D65 luminance | 8 | 6.66 | 6.47–6.86 | Status A green 8.41 |
+| Ektachrome E100 | D65 luminance | 8 | 6.92 | 6.71–7.12 | Status A green 8.51 |
+
+The interval covers the 2.5th to 97.5th percentiles of 10,000 bootstrap draws. Each draw resamples 12 **whole fields** with replacement, retaining neighboring apertures together. It describes finite simulation sampling only. It excludes uncertainty in emulsions, processing, spectral response, model assumptions and reference values.
+
+The **400H shortfall persists** across all three Status M records. The slide results fall below the published values with the visual proxy and above them with Status A green. Selecting whichever signal gives a closer answer would mask the measurement dependence. The negative and reversal charts specify different density conditions and should be interpreted separately.
+
+The `granularity_checks` section also repeats the primary signal at three pitches, reusing seeds 401–403 and the same physical areas. The 48 µm circle uses a fixed 256 × 256 coverage grid at every pitch.
+
+| Film | 3 µm | 1.5 µm | 0.75 µm |
+|---|---:|---:|---:|
+| C200 | 4.06 | 4.08 | 4.09 |
+| Pro 400H | 3.43 | 3.46 | 3.46 |
+| Velvia 100 | 6.81 | 6.82 | 6.83 |
+| Ektachrome E100 | 7.04 | 7.06 | 7.06 |
+
+Across those paired realizations, reducing the pitch from 3 to 0.75 µm moved each result by less than 0.04 RMS units. This small change cannot explain the Pro 400H gap on those fields. A matched measurement would still require the original spectral response, development conditions and independently exposed film.
 
 ## Reproduce the experiment
 
@@ -118,6 +154,8 @@ From the repository root, use the pinned Windows environment and rebuilt native 
 .venv\Scripts\python.exe -m validation.strata --backend cpu --out strata-local.json
 ```
 
-Use `--backend cuda` or `--backend opencl` for the microscope experiments on supported devices. The chart checks always use CPU. Export goes through the application's normal backend selection, recorded as `export_preference`. Set `$env:SILVERCELLAR_BACKEND = 'cpu'` before starting Python to force CPU exports as well. The checked-in record uses CPU microscopy and a CUDA export preference. Its `source_fingerprint` covers the [measurement manifest](../validation/measure.py), experiment, emulsion and export source files. The executable binaries are built locally.
+Use `--backend cuda` or `--backend opencl` for the microscope experiments on supported devices. The chart checks always use CPU. Export goes through the application's normal backend selection, recorded as `export_preference`. Set `$env:SILVERCELLAR_BACKEND = 'cpu'` before starting Python to force CPU exports as well. The checked-in record uses CPU microscopy and a CUDA export preference. Its `source_fingerprint` covers the [measurement manifest](../validation/measure.py), [additional stock sources](../scripts/stock_sources.json), profile builder, experiment, emulsion and export source files. The executable binaries are built locally.
 
-The library sweep reopens saved recipes and compares overlapping tiles for one gate per stock. It verified 64,616 stable site addresses across 53 stocks. Separate 5219 projections exercise all eight gates from 8 mm through 8 × 10, including large offsets. Other windows span flat fields, shadows, gradients, highlights and sharp transitions from 0.15 to 10 µm per sample. These finite checks establish consistency for the sampled regions. They cannot establish exact microscopic morphology or equivalence to a particular physical scan.
+The library sweep reopens saved recipes and compares overlapping tiles for one gate per stock. It verified 64,622 stable site addresses across 53 stocks. The v2.1.0 check counted 64,616 using rounded float32 coordinates. Both tile selection and the independent overlap check now recover full-precision subcell positions before comparing against the window boundaries.
+
+Separate 5219 projections exercise all eight gates from 8 mm through 8 × 10, including large offsets. Other windows span flat fields, shadows, gradients, highlights and sharp transitions from 0.15 to 10 µm per sample. These finite checks establish consistency for the sampled regions. They cannot establish exact microscopic morphology or equivalence to a particular physical scan.

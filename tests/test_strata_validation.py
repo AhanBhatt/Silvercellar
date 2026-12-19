@@ -114,3 +114,62 @@ def test_float_tiffs_from_queue_match_microscope_and_independent_scan():
         for patch in item["from_sites"]:
             assert patch["max_abs"] < 1.e-5
             assert patch["mae"] < .01 * patch["without_sites_mae"]
+
+
+@pytest.mark.parametrize("pitch", [.75, 1.5, 3.])
+def test_disc_integrates_flux_before_logarithm(pitch):
+    side = round(48/pitch)
+    image = np.full((side, side), .1)
+    image[:, side//2:] = .9
+    # The two halves cover equal areas, independent of sampling pitch.
+    assert strata.disc_density(image, pitch)[0] == pytest.approx(-np.log10(.5), abs=1.e-12)
+
+
+def test_48_um_disc_matches_original_chart_measurement():
+    density = np.random.default_rng(8).uniform(.02, 2., (64, 96, 3))
+    expected = strata.targets.aperture_densities(density)
+    for c in range(3):
+        result = strata.disc_density(10.**-density[..., c], 1.5)
+        np.testing.assert_allclose(result, expected[:, c], atol=1.e-12)
+
+
+def test_bootstrap_preserves_whole_fields_and_between_field_variance():
+    samples = np.array([[.2, .3, .4], [.51, .52, .53], [.8, .8, .8]])
+    summary = strata.sampling_summary(samples)
+    draw = np.random.default_rng(71153).integers(3, size=(10000, 3))
+    direct = 1000*samples[draw].std(axis=(1, 2), ddof=1)
+    assert summary["rms"] == pytest.approx(1000*samples.std(ddof=1))
+    np.testing.assert_allclose(summary["seed_percentiles_025_975"], np.quantile(direct, [.025, .975]),
+                               atol=1.e-12)
+
+
+@pytest.mark.parametrize("stock", [14, 15, 18, 19])
+def test_granularity_exposure_and_reference_density(stock):
+    slide = stock in (18, 19)
+    signal = "D65_Y" if slide else "G"
+    ev, target = strata.exposure_for_density(stock, signal)
+    if slide:
+        assert target == 1.
+    else:
+        base = strata.measure.density(strata.targets.solid(0., 3), stock, 10.)[1, 1, 1]
+        assert target == pytest.approx(base+1)
+    field = strata.plate_transmission(stock, signal, .18 * 2**ev, 128, 1.5, seed=401)
+    measured = strata.disc_density(field, 1.5)
+    assert measured.std() > 0
+    assert measured.mean() == pytest.approx(target, abs=.02)
+
+
+def test_report_separates_rms_holdouts_from_source_anchors():
+    import json
+
+    report = json.loads(strata.measure.BASE.joinpath("strata.json").read_text("utf8"))
+    checks = {r["stock"]: r for r in report["granularity_checks"]}
+    for i in (14, 15, 18, 19):
+        row = checks[STOCKS[i]]
+        assert row["rms_held_out"] == (i in (18, 19))
+        assert row["diameter_um"] == 48
+        for sample in row["at_1p5_um"].values():
+            assert len(sample["rms_by_seed"]) == len(row["seeds"]) == 12
+            assert sample["discs"] == 1728
+        assert [p["pitch_um"] for p in row["paired_pitch"]] == [3., 1.5, .75]
+        assert all(p["seeds"] == row["seeds"][:3] for p in row["paired_pitch"])
