@@ -1,6 +1,6 @@
 {
   "files": {
-    "silvercellar/darkroom.py": "a546398868065de2c8b7377d76fc9dd09353cb8982bb01edbe979de2eb052fe0",
+    "silvercellar/darkroom.py": "7a052827ffce78a29e439f1efbbfe2e8fbbeae15bf2c8282a3462b676158d5a9",
     "silvercellar/data/curves/5203.csv": "e83ca7e4cea2549dee6bd63f9f7b41c99022ee419ceef22a4f2372e1886b6361",
     "silvercellar/data/curves/5203_mtf.csv": "79e3a51379ed1e670451c9508cf2dca72058232f1cf38f16e2948930aee1bb50",
     "silvercellar/data/curves/5203_rms.csv": "92b56f36c9724a9718a40844d192af234b195fc6a3004dcc821cc84cc045c3b2",
@@ -96,102 +96,102 @@
     "silvercellar/data/profiles/stock-vista.npz": "a490b0e5ef1c1516470319c7c815f149965bbfdc5d3730488a60ba857a67fb9d",
     "silvercellar/data/profiles/stock-vivid.npz": "15d28333750c714adc79a8adc2f9dae81f83377fafc09d54434f20c8097bbd01",
     "silvercellar/data/profiles/stock-xtra.npz": "7bc73835936b22a5f788a8c79279d7fa2e664d406f375e5c250527c5e100b09b",
-    "silvercellar/engine.py": "10547b8268453fbaab5e197f644da47568d2a61d37bf32d21045abe162894981",
-    "silvercellar/masks.py": "e09b7484ab945cfafcbd248ca835b30f3d605454fdf15f56a6ee59f5e2ca72e2",
+    "silvercellar/engine.py": "f11f5a59ba2801350b3e4b62ee01eed993abaff957f07ac9c90706aa8fbf9fe3",
+    "silvercellar/masks.py": "febd5dbaedbbb09d14dc036d1490e6541cb1b9c6293c27d429ebc2465cc6544f",
     "silvercellar/model.py": "937136734ffe1ae7c1248c52f3c24168051407742eb1fd485eb604da6956abef",
-    "silvercellar/opencl.py": "4fd99b74cd05c3f05db3423f81bdea87ac38a424a52602350de283918036da96",
-    "silvercellar/opencl_kernels.py": "09fa24e563d990b08626e5862a91711499019eb0f2f523c3b7ba52bfe9d5b429",
+    "silvercellar/opencl.py": "d88eec7bd5f37586ee2645b0631211690b912c2a07dcba680a928ea202868f43",
+    "silvercellar/opencl_kernels.py": "c1c17bb8d6dd1134dbef29b0f794b89d71ea49d62e35ad1ac37102517d2feb40",
     "silvercellar/optics.py": "c8308e4cf2300859e93066895a52606c4674963edca23fe459adf47b9d62fac7",
-    "silvercellar/physical/renderer.cu": "e82befe84abdf0ed331c23e0b55679fa27ac61ab5c90a7e902e1b48b76fc2a25",
+    "silvercellar/physical/renderer.cu": "2f805333209a0623f48bc9a7d0390fe113c3232731bb62ef516781697f3079c0",
     "silvercellar/scan.py": "798ee0fce3d4dba0c35137c4b47f1b327b770a17612ba7f0a23035e68eced1af",
     "silvercellar/stocks.py": "158dc0d1fab492f7c1a933f4f1519cfafbf9f2419a3f6dfaa84d61698eb7ce8b",
-    "silvercellar/workers.py": "024a7a2583b578ab9ea8a4483a601555263c45527edfe84926be13a99175866b",
+    "silvercellar/workers.py": "8a29042f9410d1772f2b63878dc789638463cbeb5539c46d96d2eda586aa4b91",
     "silvercellar/imaging.py": "44261d4dd4865920a07fc9855e5ccfa412588ff361f6de845a94eb01c9a0a939",
     "silvercellar/catalog.py": "e90dba4dc791d94d549a3217868048f05bf05dbc6940870a17e9650679f03151",
     "silvercellar/data/demos/Hansaplatz.jpg": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
-    "silvercellar/window.py": "9d39009eb589cd2806c85fa7070ffd8e0de754a7697f37010f850cfa3ae1122f",
-    "silvercellar/viewer.py": "4b7f09914ce3cdd4420a7a29330767c883d881fa0b9882622f20de706e50ab13"
+    "silvercellar/window.py": "225bb1bd48684199e1bb79fcf7e0c6f524c58f1e2e4b4ffd365ed71af6dcdb28",
+    "silvercellar/viewer.py": "551dc6fd8cb7456d8cae7a50e355306ac4678f539702a613addfb62cd2da8d51"
   },
   "runs": {
     "12": {
-      "open_ms": 177.81,
+      "open_ms": 128.32,
       "preview": [
         1600,
         1067
       ],
       "events_ms": [
         [
-          25.089,
-          27.267
+          30.152,
+          32.466
         ],
         [
-          25.631,
-          28.444
+          31.2,
+          33.448
         ],
         [
-          24.611,
-          27.29
+          30.075,
+          32.527
         ],
         [
-          25.962,
-          28.497
+          31.099,
+          33.48
         ],
         [
-          24.49,
-          27.2
+          30.256,
+          32.586
         ],
         [
-          25.236,
-          28.011
+          31.235,
+          33.576
         ],
         [
-          34.529,
-          37.447
+          36.509,
+          38.956
         ],
         [
-          23.143,
-          26.158
+          30.624,
+          32.926
         ],
         [
-          23.589,
-          25.729
+          29.703,
+          31.992
         ],
         [
-          25.429,
-          29.2
+          30.419,
+          32.959
         ],
         [
-          24.006,
-          26.682
+          30.153,
+          32.298
         ],
         [
-          24.04,
-          27.577
+          29.673,
+          31.938
         ],
         [
-          23.335,
-          25.709
+          30.732,
+          33.004
         ],
         [
-          22.658,
-          25.177
+          30.465,
+          32.611
         ],
         [
-          22.67,
-          25.288
+          30.168,
+          32.436
         ],
         [
-          22.224,
-          24.87
+          30.074,
+          32.427
         ]
       ],
       "median_develop_paint": [
-        24.265,
-        27.234
+        30.338,
+        32.598
       ],
       "p95_develop_paint": [
-        28.104,
-        31.262
+        32.554,
+        34.921
       ],
       "input_px": [
         4242,
@@ -200,84 +200,84 @@
       "sha256": "d7b075baec66ff7c7c991de09253b91af5a6a11c5bf78c90a5d52c22b089e32b"
     },
     "24": {
-      "open_ms": 144.25,
+      "open_ms": 167.76,
       "preview": [
         1600,
         1067
       ],
       "events_ms": [
         [
-          23.077,
-          25.422
+          29.11,
+          31.654
         ],
         [
-          21.146,
-          23.406
+          29.375,
+          31.962
         ],
         [
-          21.221,
-          23.498
+          28.241,
+          30.811
         ],
         [
-          26.308,
-          28.878
+          32.294,
+          34.883
         ],
         [
-          22.074,
-          24.433
+          29.563,
+          31.996
         ],
         [
-          21.621,
-          23.821
+          29.443,
+          31.905
         ],
         [
-          28.589,
-          30.939
+          36.321,
+          38.933
         ],
         [
-          22.229,
-          24.567
+          30.407,
+          32.757
         ],
         [
-          20.98,
-          23.195
+          29.994,
+          32.441
         ],
         [
-          21.402,
-          24.125
+          30.53,
+          33.006
         ],
         [
-          21.641,
-          24.191
+          30.813,
+          33.097
         ],
         [
-          22.884,
-          25.299
+          31.03,
+          33.317
         ],
         [
-          20.867,
-          23.3
+          32.483,
+          34.829
         ],
         [
-          21.083,
-          23.672
+          31.585,
+          33.993
         ],
         [
-          22.585,
-          24.988
+          31.021,
+          33.301
         ],
         [
-          22.32,
-          24.608
+          29.928,
+          32.253
         ]
       ],
       "median_develop_paint": [
-        21.858,
-        24.312
+        30.468,
+        32.882
       ],
       "p95_develop_paint": [
-        26.878,
-        29.393
+        33.442,
+        35.896
       ],
       "input_px": [
         6000,
@@ -286,84 +286,84 @@
       "sha256": "10f56c503696bf3d1cb1cec5d545a310de42b62a94b1eeddf3cbd962efe441dd"
     },
     "48": {
-      "open_ms": 202.91,
+      "open_ms": 276.68,
       "preview": [
         1600,
         1067
       ],
       "events_ms": [
         [
-          23.679,
-          25.859
+          32.483,
+          35.007
         ],
         [
-          21.491,
-          23.665
+          31.339,
+          33.944
         ],
         [
-          22.362,
-          24.681
+          30.775,
+          33.286
         ],
         [
-          22.35,
-          24.873
+          31.747,
+          34.361
         ],
         [
-          21.824,
-          24.552
+          31.462,
+          34.21
         ],
         [
-          21.521,
-          23.956
+          30.45,
+          33.18
         ],
         [
-          32.286,
-          34.944
+          39.607,
+          42.564
         ],
         [
-          21.767,
-          24.094
+          33.093,
+          35.718
         ],
         [
-          22.407,
-          24.652
+          33.745,
+          37.01
         ],
         [
-          21.558,
-          24.085
+          32.701,
+          35.214
         ],
         [
-          22.168,
-          24.387
+          31.907,
+          34.209
         ],
         [
-          20.265,
-          22.536
+          32.591,
+          34.989
         ],
         [
-          21.59,
-          23.727
+          31.647,
+          34.198
         ],
         [
-          21.46,
-          24.16
+          32.459,
+          34.963
         ],
         [
-          21.463,
-          23.526
+          31.708,
+          34.005
         ],
         [
-          20.676,
-          22.994
+          31.347,
+          33.964
         ]
       ],
       "median_develop_paint": [
-        21.678,
-        24.127
+        31.827,
+        34.286
       ],
       "p95_develop_paint": [
-        25.831,
-        28.13
+        35.21,
+        38.398
       ],
       "input_px": [
         8484,

@@ -6,7 +6,7 @@
   "ram_mib": 31866,
   "preview_size": 1600,
   "files": {
-    "silvercellar/darkroom.py": "a546398868065de2c8b7377d76fc9dd09353cb8982bb01edbe979de2eb052fe0",
+    "silvercellar/darkroom.py": "7a052827ffce78a29e439f1efbbfe2e8fbbeae15bf2c8282a3462b676158d5a9",
     "silvercellar/data/curves/5203.csv": "e83ca7e4cea2549dee6bd63f9f7b41c99022ee419ceef22a4f2372e1886b6361",
     "silvercellar/data/curves/5203_mtf.csv": "79e3a51379ed1e670451c9508cf2dca72058232f1cf38f16e2948930aee1bb50",
     "silvercellar/data/curves/5203_rms.csv": "92b56f36c9724a9718a40844d192af234b195fc6a3004dcc821cc84cc045c3b2",
@@ -102,16 +102,16 @@
     "silvercellar/data/profiles/stock-vista.npz": "a490b0e5ef1c1516470319c7c815f149965bbfdc5d3730488a60ba857a67fb9d",
     "silvercellar/data/profiles/stock-vivid.npz": "15d28333750c714adc79a8adc2f9dae81f83377fafc09d54434f20c8097bbd01",
     "silvercellar/data/profiles/stock-xtra.npz": "7bc73835936b22a5f788a8c79279d7fa2e664d406f375e5c250527c5e100b09b",
-    "silvercellar/engine.py": "10547b8268453fbaab5e197f644da47568d2a61d37bf32d21045abe162894981",
-    "silvercellar/masks.py": "e09b7484ab945cfafcbd248ca835b30f3d605454fdf15f56a6ee59f5e2ca72e2",
+    "silvercellar/engine.py": "f11f5a59ba2801350b3e4b62ee01eed993abaff957f07ac9c90706aa8fbf9fe3",
+    "silvercellar/masks.py": "febd5dbaedbbb09d14dc036d1490e6541cb1b9c6293c27d429ebc2465cc6544f",
     "silvercellar/model.py": "937136734ffe1ae7c1248c52f3c24168051407742eb1fd485eb604da6956abef",
-    "silvercellar/opencl.py": "4fd99b74cd05c3f05db3423f81bdea87ac38a424a52602350de283918036da96",
-    "silvercellar/opencl_kernels.py": "09fa24e563d990b08626e5862a91711499019eb0f2f523c3b7ba52bfe9d5b429",
+    "silvercellar/opencl.py": "d88eec7bd5f37586ee2645b0631211690b912c2a07dcba680a928ea202868f43",
+    "silvercellar/opencl_kernels.py": "c1c17bb8d6dd1134dbef29b0f794b89d71ea49d62e35ad1ac37102517d2feb40",
     "silvercellar/optics.py": "c8308e4cf2300859e93066895a52606c4674963edca23fe459adf47b9d62fac7",
-    "silvercellar/physical/renderer.cu": "e82befe84abdf0ed331c23e0b55679fa27ac61ab5c90a7e902e1b48b76fc2a25",
+    "silvercellar/physical/renderer.cu": "2f805333209a0623f48bc9a7d0390fe113c3232731bb62ef516781697f3079c0",
     "silvercellar/scan.py": "798ee0fce3d4dba0c35137c4b47f1b327b770a17612ba7f0a23035e68eced1af",
     "silvercellar/stocks.py": "158dc0d1fab492f7c1a933f4f1519cfafbf9f2419a3f6dfaa84d61698eb7ce8b",
-    "silvercellar/workers.py": "024a7a2583b578ab9ea8a4483a601555263c45527edfe84926be13a99175866b",
+    "silvercellar/workers.py": "8a29042f9410d1772f2b63878dc789638463cbeb5539c46d96d2eda586aa4b91",
     "silvercellar/imaging.py": "44261d4dd4865920a07fc9855e5ccfa412588ff361f6de845a94eb01c9a0a939",
     "silvercellar/catalog.py": "e90dba4dc791d94d549a3217868048f05bf05dbc6940870a17e9650679f03151",
     "silvercellar/data/demos/Hansaplatz.jpg": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba"
@@ -123,23 +123,23 @@
         2828
       ],
       "device": "cuda",
-      "original_s": 0.0965,
-      "open_s": 0.1282,
+      "original_s": 0.0968,
+      "open_s": 0.1356,
       "preview_px": [
         1600,
         1067
       ],
-      "edit_s": 0.0255,
-      "export_s": 0.2851,
+      "edit_s": 0.0349,
+      "export_s": 0.3342,
       "output_px": [
         4242,
         2828
       ],
-      "rss_base_mib": 83.0156,
-      "rss_peak_mib": 838.1367,
-      "vram_base_mib": 1702.4336,
-      "vram_peak_mib": 2167.5312,
-      "samples": 32,
+      "rss_base_mib": 82.7305,
+      "rss_peak_mib": 837.4375,
+      "vram_base_mib": 1946.9141,
+      "vram_peak_mib": 2412.0117,
+      "samples": 38,
       "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
       "driver": "621.47"
     },
@@ -149,23 +149,23 @@
         4000
       ],
       "device": "cuda",
-      "original_s": 0.1316,
-      "open_s": 0.1645,
+      "original_s": 0.1501,
+      "open_s": 0.1885,
       "preview_px": [
         1600,
         1067
       ],
-      "edit_s": 0.0251,
-      "export_s": 0.5382,
+      "edit_s": 0.0329,
+      "export_s": 0.5764,
       "output_px": [
         6000,
         4000
       ],
-      "rss_base_mib": 82.8516,
-      "rss_peak_mib": 1293.5352,
-      "vram_base_mib": 1702.4336,
-      "vram_peak_mib": 2177.5312,
-      "samples": 51,
+      "rss_base_mib": 82.5547,
+      "rss_peak_mib": 1293.4727,
+      "vram_base_mib": 1938.7266,
+      "vram_peak_mib": 2413.8242,
+      "samples": 54,
       "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
       "driver": "621.47"
     },
@@ -175,29 +175,29 @@
         5656
       ],
       "device": "cuda",
-      "original_s": 0.2084,
-      "open_s": 0.2402,
+      "original_s": 0.2023,
+      "open_s": 0.2411,
       "preview_px": [
         1600,
         1067
       ],
-      "edit_s": 0.0252,
-      "export_s": 1.0856,
+      "edit_s": 0.0322,
+      "export_s": 1.2113,
       "output_px": [
         8484,
         5656
       ],
-      "rss_base_mib": 82.7383,
-      "rss_peak_mib": 2217.9336,
-      "vram_base_mib": 1702.4336,
-      "vram_peak_mib": 2197.5312,
-      "samples": 88,
+      "rss_base_mib": 82.5938,
+      "rss_peak_mib": 2218.1367,
+      "vram_base_mib": 1938.3516,
+      "vram_peak_mib": 2433.1992,
+      "samples": 95,
       "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
       "driver": "621.47"
     }
   },
   "render_s": {
-    "cpu": 7.78678,
-    "cuda": 0.16965
+    "cpu": 11.19386,
+    "cuda": 0.25158
   }
 }
