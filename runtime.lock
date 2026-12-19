@@ -1,0 +1,15 @@
+altgraph==0.17.5
+imagecodecs==2026.11.11
+numpy==2.5.5
+openimageio==3.1.20.0
+packaging==26.4
+pefile==2024.8.26
+pillow==12.3.0
+pillow-heif==1.8.1
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pyside6-essentials==6.12.1
+pywin32-ctypes==0.2.3
+rawpy==0.26.1
+setuptools==84.2.1
+shiboken6==6.12.1

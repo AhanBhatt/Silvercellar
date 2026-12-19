@@ -1,0 +1,588 @@
+"""Silvercellar's main darkroom window."""
+from dataclasses import replace
+from pathlib import Path
+from uuid import uuid4
+import os
+
+from PySide6.QtCore import Qt, QSize, QTimer, QEvent
+from PySide6.QtGui import QIcon, QImage, QShortcut, QKeySequence, QAction, QPixmap
+from PySide6.QtWidgets import (QWidget, QMainWindow, QApplication, QMenu, QFileDialog,
+    QMessageBox, QStackedWidget, QSizePolicy, QDialog, QAbstractButton, QCheckBox)
+
+from . import __version__
+from .catalog import Catalog
+from .exports import ExportDialog, Queue
+from .model import DATA, Settings, STOCKS
+from .panels import Adjustments, Roll, LightTable
+from .theme import button, box, label, icon, Segments, GOLD
+from .viewer import Viewer, Comparison
+from .workers import Lane, Developer, thumbnail
+
+MODES=["Darkroom","Contact sheet","Test strip","Light table"]
+LAYERS=["Composite","Red","Green","Blue"]
+DEMOS=[DATA / "demos"/p for p in ("Hansaplatz.jpg","Urban Street 02.jpg")]
+
+def reduced_motion():
+    if os.name=="nt":
+        import ctypes
+        value=ctypes.c_int()
+        if ctypes.windll.user32.SystemParametersInfoW(0x1042,0,ctypes.byref(value),0):
+            return not value.value
+    return False
+
+class Window(QMainWindow):
+    def __init__(self,root,paths=()):
+        super().__init__()
+        self.setWindowTitle("Silvercellar")
+        self.setWindowIcon(QIcon(str(DATA / "Silvercellar.ico")))
+        self.setAcceptDrops(True)
+        self.resize(1420,910)
+        self.setMinimumSize(960,600)
+        self.key=None
+        self.mode=0
+        self.settings=Settings()
+        self.catalog=Catalog(root)
+        self.thumbs={}
+        self.originals={}
+        self.pending=set()
+        self.render=Lane(self.receive,"preview")
+        self.thumbnails=Lane(self.receive_thumb,"thumbs")
+        self.developer=Developer()
+        self.debounce=QTimer(self)
+        self.debounce.setSingleShot(True)
+        self.debounce.timeout.connect(self.request)
+        self.viewport_timer=QTimer(self)
+        self.viewport_timer.setSingleShot(True)
+        self.viewport_timer.timeout.connect(self.detail)
+        self.loading=False
+        self.closed=False
+        self.queue=Queue(self)
+        self.create_ui()
+        self.queue.changed.connect(lambda text:self.jobs.setText(" "+text))
+        self.shortcuts()
+        self.restore(paths)
+        QApplication.instance().installEventFilter(self)
+
+    def create_ui(self):
+        root=QWidget()
+        self.setCentralWidget(root)
+        base=box(root,True,gap=0)
+        header=QWidget()
+        header.setObjectName("header")
+        header.setFixedHeight(64)
+        line=box(header,margin=(18,0,16,0),gap=8)
+        self.brand=button("Silvercellar",action=self.menu,tip="Menu, shortcuts and About")
+        self.brand.setIcon(self.windowIcon())
+        self.brand.setIconSize(QSize(30,30))
+        self.brand.setText(" Silvercellar")
+        self.brand.setStyleSheet("font:600 18px 'Segoe UI';padding:3px 6px 3px 0px; color:#efeeec;")
+        line.addWidget(self.brand)
+        self.open_button=button("Open","folder-open",self.open_files,"Open photographs  ·  Ctrl+O","rim")
+        line.addWidget(self.open_button)
+        self.folder=button("","folder-plus",self.open_folder,"Add a folder  ·  Ctrl+Shift+O")
+        line.addWidget(self.folder)
+        line.addStretch()
+        self.nav=Segments(MODES,["aperture","grid-2x2","panels-top-left","images"])
+        self.nav.selected.connect(self.switch)
+        line.addWidget(self.nav)
+        line.addStretch()
+        self.jobs=button("Queue","list-ordered",self.show_jobs,"Development queue  ·  Ctrl+J")
+        line.addWidget(self.jobs)
+        self.export=button("Export","download",self.export_dialog,"Export  ·  Ctrl+E","primary")
+        line.addWidget(self.export)
+        line.addWidget(button("","ellipsis",self.menu,"More options and help"))
+        base.addWidget(header)
+        center=box(gap=0)
+        workspace=box(vertical=True,gap=0)
+        bar=QWidget()
+        bar.setObjectName("bar")
+        bar.setFixedHeight(48)
+        tools=box(bar,margin=(14,0,10,0),gap=4)
+        self.negative=button("Negative","film",self.compare,"Show the developed negative  ·  N",toggle=True)
+        self.split=button("Split","columns-2",self.compare,"Drag the divider  ·  B",toggle=True)
+        self.scope=button("Microscope","microscope",self.scope_mode,"Grain microscope  ·  M",toggle=True)
+        self.layers=Segments(LAYERS)
+        self.layers.selected.connect(self.layer)
+        self.hint=label("","dim")
+        self.grid=button("","grid-3x3",self.compare,"Preview the output crop  ·  G",toggle=True)
+        self.fit=button("Fit",action=lambda:self.viewer.reset(),tip="Fit photograph  ·  0")
+        self.minus=button("","minus",lambda:self.viewer.magnify(1/1.4),"Zoom out")
+        self.plus=button("","plus",lambda:self.viewer.magnify(1.4),"Zoom in")
+        self.panel=button("","panel-right",self.collapse,"Toggle adjustments  ·  Tab",toggle=True)
+        self.panel.setChecked(True)
+        for item in [self.negative,self.split,self.scope,self.layers,self.hint]:
+            tools.addWidget(item)
+        tools.addStretch()
+        for item in [self.grid,self.minus,self.fit,self.plus,self.panel]:
+            tools.addWidget(item)
+        workspace.addWidget(bar)
+        self.stack=QStackedWidget()
+        self.viewer=Viewer()
+        self.viewer.motion=not self.catalog.get("reduced",reduced_motion())
+        self.viewer.changed.connect(self.viewport_changed)
+        self.comparison=Comparison()
+        self.comparison.picked.connect(self.apply_tile)
+        self.table=LightTable()
+        self.table.chosen.connect(self.choose_from_table)
+        for view in (self.viewer,self.comparison,self.table):
+            self.stack.addWidget(view)
+        workspace.addWidget(self.stack,1)
+        bottom=box(margin=(19,0,16,7),gap=12)
+        self.filename=label("","dim")
+        self.filename.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        self.info=label("","number")
+        self.status=label("","warn")
+        self.status.setMaximumWidth(260)
+        bottom.addWidget(self.filename,1)
+        bottom.addWidget(self.status)
+        bottom.addWidget(self.info)
+        workspace.addLayout(bottom)
+        center.addLayout(workspace,1)
+        self.rail=Adjustments(self.catalog)
+        self.rail.changed.connect(self.change)
+        self.rail.history.connect(self.history)
+        center.addWidget(self.rail)
+        base.addLayout(center,1)
+        tray=QWidget()
+        tray.setObjectName("strip")
+        strip=box(tray,margin=(17,3,14,4),gap=12)
+        opener=button("","plus",self.open_files,"Drop files here, open or paste  ·  Ctrl+V",style="rim")
+        opener.setFixedSize(68,68)
+        opener.setIconSize(QSize(22,22))
+        strip.addWidget(opener)
+        self.roll=Roll(self.thumbs)
+        self.roll.setAccessibleName("Photographs and versions")
+        self.roll.currentItemChanged.connect(self.roll_changed)
+        self.roll.customContextMenuRequested.connect(self.context)
+        strip.addWidget(self.roll,1)
+        right=box(vertical=True,gap=4)
+        self.count=label("","dim")
+        self.count.setAlignment(Qt.AlignCenter)
+        right.addWidget(self.count)
+        right.addWidget(button("New copy","copy",self.duplicate,"Create virtual copy  ·  Ctrl+D","rim"))
+        strip.addLayout(right)
+        base.addWidget(tray)
+
+    def restore(self,paths):
+        db=self.catalog
+        if not db.frames():
+            for file in DEMOS:
+                db.add(file)
+        # A portable directory may have been moved since the previous session.
+        with db.db:
+            for f in db.frames():
+                p=Path(f["path"])
+                for demo in DEMOS:
+                    if p!=demo and p.parts[-4:]==demo.parts[-4:] and not p.exists():
+                        db.db.execute("UPDATE OR IGNORE frames SET path=? WHERE id=?",(str(demo),f["id"]))
+        if paths and self.import_files(paths):
+            return
+        saved=db.get("last")
+        self.select(saved if db.frame(saved) else db.frames()[0]['id'],True)
+
+    def open_files(self):
+        from .imaging import EXTENSIONS
+        formats=" ".join("*"+s for s in sorted(EXTENSIONS))
+        paths,_=QFileDialog.getOpenFileNames(self,"Open photographs","","Photographs ("+formats+");;All files (*)")
+        if paths:
+            self.import_files(paths)
+
+    def open_folder(self):
+        path=QFileDialog.getExistingDirectory(self,"Open a folder")
+        if path:
+            self.import_files([path])
+
+    def import_files(self,paths):
+        from .imaging import EXTENSIONS
+        accepted=[]
+        rejected=[]
+        for path in map(Path,paths):
+            try:
+                if path.is_dir():
+                    accepted.extend(sorted(p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSIONS))
+                elif path.is_file() and path.suffix.lower() in EXTENSIONS:
+                    accepted.append(path)
+                else:
+                    rejected.append(path.name)
+            except OSError as e:
+                rejected.append(str(e))
+        if accepted:
+            ids=[self.catalog.add(p) for p in accepted]
+            self.select(ids[0],True)
+        if rejected or not accepted:
+            msg="Unsupported or unavailable files\n"+"\n".join(rejected[:8]) if rejected else "No supported photographs found."
+            QMessageBox.information(self,"Open photographs",msg)
+        return bool(accepted)
+
+    def dragEnterEvent(self,e):
+        if e.mimeData().hasUrls() or e.mimeData().hasImage():
+            e.acceptProposedAction()
+
+    def dropEvent(self,e):
+        self.paste(e.mimeData())
+        e.acceptProposedAction()
+
+    def paste(self,mime=None):
+        if mime is None:
+            mime=QApplication.clipboard().mimeData()
+        if mime and mime.hasUrls():
+            return self.import_files([u.toLocalFile() for u in mime.urls() if u.isLocalFile()])
+        if mime and mime.hasImage():
+            p=self.catalog.root/"Pasted"/f"Clipboard {uuid4().hex[:10]}.png"
+            p.parent.mkdir(exist_ok=True)
+            if mime.imageData().save(str(p),"PNG"):
+                return self.import_files([p])
+        QMessageBox.information(self,"Paste","Copy an image or local file first.")
+
+    def select(self,key,rebuild=False):
+        self.commit()
+        f=self.catalog.frame(key)
+        if not f:
+            return
+        self.key=key
+        self.catalog.set("last",key)
+        self.path=f['path']
+        self.settings=Settings.load(f['edits'])
+        self.rail.load(self.settings)
+        if rebuild:
+            frames=self.catalog.frames()
+            self.roll.populate(frames,key)
+            self.schedule_thumbs(frames)
+        sample="Sample    ·    " if Path(self.path) in DEMOS else ""
+        self.filename.setText(sample+Path(self.path).name+f"    ·    V{f['version']}")
+        self.filename.setToolTip(self.path)
+        self.info.clear()
+        self.count.setText(f"{self.roll.currentRow()+1}   /   {self.roll.count()}")
+        self.viewer.clear()
+        self.grid.setChecked(self.settings.format=="6x6")
+        self.viewer.original_held=False
+        self.negative.setChecked(False)
+        self.compare()
+        self.switch(0 if rebuild or self.mode==3 else self.mode)
+
+    def choose_from_table(self,key,original):
+        self.select(key,True)
+        if original:
+            self.split.setChecked(True)
+            self.compare()
+
+    def roll_changed(self,item,_):
+        if item:
+            self.select(item.data(Qt.UserRole)[0])
+
+    def schedule_thumbs(self,frames):
+        for f in frames:
+            k=f['id']
+            if k not in self.originals and k not in self.pending:
+                self.pending.add(k)
+                self.thumbnails.submit(thumbnail,k,f['path'],f['edits'],latest=False)
+
+    def receive_thumb(self,event):
+        _,topic,data=event
+        if self.closed:
+            return
+        if topic=="badthumb":
+            key,reason=data
+            self.pending.discard(key)
+            for i in range(self.roll.count()):
+                item=self.roll.item(i)
+                if item.data(Qt.UserRole)[0]==key:
+                    item.setToolTip(reason)
+            return
+        if topic!="thumb":
+            return
+        key,edits,im=data
+        f=self.catalog.frame(key)
+        if not f:
+            return
+        if edits is None:
+            self.originals[key]=im
+        else:
+            self.pending.discard(key)
+            if f['edits']!=edits or key in self.thumbs:
+                return
+            self.thumbs[key]=im
+        self.roll.viewport().update()
+        self.table.fill(key,edits is None,im)
+
+    def duplicate(self):
+        self.commit()
+        self.select(self.catalog.add(self.path,self.settings),True)
+
+    def context(self,pos):
+        item=self.roll.itemAt(pos)
+        if not item:
+            return
+        self.roll.setCurrentItem(item)
+        m=QMenu(self)
+        m.addAction("New virtual copy",self.duplicate)
+        m.addAction("Export…",self.export_dialog)
+        m.addSeparator()
+        m.addAction("Remove from roll",self.remove_frame)
+        m.exec(self.roll.mapToGlobal(pos))
+        m.deleteLater()
+
+    def remove_frame(self):
+        if QMessageBox.question(self,"Remove this version?","Its edits will be removed from the roll. The original file will stay on disk.")!=QMessageBox.Yes:
+            return
+        self.catalog.remove(self.key)
+        self.thumbs.pop(self.key,None)
+        self.originals.pop(self.key,None)
+        self.key=None
+        frames=self.catalog.frames()
+        self.select(frames[max(0,self.roll.currentRow()-1)]['id'] if frames else self.catalog.add(DEMOS[0]),True)
+
+    def commit(self):
+        if self.key is not None:
+            self.catalog.edit(self.key,self.settings)
+
+    def change(self,settings,commit=True):
+        old=self.settings
+        self.settings=settings
+        if commit:
+            self.commit()
+            self.rail.load(settings)
+            self.roll.setdata(self.roll.currentItem(),self.catalog.frame(self.key))
+        if settings.format!=old.format:
+            self.viewer.clear()
+            self.viewer.grid=settings.format=="6x6"
+            self.grid.setChecked(self.viewer.grid)
+        if self.mode==3:
+            self.switch(0)
+        else:
+            self.debounce.start(5 if commit else 85)
+
+    def history(self,direction):
+        self.change(self.catalog.edit(self.key,direction=direction))
+
+    def switch(self,mode):
+        self.mode=mode
+        self.debounce.stop()
+        self.viewport_timer.stop()
+        self.render.stop()
+        self.scope.setChecked(mode==4)
+        self.scope.setText(" Close microscope" if mode==4 else " Microscope")
+        self.viewer.scope=mode==4
+        self.nav.select(mode if mode<4 else 0)
+        for ctl in (self.negative,self.split,self.grid):
+            ctl.setVisible(mode==0)
+        for ctl in (self.scope,self.fit,self.plus,self.minus):
+            ctl.setVisible(mode in (0,4))
+        self.layers.setVisible(mode==4)
+        self.panel.setVisible(mode!=3)
+        self.hint.setVisible(mode in (1,2,3))
+        self.hint.setText({1:"Locked exposure    ·    Select a stock",2:"One-stop increments    ·    Select an exposure",3:"Originals and virtual copies"}.get(mode,""))
+        self.collapse()
+        self.stack.setCurrentWidget(self.table if mode==3 else self.comparison if mode in (1,2) else self.viewer)
+        self.loading=False
+        self.update_zoom()
+        self.request()
+
+    def request(self):
+        if self.closed:
+            return
+        self.status.clear()
+        self.status.setToolTip("")
+        if self.mode==3:
+            self.table.populate(self.catalog.frames(),self.key,self.thumbs,self.originals)
+            return
+        if self.mode in (1,2):
+            names=STOCKS if self.mode==1 else ["−2 EV","−1 EV","0 EV","+1 EV","+2 EV"]
+            self.comparison.setup(names,self.settings.stock if self.mode==1 else self.settings.exposure+2)
+        self.loading=True
+        self.viewer.detail=QImage()
+        self.status.setText("Developing…")
+        mode=6 if self.mode==4 else self.mode
+        self.render.submit(self.developer.process,self.path,self.settings,mode,1600 if mode==0 else 640)
+
+    def receive(self,event):
+        ticket,topic,data=event
+        if ticket!=self.render.ticket or self.closed:
+            return
+        v=self.viewer
+        if topic=="meta":
+            w,h,pitch,ev,device=data
+            v.dimensions=(w,h)
+            v.pitch=pitch
+            gate="6 × 6  ·  Center crop" if self.settings.format=="6x6" else "35 mm"
+            self.info.setText(f"{w} × {h}    ·    {gate}    ·    {device.upper()}")
+        elif topic=="error":
+            self.status.setText("Could not develop")
+            self.status.setToolTip(data)
+            v.clear()
+            v.msg=data
+            self.loading=False
+            self.stack.setCurrentWidget(v)
+        elif topic=="original":
+            v.original=data
+            v.update()
+        elif topic=="negative":
+            v.negative=data
+            v.update()
+        elif topic=="tile":
+            i,im=data
+            self.comparison.tiles[i]=im
+            self.comparison.update()
+        elif topic in ("positive","ready","overview"):
+            self.loading=False
+            self.status.clear()
+            if topic=="positive":
+                v.develop(data)
+                self.thumbs[self.key]=data.scaled(440,440,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+                self.roll.viewport().update()
+                if v.zoom>1.:
+                    self.viewport_timer.start(25)
+            if topic=="overview":
+                v.positive=data
+                self.detail()
+        elif topic in ("detail","scope"):
+            if data[0]==v.region():
+                if topic=="scope":
+                    v.micro=data[1]
+                else:
+                    v.detail=data[1]
+                v.update()
+                self.status.clear()
+
+    def apply_tile(self,index):
+        self.change(replace(self.settings,stock=index) if self.mode==1 else replace(self.settings,exposure=index-2))
+        self.switch(0)
+
+    def compare(self):
+        self.viewer.split=self.split.isChecked()
+        self.viewer.negative_mode=self.negative.isChecked()
+        self.viewer.grid=self.grid.isChecked()
+        self.viewer.update()
+
+    def viewport_changed(self):
+        self.update_zoom()
+        self.viewport_timer.start(45)
+
+    def update_zoom(self):
+        v=self.viewer
+        self.fit.setText(f"{v.um:.2f} µm" if self.mode==4 else "Fit" if v.zoom==1 else f"{v.zoom:.1f}×")
+
+    def detail(self):
+        if self.loading or self.closed or self.mode not in (0,4):
+            return
+        v=self.viewer
+        if self.mode==4 or (v.zoom>1 and not v.original.isNull()):
+            self.render.submit(self.developer.process,self.path,self.settings,4 if self.mode==4 else 5,
+                               1600,v.region(),v.layer if self.mode==4 else -1)
+
+    def scope_mode(self):
+        self.viewer.micro=QImage()
+        self.switch(0 if self.mode==4 else 4)
+
+    def layer(self,i):
+        self.viewer.layer=i-1
+        self.detail()
+
+    def collapse(self):
+        self.rail.setVisible(self.mode!=3 and self.panel.isChecked())
+
+    def show_jobs(self):
+        self.queue.show()
+        self.queue.raise_()
+        self.queue.activateWindow()
+
+    def export_dialog(self):
+        self.commit()
+        dlg=ExportDialog(self)
+        if dlg.exec()==QDialog.Accepted:
+            self.queue.pump()
+            self.show_jobs()
+        dlg.deleteLater()
+
+    def menu(self):
+        m=QMenu(self)
+        m.addAction("Open photographs…\tCtrl+O",self.open_files)
+        m.addAction("Open folder…\tCtrl+Shift+O",self.open_folder)
+        m.addAction("Paste photograph\tCtrl+V",lambda:self.paste())
+        m.addAction("Open sample photographs",lambda:self.import_files(DEMOS))
+        m.addSeparator()
+        m.addAction("New virtual copy\tCtrl+D",self.duplicate)
+        m.addAction("Remove version…",self.remove_frame)
+        reduced=m.addAction("Reduce motion")
+        reduced.setCheckable(True)
+        reduced.setChecked(not self.viewer.motion)
+        reduced.toggled.connect(self.motion)
+        m.addSeparator()
+        m.addAction("Keyboard shortcuts\tF1",self.help)
+        m.addAction("About Silvercellar",self.about)
+        m.exec(self.cursor().pos())
+        m.deleteLater()
+
+    def motion(self,flag):
+        self.catalog.set("reduced",flag)
+        self.viewer.motion=not flag
+
+    def about(self):
+        QMessageBox.about(self,"About Silvercellar",
+            f"Silvercellar {__version__}   ·   Offline film darkroom\n\n"
+            "Built with spektrafilm by Andrea Volpato. Silvercellar adapts its profiles and scanning transforms under CC BY-SA 4.0.\n"
+            "https://github.com/andreavolpato/spektrafilm\n\n"
+            "Code under GPLv3. Icons by Lucide. Sample photography from Poly Haven (CC0).\n\n"
+            "Film simulations estimate spectra and development from RGB. Night and Chrome are creative variants.")
+
+    def help(self):
+        QMessageBox.information(self,"Keyboard shortcuts",
+            "Open photo    Ctrl+O          Folder    Ctrl+Shift+O\nPaste    Ctrl+V          New copy    Ctrl+D\n"
+            "Export    Ctrl+E          Queue    Ctrl+J\nUndo    Ctrl+Z          Redo    Ctrl+Y\n\n"
+            "Select film    1–6          Previous / next    ← / →\nOriginal    Hold Space          Split    B\n"
+            "Negative    N          Crop grid    G\nMicroscope    M          Adjustments    Tab\n"
+            "Zoom    Scroll or + / −          Fit    0\nPan    Drag          Darkroom    Esc\n\n"
+            "Double-click a slider to reset it. Click the microscope overview to move around the frame.")
+
+    def shortcuts(self):
+        actions={"Ctrl+O":self.open_files,"Ctrl+Shift+O":self.open_folder,"Ctrl+V":self.paste,
+                 "Ctrl+D":self.duplicate,"Ctrl+E":self.export_dialog,"Ctrl+J":self.show_jobs,
+                 "Ctrl+Z":lambda:self.history(-1),"Ctrl+Y":lambda:self.history(1),
+                 "Ctrl+Shift+Z":lambda:self.history(1),"F1":self.help,"M":self.scope_mode,
+                 "G":self.grid.click,"B":self.split.click,"N":self.negative.click,
+                 "Esc":lambda:self.switch(0),"0":self.viewer.reset,
+                 "+":self.plus.click,"=":self.plus.click,"-":self.minus.click}
+        for i in range(6):
+            actions[str(i+1)]=lambda i=i:self.rail.apply(stock=i)
+        for key,fn in actions.items():
+            sh=QShortcut(QKeySequence(key),self)
+            sh.activated.connect(fn)
+
+    def eventFilter(self,obj,e):
+        if e.type()==QEvent.WindowDeactivate and obj is self:
+            self.viewer.original_held=False
+            self.viewer.update()
+        if e.type() in (QEvent.KeyPress,QEvent.KeyRelease) and QApplication.activeWindow() is self and not QApplication.activePopupWidget():
+            if e.key()==Qt.Key_Space and self.mode==0:
+                if not e.isAutoRepeat():
+                    self.viewer.original_held=e.type()==QEvent.KeyPress
+                    self.viewer.update()
+                return True
+            if e.type()==QEvent.KeyPress:
+                if e.key()==Qt.Key_Tab:
+                    self.panel.click()
+                    return True
+                if e.key() in (Qt.Key_Left,Qt.Key_Right) and not self.rail.isAncestorOf(self.focusWidget()):
+                    self.roll.setCurrentRow(max(0,min(self.roll.count()-1,self.roll.currentRow()+(1 if e.key()==Qt.Key_Right else -1))))
+                    return True
+        return super().eventFilter(obj,e)
+
+    def resizeEvent(self,e):
+        super().resizeEvent(e)
+        self.folder.setVisible(self.width()>1110)
+        for i,b in enumerate(self.nav.buttons):
+            b.setIconSize(QSize(16,16) if self.width()>1110 else QSize(0,0))
+        if self.mode==3:
+            self.debounce.start(180)
+
+    def closeEvent(self,e):
+        self.closed=True
+        self.commit()
+        self.debounce.stop()
+        self.viewport_timer.stop()
+        QApplication.instance().removeEventFilter(self)
+        self.queue.shutdown()
+        self.render.close()
+        self.thumbnails.close()
+        self.catalog.db.close()
+        super().closeEvent(e)

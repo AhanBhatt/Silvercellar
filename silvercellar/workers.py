@@ -1,0 +1,151 @@
+"""Render work stays off Qt's event thread. Use an independent lane for exports."""
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+import threading
+import time
+import traceback
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
+from .catalog import atomic_output, destination
+from .model import Settings
+
+class Interrupted(Exception):
+    pass
+
+def bitmap(rgb):
+    from . import imaging
+    data = imaging.display(rgb, monitor=True)
+    h, w = data.shape[:2]
+    return QImage(data.data, w, h, data.strides[0], QImage.Format.Format_RGB888).copy()
+
+class Lane(QObject):
+    """One running task and at most one latest preview request."""
+    reply = Signal(object)
+    def __init__(self, callback, name):
+        super().__init__()
+        self.pool = ThreadPoolExecutor(1, thread_name_prefix=name)
+        self.reply.connect(callback)
+        self.event = threading.Event()
+        self.ticket = 0
+        self.future = None
+
+    def stop(self):
+        self.event.set()
+        self.ticket += 1
+        if self.future:
+            self.future.cancel()
+
+    def submit(self, fn, *args, latest=True):
+        if latest:
+            self.stop()
+        ticket = self.ticket
+        event = self.event = threading.Event()
+        def emit(topic, data):
+            if not event.is_set():
+                self.reply.emit((ticket, topic, data))
+        def run():
+            try:
+                fn(emit, event, *args)
+            except Interrupted:
+                pass
+            except Exception as exc:
+                traceback.print_exc()
+                emit('error', str(exc) or type(exc).__name__)
+        self.future = self.pool.submit(run)
+        return self.future
+
+    def close(self):
+        self.stop()
+        self.pool.shutdown(wait=True, cancel_futures=True)
+
+class Developer:
+    def __init__(self):
+        self.key = self.source = self.ev = None
+        self.preview_key = self.preview = self.before = None
+
+    def process(self, emit, stop, path, settings, mode, size, region=None, layer=-1):
+        from . import engine, imaging
+        def check(*_):
+            if stop.is_set():
+                raise Interrupted()
+        key = (path, Path(path).stat().st_mtime_ns)
+        if key != self.key:
+            self.source = self.key = None
+            self.preview_key = self.preview = self.before = None
+            self.source = imaging.read(Path(path))
+            self.ev = engine.meter(self.source)
+            self.key = key
+        check()
+        source = self.source
+        crop = engine.crop(source, settings)
+        h, w = crop.shape[:2]
+        emit('meta', (w, h, engine.pitch(source, settings), self.ev, engine.device()))
+        if mode in (0, 1, 2, 6):
+            cache_key = (key, settings.format, size)
+            if self.preview_key != cache_key:
+                self.preview = imaging.resize(crop, size)
+                self.before = bitmap(self.preview)
+                self.preview_key = cache_key
+            source = self.preview
+        def render(s, **kw):
+            check()
+            return engine.render(source, s, meter_ev=self.ev, progress=check, **kw)
+        if mode == 0:
+            # Both sides of a comparison share one transform. Even the original is monitor managed.
+            emit('original', self.before)
+            check()
+            neg, pos = render(settings, max_size=size, negative='both')
+            emit('negative', bitmap(neg))
+            emit('positive', bitmap(pos))
+        elif mode in (1, 2):
+            for i in range(6 if mode == 1 else 5):
+                s = replace(settings, stock=i) if mode == 1 else replace(settings, exposure=i-2)
+                emit('tile', (i, bitmap(render(s, max_size=size))))
+            emit('ready', None)
+        elif mode == 4:
+            emit('scope', (region, bitmap(render(settings, region=region, layer=layer))))
+        elif mode == 5:
+            emit('detail', (region, bitmap(render(settings, region=region))))
+        elif mode == 6:
+            emit('overview', bitmap(render(settings, max_size=340)))
+
+def thumbnail(emit, stop, key, path, edits):
+    from . import imaging, engine
+    try:
+        image = imaging.read(Path(path), max_side=540)
+        emit('thumb', (key, None, bitmap(image)))
+        if not stop.is_set():
+            enhanced = engine.render(image, Settings.load(edits), max_size=440)
+            emit('thumb', (key, edits, bitmap(enhanced)))
+    except Exception as err:
+        emit('badthumb', (key, str(err)))
+
+def export_job(emit, stop, job, control):
+    from . import imaging, engine
+    started = time.monotonic()
+    def progress(done):
+        if stop.is_set():
+            raise Interrupted()
+        if control.is_set():
+            raise Interrupted()
+        elapsed = time.monotonic() - started
+        emit('progress', (done, int(min(86400, elapsed*(1-done)/max(done,.001)))))
+    try:
+        path = Path(job['path'])
+        kind = job['kind']
+        progress(0)
+        output = None
+        if kind != 'original':
+            image = imaging.read(path)
+            progress(.08)
+            output = engine.render(image, Settings.load(job['edits']), meter_ev=engine.meter(image),
+                                   progress=lambda fraction: progress(.08 + .82*fraction))
+            del image
+        progress(.92)
+        with atomic_output(destination(job)) as (temp, result):
+            imaging.write(temp, output, kind, source=path, strip_gps=bool(job['strip']))
+            progress(.99)
+        emit('done', str(result[0]))
+    except Interrupted:
+        emit('halted', None)
