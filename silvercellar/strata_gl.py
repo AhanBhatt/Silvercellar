@@ -74,10 +74,16 @@ class _Frames(QObject):
 
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Hide:
-            self.stop.set()
-            self.image = self.completed = None
+            self.invalidate()
             self.poll.stop()
         return False
+
+    def invalidate(self):
+        # A worker can already have returned an image when the UI switches
+        # records. The completion callback also checks this cancellation flag.
+        self.stop.set()
+        self.image = self.completed = None
+        self.fresh = False
 
     def key(self):
         w = self.parent()
@@ -157,12 +163,21 @@ class _Viewport:
             particles = _EMPTY
         if particles.ndim != 1 or particles.dtype != GRAIN:
             raise ValueError("Strata requires a vector of emulsion.GRAIN records")
+        old = self.scene
         self.scene = _Scene(np.ascontiguousarray(particles), np.array(center, float),
                             np.array(rotation, float), float(pitch), _MODES[mode],
                             bool(scientific), 0. if mono else float(separation),
                             tuple(clip), int(layer), int(selected), bool(mono),
                             section_um * .5, scientific if precursors is None else precursors,
                             float(cell))
+        if self.frames is not None:
+            # Pan and orbit may still display intermediate poses. An obsolete
+            # set of sites, clip interval, layer or material must never reappear.
+            if (old.grains is not self.scene.grains or
+                    any(getattr(old, key) != getattr(self.scene, key) for key in
+                        ("mode", "scientific", "layer", "mono", "halide", "clip",
+                         "slab", "selected", "cell"))):
+                self.frames.invalidate()
         self.revision += 1
         self.update()
 

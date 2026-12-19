@@ -335,3 +335,53 @@ def test_light_integrates_the_part_of_a_cloud_inside_the_prism(surface):
     mass = .75*4.*(u-u**3/3.+2./3.)
     green = 255.*(1.055*2.**(-mass/2.4)-.055)
     np.testing.assert_allclose(pixel(surface), [255, green, 255], atol=2.)
+
+
+def test_fallback_discards_a_late_frame_from_a_hidden_layer(app, monkeypatch):
+    from threading import Event
+    from time import monotonic, sleep
+    from silvercellar import strata_gl_cpu
+
+    monkeypatch.setenv("SILVERCELLAR_STRATA", "cpu")
+    original = strata_gl_cpu.raster
+    started, resume = Event(), Event()
+    painted = []
+
+    def delay(scene, width, height, **kwargs):
+        image = original(scene, width, height, **kwargs)
+        if scene.layer == 1:
+            started.set()
+            assert resume.wait(4.)
+        return image
+
+    def until(check):
+        end = monotonic()+4.
+        while monotonic()<end:
+            app.processEvents()
+            if check():
+                return
+            sleep(.005)
+        pytest.fail("Timed out waiting for layer change")
+
+    monkeypatch.setattr(strata_gl_cpu, "raster", delay)
+    w = create_surface()
+    w.setAttribute(Qt.WA_DontShowOnScreen)
+    w.resize(48, 48)
+    w.painted.connect(lambda: painted.append(w.frames.completed))
+    g = grains()
+    try:
+        w.present(g, CENTER, np.eye(3), .05, layer=1)
+        w.show()
+        until(started.is_set)
+        w.present(g, CENTER, np.eye(3), .05, layer=2)
+        app.processEvents()
+        resume.set()
+        until(lambda: painted and painted[-1][0] == w.revision)
+        assert all(frame[0] == w.revision for frame in painted)
+        assert w.pick(24, 24) == -1
+        assert pixel(w).max() < 32
+    finally:
+        resume.set()
+        w.close()
+        w.deleteLater()
+        app.processEvents()
