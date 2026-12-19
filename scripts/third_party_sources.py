@@ -38,8 +38,10 @@ See silvercellar/data/profiles/CHANGELOG.txt and the unchanged profile
 license in the upstream source. Silvercellar builds its runtime tables
 with scripts/bake_engine.py in the application source distribution.
 Additional stocks use MIT-licensed data from Jan Lohse's Spectral Film
-LUT. The upstream snapshot, changelog, attributions and SHA-256 manifest
-are included. The manufacturer measurement references are linked in
+LUT. The upstream snapshot, changelog, attributions, alternate enlarger
+notice and SHA-256 manifest are included. See scripts/print_stocks.py in
+the application checkout for the additional paper projections.
+The manufacturer measurement references are linked in
 scripts/stock_sources.json. The unchanged U2NetP ONNX model and its
 Apache 2.0 notice are included separately.
 
@@ -161,6 +163,7 @@ def prepare(offline):
                  ROOT / "runtime.lock", ROOT / "requirements.lock",
                  ROOT / "ofx/include/LICENSE.md", ROOT / "scripts/stock_sources.json",
                  ROOT / "docs/STOCKS.md", ROOT / "silvercellar/data/licenses/IntelIPP.rtf",
+                 ROOT / "silvercellar/data/enlarger/NOTICE.txt",
                  ROOT / "silvercellar/data/profiles/CHANGELOG.txt",
                  ROOT / "silvercellar/data/profiles/STOCKS_CHANGELOG.txt",
                  *sorted((ROOT / "silvercellar/data/licenses").glob("*.txt"))]:
