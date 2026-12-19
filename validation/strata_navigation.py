@@ -7,7 +7,6 @@ import argparse
 from hashlib import sha256
 import json
 import math
-import os
 from pathlib import Path
 import platform
 import tempfile
@@ -39,7 +38,7 @@ def source_digest():
     return {p.name:sha256(p.read_bytes().replace(b"\r\n",b"\n")).hexdigest() for p in names}
 
 
-def measure(qt,w,frames):
+def measure(qt,w,frames,target=None):
     w.viewer.motion = False
     w.resize(1440,924)
     w.show()
@@ -54,12 +53,23 @@ def measure(qt,w,frames):
     wait(qt,lambda:p.batch is not None and p.surface.isVisible() and not p.pending)
     qt.processEvents()
     first = 1000*(time.perf_counter()-start)
+    if target:
+        dpr = p.devicePixelRatioF()
+        w.setFixedSize(w.width()+round(target[0]/dpr)-p.width(),
+                 w.height()+round(target[1]/dpr)-p.height())
+        QTest.qWait(200)
+        wait(qt,lambda:not p.pending)
     gl = hasattr(p.surface,"frameSwapped")
+    # Exclude this synchronous readback from the timed event loop.
+    physical = p.surface.capture().size().toTuple()
+    if target and tuple(target)!=physical:
+        raise ValueError(f"Requested {target}, got {physical}")
     result = dict(os=platform.platform(), qt=qVersion(), backend=p.surface.backend,
         frame=Path(w.path).name, recipe=json.loads(w.settings.dump()),
         input_sha256=sha256(Path(w.path).read_bytes()).hexdigest(),
         initial_batch_ms=round(first,2), display_ratio=w.devicePixelRatioF(),
         viewport=[p.width(),p.height()], window=[w.width(),w.height()],
+        framebuffer_pixels=physical,screen_logical=list(w.screen().size().toTuple()),
         source_sha256=source_digest(), frames_per_trial=frames, trials=[])
     swaps = []
     painted = []
@@ -118,13 +128,15 @@ def measure(qt,w,frames):
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--frames",type=int,default=180)
+    args.add_argument("--pixels",type=int,nargs=2,metavar=("W","H"),
+                      help="Resize the window for this physical viewport. May extend off screen.")
     args.add_argument("--output",type=Path,default=Path("validation/strata-navigation.json"))
     options = args.parse_args()
     qt = app()
     with tempfile.TemporaryDirectory() as temp, Memory() as memory:
         w = Window(Path(temp),[DEMOS[0]])
         try:
-            result = measure(qt,w,options.frames)
+            result = measure(qt,w,options.frames,options.pixels)
         finally:
             w.close()
             qt.processEvents()

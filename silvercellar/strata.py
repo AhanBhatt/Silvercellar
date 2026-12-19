@@ -89,6 +89,7 @@ class Strata(QWidget):
         if "key" in self.saved:
             self.bookmarks.setdefault(str(self.saved["key"]),self.saved)
         self.active = 0
+        self.sample = None
         self.comparing = False
         self.scientific = False
         self.layer = -1
@@ -252,6 +253,7 @@ class Strata(QWidget):
             self.reference(self.other)
         else:
             self.panes[1].clear()
+            self.update_pair()
         self.resized()
 
     def reference(self,s):
@@ -263,6 +265,7 @@ class Strata(QWidget):
         self.other = replace(s,seed=f.settings.seed,format=f.settings.format)
         self.recipes[1].load(self.other)
         self.panes[1].bind(f.image,self.other,f.meter_ev)
+        self.update_pair()
         self.refresh()
 
     def set_mode(self,i):
@@ -435,9 +438,27 @@ class Strata(QWidget):
         for key in self.tracks:
             self.show_cut(key)
 
+    def update_pair(self):
+        if self.sample is None or self.reading.isHidden():
+            return
+        index,pixel,text = self.sample
+        if self.active!=index:
+            return
+        self.reading.setText(text)
+        if self.comparing and self.panes[1-index].field is not None:
+            self.panes[1-index].compare_pixel(pixel)
+
+    def receive_pair(self,pane,pixel,rgb):
+        if not self.comparing or self.reading.isHidden() or self.sample is None:
+            return
+        index,expected,text = self.sample
+        if self.active==index and pane.index!=index and pixel==expected:
+            self.reading.setText(text+"\n"+"AB"[pane.index]+" RGB  "+"  ".join(f"{v:.4f}" for v in rgb))
+
     def measure(self,pane,info,ray):
         if pane.index!=self.active:
             return
+        self.sample = None
         if not ray:
             self.reading.hide()
             return
@@ -461,7 +482,7 @@ class Strata(QWidget):
             lines.append("D   "+"  ".join(f"{v:.3f}" for v in ray["density"]))
         lines.append("T/base  "+" ".join(f"{v:.1%}" for v in ray["transmission"]))
         if "positive" in ray:
-            lines.append("RGB  "+"  ".join(f"{v:.4f}" for v in ray["positive"]))
+            lines.append(head+" RGB  "+"  ".join(f"{v:.4f}" for v in ray["positive"]))
         self.reading.setText("\n".join(lines))
         tip = ("Full axes in µm. D is the central density contribution. ΔD/px is the signed grain increment over the source pixel.\n"
                "T/base is RGB transmission relative to the film base, along the film normal before display cuts.\n"
@@ -474,5 +495,8 @@ class Strata(QWidget):
                     "\nΔD (RGB)  "+"  ".join(f"{d:+.6f}" for d in info["pixel_delta_rgb"]))
         self.reading.setToolTip(tip)
         self.reading.show()
+        if info:
+            self.sample = pane.index,(info["pixel_x"],info["pixel_y"]),self.reading.text()
+            self.update_pair()
         self.scroller.ensureWidgetVisible(self.reading)
 

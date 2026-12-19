@@ -41,6 +41,13 @@ def _probe(emit, stop, field, row, x, y, pixel=None):
         emit("probe", (info, field.ray(x, y,views=info is not None)))
 
 
+def _companion(emit, stop, field, pixel):
+    # A stock can change the spacing of sites but the export grid is shared.
+    x,y = ((v+.5)*field.pitch for v in pixel)
+    if not stop.is_set():
+        emit("companion", (pixel,field.ray(x,y)["positive"]))
+
+
 def _reprobe(emit, stop, field, address, x, y):
     # Refresh the same site after an exposure / development edit. This also
     # works while a selected address lies outside the current tile batch.
@@ -194,18 +201,19 @@ class Overlay(QWidget):
             tw = p.fontMetrics().horizontalAdvance(text)+24
             plate(w-tw-16,h-50,tw,34)
             line(w-tw-4,h-29,text,TEXT,12,True)
-        if v.flat and v.selection is not None:
+        selection = v.scope.panes[v.scope.active].selection
+        if v.flat and selection is not None:
             # The picked site's physical position survives photo / volume switching.
             p.setPen(QPen(QColor(GOLD),1.5))
             p.setBrush(Qt.NoBrush)
             origin = v.frame_rect().topLeft()
-            center = origin+QPointF(*(v.selection/cam.pitch))
+            center = origin+QPointF(*(selection/cam.pitch))
             p.drawEllipse(center,8,8)
             step = f.pitch/cam.pitch
             if step>=10:
                 # The square is the source-pixel aperture. The ring marks
                 # the physical location of the selected grain within it.
-                i,j = np.floor(v.selection/f.pitch)
+                i,j = np.floor(selection/f.pitch)
                 p.setPen(QPen(QColor("#c0ffcc89"),1,Qt.DashLine))
                 p.drawRect(QRectF(origin.x()+i*step,origin.y()+j*step,step,step))
         if cam.mode=="light" and not v.flat:
@@ -256,7 +264,7 @@ class Pane(QWidget):
         self.setCursor(Qt.OpenHandCursor)
         self.setFocusPolicy(Qt.ClickFocus)
         self.field = self.surface = self.batch = self.job = None
-        self.detail = self.selection = self.selected_id = None
+        self.detail = self.selection = self.selected_id = self.ray_xy = None
         self.selected = -1
         self.overview = QImage()
         self.cache = TileCache()
@@ -315,7 +323,7 @@ class Pane(QWidget):
         self.overview = QImage()
         self.cache = TileCache()
         self.field = self.job = self.batch = self.requested = self.detail = None
-        self.selection = self.selected_id = None
+        self.selection = self.selected_id = self.ray_xy = None
         self.selected = -1
         self.pending = False
         self.issue = ""
@@ -333,6 +341,8 @@ class Pane(QWidget):
         if topic=="error":
             if lane is self.photo:
                 self.resolve_key = None
+            if lane is self.probe:
+                self.ray_xy = None
             if lane is self.tiles:
                 self.requested = None
             self.issue = payload
@@ -371,8 +381,14 @@ class Pane(QWidget):
                 self.selected = int(matches[0])
         self.present()
 
+    def compare_pixel(self,pixel):
+        self.probe.submit(_companion,self.field,pixel)
+
     def receive_probe(self,event):
         if self.accept(self.probe,event):
+            if event[1]=="companion":
+                self.scope.receive_pair(self,*event[2])
+                return
             info,ray = event[2]
             if info is not None or (self.scope.camera.mode=="light" and not self.flat
                                     and self.selection is None):
@@ -382,12 +398,15 @@ class Pane(QWidget):
         if self.field is None:
             return
         cam = self.scope.camera
+        if cam.mode!="light" or self.selection is not None or self.scope.active!=self.index:
+            self.ray_xy = None
         if self.flat:
+            self.ray_xy = None
             if cam.mode=="light" and self.scope.active==self.index and self.selection is None:
                 self.scope.reading.hide()
             if self.requested is not None:
                 self.pending = False
-                if self.selection is None:
+                if self.selection is None and self.index==self.scope.active:
                     self.probe.stop()
                 self.tiles.stop()
                 self.requested = None
@@ -419,9 +438,14 @@ class Pane(QWidget):
                     self.tiles.stop()
             self.present()
             if cam.mode=="light" and self.selection is None and self.scope.active==self.index:
-                self.probe.stop()
-                self.scope.reading.hide()
-                self.wakeup.start(85)
+                # The numeric ray is normal to the film. Orbiting changes
+                # the 3D projection but leaves this measurement unchanged.
+                xy = tuple(cam.xy)
+                if xy!=self.ray_xy:
+                    self.ray_xy = xy
+                    self.probe.stop()
+                    self.scope.reading.hide()
+                    self.wakeup.start(85)
 
     def present(self):
         if not self.flat and self.batch is not None:
@@ -468,6 +492,10 @@ class Pane(QWidget):
         return QRectF(self.width()/2-w*cam.xy[0],self.height()/2-h*cam.xy[1],w,h)
 
     def paintEvent(self, _):
+        # The volume surface fills this widget. Transparent HUD invalidation
+        # can also repaint its parent, so avoid resampling an occluded photo.
+        if self.surface is not None and self.surface.isVisible() and not self.flat:
+            return
         f = self.field
         p = QPainter(self)
         p.fillRect(self.rect(),QColor("#101113"))
@@ -550,11 +578,12 @@ class Pane(QWidget):
                  min(round(f.height/f.pitch)-1,math.floor((pos.y()-rect.y())/step)))
         self.selection = (np.array(pixel)+.5)*f.pitch
         self.probe.submit(_probe,f,None,*self.selection,pixel)
-        self.hud.update()
+        for pane in self.scope.panes:
+            pane.hud.update()
 
     def deselect(self):
         self.selected = -1
-        self.selection = self.selected_id = None
+        self.selection = self.selected_id = self.ray_xy = None
         self.probe.stop()
         self.present()
 

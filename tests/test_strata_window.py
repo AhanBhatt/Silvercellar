@@ -130,6 +130,14 @@ def test_picking_clipping_and_probe(workspace):
     w.modes.pick(3)
     wait(lambda:s.reading.isVisible() and "Center ray" in s.reading.text())
     assert p.surface.scene.mode==2 and tuple(p.surface.scene.clip)==(0.,18.)
+    ticket = p.probe.ticket
+    s.camera.orbit(14.,-5.)
+    s.refresh()
+    assert p.probe.ticket==ticket and s.reading.isVisible()
+    s.camera.pan(21.,0.,p.field)
+    s.refresh()
+    assert not s.reading.isVisible()
+    wait(lambda:s.reading.isVisible() and p.probe.ticket!=ticket)
     frame = p.surface.capture().convertToFormat(QImage.Format_RGBA8888)
     assert np.frombuffer(frame.constBits(),dtype=np.uint8).reshape(-1,4)[:,:3].std()>1.
     w.fit.click()
@@ -190,7 +198,12 @@ def test_selected_address_survives_development_and_compare(workspace):
     reading = s.reading.text()
     w.dual.click()
     wait(lambda:b.batch is not None and not b.pending)
-    assert s.reading.isVisible() and s.reading.text()==reading
+    wait(lambda:"B RGB" in s.reading.text())
+    assert s.reading.isVisible() and s.reading.text().startswith(reading)
+    previous_b = s.reading.text().split("B RGB")[-1]
+    s.recipes[1].knobs[0].setValue(-1.25)
+    wait(lambda:"B RGB" in s.reading.text() and s.reading.text().split("B RGB")[-1]!=previous_b)
+    assert s.reading.text().startswith(reading)
     s.recipes[0].knobs[0].setValue(.75)
     wait(lambda:p.field and p.field.settings.exposure==.75 and s.reading.isVisible() and not p.pending)
     assert p.selected_id==address and p.selected>=0
