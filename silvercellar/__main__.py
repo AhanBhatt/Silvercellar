@@ -20,6 +20,9 @@ def main():
         from silvercellar.ofx_bridge import serve
         return serve(sys.argv[2],int(sys.argv[3]))
     qt=app()
+    if len(sys.argv)>2 and sys.argv[1]=="--roundtrip":
+        from silvercellar.roundtrip import run
+        return run(qt,sys.argv[2:])
     if len(sys.argv)==3 and sys.argv[1]=="--self-test":
         from silvercellar.smoke import smoke
         return smoke(qt,Path(sys.argv[2]))

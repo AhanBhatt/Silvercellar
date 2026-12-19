@@ -144,6 +144,8 @@ def fingerprint():
         [
             source / "engine.py",
             source / "model.py",
+            *[source / name for name in ("stocks.py","scan.py","darkroom.py","optics.py","masks.py",
+                                         "opencl.py","opencl_kernels.py")],
             BASE.parent / "scripts/bake_engine.py",
             BASE / "datasheets.json",
             BASE / "digitize.py",

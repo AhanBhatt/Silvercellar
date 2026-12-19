@@ -46,4 +46,12 @@ def view(image, settings, pitch):
     if settings.calibration:
         from .advisor import apply_calibration
         image=apply_calibration(image,settings)
+    if settings.hdr_gain:
+        # Smoothly expand highlights above middle gray, preserving hue.
+        image=image.copy()
+        for i in range(0,len(image),128):
+            block=image[i:i+128]
+            y=block@np.float32([.2126,.7152,.0722])
+            a=np.clip((y-.18)/.82,0,1)
+            block*=np.exp2(settings.hdr_gain*a*a*(3-2*a))[...,None]
     return image

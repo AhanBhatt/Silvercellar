@@ -64,6 +64,8 @@ class Window(QMainWindow):
         self.queue.changed.connect(lambda text:self.jobs.setText(" "+text))
         self.shortcuts()
         self.restore(paths)
+        from .updates import setup_updates
+        setup_updates(self)
         QApplication.instance().installEventFilter(self)
 
     def create_ui(self):
@@ -147,6 +149,7 @@ class Window(QMainWindow):
         self.rail=Adjustments(self.catalog)
         self.rail.changed.connect(self.change)
         self.rail.history.connect(self.history)
+        self.rail.advanced.connect(self.studio)
         center.addWidget(self.rail)
         base.addLayout(center,1)
         tray=QWidget()
@@ -335,10 +338,6 @@ class Window(QMainWindow):
         m.addAction("Suggest developments…",lambda:self.advise("suggest"))
         m.addAction("Match reference…",lambda:self.advise("match"))
         m.addAction("Virtual rolls…",self.batch_roll)
-        m.addAction("Develop video…",self.video)
-        m.addAction("Calibrate film profile…",lambda:self.advise("profile"))
-        if self.settings.calibration:
-            m.addAction("Clear profile correction",lambda:self.change(replace(self.settings,calibration=())))
         m.addSeparator()
         m.addAction("New virtual copy",self.duplicate)
         m.addAction("Export…",self.export_dialog)
@@ -548,6 +547,13 @@ class Window(QMainWindow):
             self.show_jobs()
         dlg.deleteLater()
 
+    def studio(self,page=0):
+        from .studio import Studio
+        dlg=Studio(self,self.path,self.settings,page)
+        if dlg.exec():
+            self.change(dlg.settings)
+        dlg.deleteLater()
+
     def video(self):
         from .motion import MotionDialog
         dlg=MotionDialog(parent=self,settings=self.settings,path=None)
@@ -586,18 +592,27 @@ class Window(QMainWindow):
         m.addAction("Match reference…",lambda:self.advise("match"))
         m.addAction("Virtual rolls…",self.batch_roll)
         m.addAction("Develop video…",self.video)
+        m.addSeparator()
+        for i,title in enumerate(("Vintage optics…","Chemistry & film age…","Print, invert & scan…","Masks & scopes…")):
+            m.addAction(title,lambda p=i:self.studio(p))
         m.addAction("Calibrate film profile…",lambda:self.advise("profile"))
         if self.settings.calibration:
             m.addAction("Clear profile correction",lambda:self.change(replace(self.settings,calibration=())))
         m.addSeparator()
         m.addAction("New virtual copy\tCtrl+D",self.duplicate)
         m.addAction("Remove version…",self.remove_frame)
+        from .exchange import exchange
+        exchange_menu=m.addMenu("Exchange")
+        for operation,title in (("import","Load recipe…"),("save","Share recipe…"),("cube","Export 3D LUT…")):
+            exchange_menu.addAction(title,lambda k=operation:exchange(self,k))
         reduced=m.addAction("Reduce motion")
         reduced.setCheckable(True)
         reduced.setChecked(not self.viewer.motion)
         reduced.toggled.connect(self.motion)
         m.addSeparator()
         m.addAction("Keyboard shortcuts\tF1",self.help)
+        from .updates import check_updates
+        m.addAction("Updates and rollback…",lambda:check_updates(self))
         m.addAction("About Silvercellar",self.about)
         m.exec(self.cursor().pos())
         m.deleteLater()
@@ -673,5 +688,7 @@ class Window(QMainWindow):
         self.queue.shutdown()
         self.render.close()
         self.thumbnails.close()
+        from .updates import install_on_quit
+        install_on_quit(self)
         self.catalog.db.close()
         super().closeEvent(e)

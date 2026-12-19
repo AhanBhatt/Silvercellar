@@ -44,8 +44,13 @@ class _Geometry(C.Structure):
                 [(s,C.c_float) for s in ("fog","cross_process","bleach","print_blur")])
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _load(which):
+    if which == "opencl":
+        from . import opencl
+        if not opencl.available():
+            raise OSError("OpenCL renderer unavailable. " + opencl.diagnostic())
+        return opencl
     if which not in ("cpu", "cuda"):
         raise ValueError(f"Unknown renderer {which!r}")
     path = NATIVE / (which + ".dll")
@@ -65,11 +70,17 @@ def _load(which):
 @lru_cache(maxsize=1)
 def device():
     """Preferred native backend. Explicit backend requests never fall back."""
-    try:
-        _load("cuda")
-        return "cuda"
-    except OSError:
+    import os
+    preferred = os.environ.get("SILVERCELLAR_BACKEND", "auto").lower()
+    if preferred == "cpu":
         return "cpu"
+    for which in ((preferred,) if preferred in ("cuda", "opencl") else ("cuda", "opencl")):
+        try:
+            _load(which)
+            return which
+        except OSError:
+            continue
+    return "cpu"
 
 
 @lru_cache(maxsize=12)
@@ -188,6 +199,9 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         if settings.protect_skin and not stock.mono:
             from .masks import protect
             a=protect(extract(original),a,settings.protect_skin)
+        if any(len(m)>7 and m[7] for m in settings.masks):
+            from .masks import apply
+            a=apply(original,settings,out=a,extract=extract)
         if darkroom.after(settings):
             a=darkroom.print_view(a,settings,scale,x0,y0)
         return view(a,settings,scale)
@@ -205,6 +219,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         if progress: progress(1.)
         return (neg,pos) if negative=="both" else pos
     halo = 103. if settings.stock <= 1 else 65. if stock.native == 4 else 50.
+    halo = max(halo, float(p["scatter"][:6].max()))
     padding = (min(128, math.ceil(3 * halo / source_pitch)) +
                min(128, math.ceil(3 * float(p["scatter"][9]) / source_pitch)) +
                (min(128, math.ceil(13.2 * print_blur / source_pitch)) if settings.paper else 0) + 2)

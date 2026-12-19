@@ -22,7 +22,7 @@ RAW = {
     ".raf", ".raw", ".rw2", ".rwl", ".sr2", ".srf", ".srw", ".x3f",
 }
 HEIF = {".heic", ".heif", ".hif"}
-EXTENSIONS = RAW | HEIF | {".jpeg", ".jpg", ".jpe", ".jfif", ".png", ".tif", ".tiff"}
+EXTENSIONS = RAW | HEIF | {".jpeg", ".jpg", ".jpe", ".jfif", ".png", ".tif", ".tiff", ".exr", ".hdr"}
 
 SRGB = codecs.cms_profile("srgb")
 LINEAR = codecs.cms_profile("linearrgb")
@@ -268,6 +268,21 @@ def _raster(path: Path):
     try:
         spec = inp.spec()
         fmt = inp.format_name()
+        if fmt in {"openexr","hdr"}:
+            if not set("RGB").issubset(spec.channelnames):
+                raise DecodeError("Choose an HDR photograph with RGB channels")
+            data=inp.read_image(oiio.FLOAT)
+            if data is None: raise DecodeError(inp.geterror())
+            result=np.ascontiguousarray(data[..., [spec.channelnames.index(c) for c in "RGB"]])
+            chroma=spec.getattribute("chromaticities")
+            if chroma is not None and len(chroma)==8:
+                def matrix(xy):
+                    x,y=np.reshape(xy,(4,2)).T
+                    xyz=np.vstack((x/y,np.ones(4),(1-x-y)/y))
+                    return xyz[:,:3]*np.linalg.solve(xyz[:,:3],xyz[:,3])
+                transform=np.linalg.solve(matrix((*PRIMARIES[1],*D65)),matrix(chroma))
+                result=result@np.float32(transform.T)
+            return _orient(result,spec.get_int_attribute("Orientation",1))
         if fmt not in {"jpeg", "png", "tiff"}:
             raise DecodeError(f"Unexpected image type ({fmt})")
         if spec.get_int_attribute("tiff:subfiletype") & 1:
@@ -369,6 +384,18 @@ def write(path: Path, image: np.ndarray | None, kind: str, source: Path | None =
         if not source:
             raise ValueError("Missing original photo")
         shutil.copyfile(source, path)
+        return
+    if kind=="exr" and image is not None:
+        h,w=image.shape[:2]
+        spec=oiio.ImageSpec(w,h,3,oiio.FLOAT)
+        spec.attribute("chromaticities",oiio.TypeDesc("float[8]"),(*PRIMARIES[1],*D65))
+        spec.attribute("compression","zip")
+        out=oiio.ImageOutput.create("output.exr")
+        if not out or not out.open(str(path),spec): raise OSError("Could not open EXR")
+        try:
+            if not out.write_image(np.ascontiguousarray(image,'f')): raise OSError(out.geterror())
+        finally:
+            if not out.close(): raise OSError(out.geterror())
         return
     formats = {"jpeg": ("jpg", oiio.UINT8), "png": ("png", oiio.UINT16),
                "tiff16": ("tif", oiio.UINT16), "tiff32": ("tif", oiio.FLOAT)}

@@ -23,6 +23,11 @@ class ExportDialog(QDialog):
                      [f for f in db.frames() if Path(f['path']).parent!=DATA/"demos"],db.frames()]
         for name,group in zip(["Current version","All versions of this photo","All imports (exclude demos)","Entire roll"],self.groups):
             self.scope.addItem(f"{name}    ·    {len(group)}")
+        for name,keys in db.get("rolls",{}).items():
+            indices=set(keys)
+            members=[row for row in self.groups[3] if row["id"] in indices]
+            self.groups.append(members)
+            self.scope.addItem(f"Roll   ·   {name}   ({len(members)})")
         layout.addWidget(self.scope)
         layout.addWidget(label("FILE TYPE","kicker"))
         self.kind=QComboBox()
@@ -59,8 +64,9 @@ class ExportDialog(QDialog):
 
     def update_note(self):
         self.code=list(FORMATS)[self.kind.currentIndex()]
-        self.strip.setVisible(self.code!="original")
+        self.strip.setVisible(self.code not in ("original","exr"))
         self.note.setText(("Exact copies include all original metadata, including GPS." if self.code=="original"
+                           else "Scene-linear float RGB with sRGB primaries and no GPS." if self.code=="exr"
                            else "Full resolution at the selected crop. Color profile embedded.")+
                           " Existing files are always preserved.")
 

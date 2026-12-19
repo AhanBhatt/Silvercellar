@@ -23,6 +23,7 @@ PARAMS = [
 class Adjustments(QScrollArea):
     changed=Signal(object,bool)
     history=Signal(int)
+    advanced=Signal(int)
     def __init__(self,catalog):
         super().__init__()
         self.catalog=catalog
@@ -57,7 +58,7 @@ class Adjustments(QScrollArea):
                 self.body.addWidget(label({0:"EXPOSURE",2:"DEVELOPMENT",5:"SCAN & PRINT"}[i],"kicker"))
             if i==5:
                 self.paper=Segments(["Negative scan","Paper print"])
-                self.paper.selected.connect(lambda i:self.apply(paper=bool(i)))
+                self.paper.selected.connect(lambda i:self.apply(paper=bool(i),print_mode="Standard"))
                 self.body.addWidget(self.paper)
             group=box(vertical=True,gap=1)
             row=box()
@@ -79,6 +80,12 @@ class Adjustments(QScrollArea):
         end.addWidget(button("Recipes","bookmark",self.recipes,style="rim"),1)
         end.addWidget(button("Save","bookmark-plus",self.save,style="rim"),1)
         self.body.addLayout(end)
+        tools=box()
+        for name,i in (("Optics",0),("Process",1),("Print",2),("Local",3)):
+            b=button(name,action=lambda k=i:self.advanced.emit(k),style="choice")
+            b.setStyleSheet("padding: 4px 2px")
+            tools.addWidget(b,1)
+        self.body.addLayout(tools)
         self.body.addStretch()
         self.load(self.active)
 
@@ -101,7 +108,7 @@ class Adjustments(QScrollArea):
         i={"35mm":0,"6x6":1}.get(s.format,2)
         self.gate.buttons[2].setText("More" if i<2 else s.format)
         self.gate.select(i)
-        self.paper.select(int(s.paper))
+        self.paper.select(int(s.paper if s.print_mode=="Standard" else s.print_mode!="Slide projection"))
         for key,_,_,_,fmt,_ in PARAMS:
             t=self.tracks[key]
             t.blockSignals(True)

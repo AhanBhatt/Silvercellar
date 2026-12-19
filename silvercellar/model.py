@@ -10,7 +10,7 @@ GATES = {"8mm": (4.8,3.5), "16mm": (10.26,7.49), "35mm": (36.,24.),
          "645": (56.,41.5), "6x6": (56.,56.), "6x7": (69.,56.),
          "4x5": (120.,95.), "8x10": (245.,195.)}
 SCANNERS = ("Neutral","Noritsu","Frontier","Coolscan","V850","Drum","DSLR")
-FORMATS = {"jpeg": "JPEG   ·   sRGB", "png": "PNG   ·   sRGB", "tiff16": "16-bit TIFF   ·   sRGB", "tiff32": "32-bit float TIFF   ·   Linear", "original": "Original   ·   Exact copy"}
+FORMATS = {"jpeg": "JPEG   ·   sRGB", "png": "PNG   ·   sRGB", "tiff16": "16-bit TIFF   ·   sRGB", "tiff32": "32-bit float TIFF   ·   Linear", "original": "Original   ·   Exact copy", "exr":"OpenEXR   ·   32-bit linear HDR"}
 
 @dataclass(frozen=True, slots=True)
 class Settings:
@@ -67,6 +67,7 @@ class Settings:
     texture: float = 0.
     hdr_ev: float = 0.
     highlights: float = 0.
+    hdr_gain: float = 0.
 
     def dump(self):
         return json.dumps(asdict(self), sort_keys=True)

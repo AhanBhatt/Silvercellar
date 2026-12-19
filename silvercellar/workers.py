@@ -31,7 +31,7 @@ def original_region(source, region, pitch, check):
 
     x0, x1, ax = axis(cx, w, source.shape[1])
     y0, y1, ay = axis(cy, h, source.shape[0])
-    output = np.empty((h, w, 3), np.float32)
+    output = np.empty((h, w, source.shape[2]), np.float32)
     for start in range(0, h, 64):
         check()
         rows = slice(start, start+64)

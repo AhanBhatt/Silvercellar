@@ -15,3 +15,4 @@ setuptools==84.2.1
 shiboken6==6.12.1
 opencv-python-headless==5.1.0.95
 av==19.1.0
+tifffile==2026.12.12

@@ -54,7 +54,7 @@ def skin(source):
 
 
 def weight(source,mask):
-    kind,points,radius,feather,ev,saturation,reverse=mask
+    kind,points,radius,feather,ev,saturation,reverse=mask[:7]
     h,w=source.shape[:2]
     if kind in ('Subject','Sky','Skin'):
         result={'Subject':subject,'Sky':sky,'Skin':skin}[kind](source)
@@ -85,12 +85,15 @@ def weight(source,mask):
     return 1-result if reverse else result
 
 
-def apply(src,s):
-    result=src.copy()
+def apply(src,s,*,out=None,extract=lambda a:a):
+    result=src.copy() if out is None else out
     protect=skin(src)*s.protect_skin if s.protect_skin else None
     for mask in s.masks:
+        if bool(len(mask)>7 and mask[7]) != (out is not None):
+            continue
         alpha=weight(src,mask)
         if protect is not None: alpha*=1-protect
+        alpha=extract(alpha[...,None])[...,0]
         ev,sat=mask[4:6]
         for row in range(0,len(result),128):
             block=result[row:row+128]
