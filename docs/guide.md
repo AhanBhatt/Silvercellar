@@ -4,7 +4,7 @@
 
 ## Develop your first photograph
 
-On Windows 11 x64, check the download’s SHA-256 against the trusted release record. Run **Silvercellar-2.1.0-Setup-x64.exe** for your account, or extract the entire portable ZIP and open **Silvercellar.exe**. Keep the adjacent `_internal` folder. Both editions work offline and include the renderer. Silvercellar tries CUDA, then [OpenCL](OPENCL.md), then the CPU.
+On Windows 11 x64, check the download’s SHA-256 against the trusted release record. Run **Silvercellar-2.1.1-Setup-x64.exe** for your account, or extract the entire portable ZIP and open **Silvercellar.exe**. Keep the adjacent `_internal` folder. Both editions work offline and include the renderer. Silvercellar tries CUDA, then [OpenCL](OPENCL.md), then the CPU.
 
 1. Drop a photograph into the window, click **Open** or paste from the clipboard. To try the darkroom first, choose a sample in the bottom strip. You can restore the samples through **Silvercellar → Open sample photographs**.
 2. Click the canister under **Film stock** on the right and choose a film. A new frame starts on **Night 640T**. Development happens automatically.
@@ -43,7 +43,7 @@ Use the wheel to zoom, drag to pan and double-click to switch between detail and
 
 ![Microscope showing film grain, the locator and a physical scale](gallery/microscope.png)
 
-Open [Strata](STRATA.md) with **M**. Use **Photo** to choose a detail, then switch to **Grains**. Drag to orbit and Shift-drag to pan. Click a visible site to inspect it. **Cross-section** slices the coating and **Light transport** shows how much light developed sites remove. **Compare** links two developments at the same position. Use **0** for the whole frame and **R** to reset the camera at the current location.
+Open [Strata](STRATA.md) with **M**. Use **Photo** to choose a detail, then switch to **Grains**. Drag to orbit and Shift-drag to pan. Click a visible site to inspect it. Press **1:1** in the inspector to see its source pixel at display resolution. Press it again to return. **Cross-section** slices the coating and **Light transport** shows how much light developed sites remove. **Compare** links two developments at the same position. Use **0** for the whole frame and **R** to reset the camera at the current location.
 
 ## Keep an alternative
 

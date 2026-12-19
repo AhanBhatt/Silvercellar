@@ -1,5 +1,11 @@
 # Change history
 
+## 2.1.1 · From grain to pixel
+
+[Release notes](RELEASE-2.1.1.md) · [Changes since 2.1.0](https://github.com/AhanBhatt/Silvercellar/compare/v2.1.0...v2.1.1)
+
+Strata links selected grains to the export grid with **1:1**, compares the same pixel across two developments and remembers the last 32 frame positions. This update corrects scanner crop boundaries, grain placement at sheet-film scales, fractional display rounding and clipping at grazing angles. The 3D view skips work on the hidden photograph. New measurements cover slide granularity, seven scanner exports and a 4K framebuffer.
+
 ## 2.1 · Strata
 
 [Release notes](RELEASE-2.1.0.md) · [Changes from 2.0.0](https://github.com/AhanBhatt/Silvercellar/compare/v2.0.0...v2.1.0)

@@ -35,12 +35,24 @@ Open a photograph in Silvercellar, choose a film and press **M**. Strata opens o
 | Pan in 3D | Shift-drag, right drag or middle drag |
 | Orbit and roll | Drag or Alt-drag |
 | Select a site | Click a visible grain |
+| Inspect a source pixel | Click in Photo |
+| Toggle the export grid at native display scale | 1:1 above the navigator |
 | Restore orbit, cuts and magnification here | R or the circular arrow |
 | Edit A with the ordinary adjustments | Tab |
 
 The navigator outlines the projected footprint of the camera in A. When the footprint is smaller than the reticle, the reticle marks its location. The scale bar reports film distance per logical screen pixel. Magnification uses the display's logical DPI. For measurements use the bar and the film coordinates, as physical display size varies. The film origin is the upper left of the cropped source. Depth increases toward the support.
 
 At wide angles of view Strata shows an integrated image. Scroll in until individual sites resolve. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
+
+## Find a grain on the print
+
+[![A dye cloud located on the export grid](gallery/strata-pixel.png)](gallery/strata-pixel.png)
+
+Choose a grain, then press **1:1**. Each source pixel now occupies one physical display pixel, even at 125% or 150% Windows scaling. Wait for **1:1 · export pixels**. Strata aligns the image origin to the display grid while keeping the underlying camera target. Press **1:1** again to return to your previous scale and view. Panning moves the target. Using the wheel leaves 1:1.
+
+In **Photo**, click anywhere on the image to read a pixel. Coordinates start at (0, 0) in the top-left corner. At high magnification, the dashed square outlines the source pixel and the ring marks the selection. **RGB** shows the linear developed value before display conversion, rounded to four decimals. The display image itself includes the monitor transform. Select **All** for a print. An isolated layer displays record transmission while the inspector still reports the full result.
+
+Adjust EV or Push to see the same site's new development state. The position stays fixed while the material can change. Changing the seed, stock or film gate clears a grain selection.
 
 ## From exposure to a pixel
 
@@ -79,11 +91,15 @@ The chart samples a 48 µm line through the simulated emulsion along the film pl
 
 A edits the current catalog version. Undo and redo work as in the darkroom. B is a session-only comparison. Its bookmark menu can copy A or load a saved recipe. The comparison locks film format and seed to A. Exposure, development and stock can differ. The depth window is proportional to coating thickness across the two stocks. Slider distances refer to A. Export always uses the catalog version A. To retain an alternative, create a new copy in the darkroom and apply the recipe there.
 
+[![Linear RGB values for a single pixel in both developments](gallery/strata-paired.png)](gallery/strata-paired.png)
+
+Try **1:1** and click the stonework beside a lamp. A ring marks the location in both panes. The inspector gives you the linear RGB of A and B at the same export pixel. Changing either recipe refreshes the reading. Different stocks can have different site spacing, so a grain address in A need not exist in B.
+
 [View the finished prints](gallery/strata-prints.png) · [Inspect before-fix markers](gallery/strata-scientific.png)
 
 ## Reproducibility and limits
 
-The catalog saves the most recent inspected frame's camera target, pitch, mode and orientations. Reopening the frame reconstructs the field from the original pixels, recipe and seed. No particle cloud is stored. Grain strength zero leaves site addresses available with zero density contribution. Inverted scans have unknown physical grains, so the viewer shows the scan without inventing an emulsion.
+The catalog remembers camera target, pitch, mode and orientations for up to 32 recently inspected frames. It can also read the single saved position from version 2.1.0. Reopening the frame reconstructs the field from the original pixels, recipe and seed. No particle cloud is stored. Grain strength zero leaves site addresses available with zero density contribution. Inverted scans have unknown physical grains, so the viewer shows the scan without inventing an emulsion.
 
 The model uses an effective site for a grain or cluster. Depth, dimensions, roughness and some material properties are estimates. Optical shading illustrates the configuration. It is not calibrated to a specific microscope, illuminant or objective. The [scientific report](STRATA_SCIENCE.md) separates numerical consistency, manufacturer chart checks and unmeasured properties.
 

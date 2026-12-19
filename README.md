@@ -2,11 +2,11 @@
 
 **Silvercellar develops photographs and motion footage on Windows.** Drop in a photograph and choose a film. The first scan appears automatically. Press **N** to turn the negative over to the light, or **M** to open **Strata**, the 3D grain microscope.
 
-[Download for Windows](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.1.0) &nbsp; · &nbsp; [Darkroom guide](docs/guide.md) &nbsp; · &nbsp; [Film library](docs/STOCKS.md) &nbsp; · &nbsp; [Motion](docs/MOTION.md) &nbsp; · &nbsp; [Measurements](docs/measurements.md)
+[Download for Windows](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.1.1) &nbsp; · &nbsp; [Darkroom guide](docs/guide.md) &nbsp; · &nbsp; [Film library](docs/STOCKS.md) &nbsp; · &nbsp; [Motion](docs/MOTION.md) &nbsp; · &nbsp; [Measurements](docs/measurements.md)
 
 ## First exposure
 
-Run **Silvercellar-2.1.0-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/STRATA_QA.md) before opening them.
+Run **Silvercellar-2.1.1-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/STRATA_QA.md) before opening them.
 
 1. Drag a file or folder onto the darkroom. Select the **film canister** to choose a stock.
 2. Try **Contact sheet** to compare stocks at one meter reading. Choose **Test strip** to bracket the exposure. Hold **Space** to see the original.
@@ -18,16 +18,16 @@ Run **Silvercellar-2.1.0-Setup-x64.exe** or extract the entire portable ZIP and 
 
 ## Strata  /  Inside a photograph
 
-Start with a bright window in Hansaplatz. Zoom until the window disappears and you can pick out a single dye cloud. Click it to read its depth, exposure and contribution to the pixel. Switch back to **Photo**. A ring marks the same spot on the print.
+Start with a bright window in Hansaplatz. Zoom until the window disappears and you can pick out a single dye cloud. Click it to read its depth, exposure and contribution to the pixel. Switch back to **Photo**. A ring marks the same spot on the print. Choose **1:1** to see each export pixel on a single display pixel.
 
 [![The Strata microscope in motion, rotating through a developed photograph, selecting a site and comparing two films](docs/gallery/strata.gif)](docs/gallery/strata.mp4)
 
-[Watch the 22-second walkthrough](docs/gallery/strata.mp4) &nbsp; · &nbsp; [Try the controls](docs/STRATA.md) &nbsp; · &nbsp; [Inspect a grain at full size](docs/gallery/strata-inspect.png)
+[Watch the 26-second walkthrough](docs/gallery/strata.mp4) &nbsp; · &nbsp; [Try the controls](docs/STRATA.md) &nbsp; · &nbsp; [Inspect a grain at full size](docs/gallery/strata-inspect.png)
 
 | A section through three color records | One location, two films |
 | --- | --- |
 | [![Blue, green and red sensitivity records isolated in a section](docs/gallery/strata-section.png)](docs/gallery/strata-section.png) | [![Portrait 400 beside Silver 400 at the same magnification](docs/gallery/strata-compare.png)](docs/gallery/strata-compare.png) |
-| [Read the layer colors](docs/STRATA_GRAPHICS.md) | [See the two prints](docs/gallery/strata-prints.png) |
+| [Read the layer colors](docs/STRATA_GRAPHICS.md) | [Compare one pixel](docs/gallery/strata-paired.png) · [See both prints](docs/gallery/strata-prints.png) |
 
 The microscope and the exported photograph use the same seeded positions and development events. A site represents a simulated grain or cluster. The renderer integrates its optical density across a pixel. The microscope can also show how that density changes with depth.
 
@@ -36,7 +36,7 @@ The microscope and the exported photograph use the same seeded positions and dev
 
 ![Optical density through a 48 micrometre section of the Hansaplatz emulsion](docs/gallery/strata-density.png)
 
-An independent calculation reconstructed 576 pixels from site records and film response tables. Its largest difference from the exported float TIFFs was below 3.23 × 10⁻⁷ in linear RGB. This checks the software. Physical agreement depends on the stock, process and measurements available. Depth, shape and coating thickness are estimates.
+An independent calculation reconstructed 576 pixels from site records and film response tables. Its largest difference from the exported float TIFFs was below 3.23 × 10⁻⁷ in linear RGB. A [second test](docs/EMULSION.md) compared 49 windows with seven full TIFF exports, including the edges of the frame. The largest channel difference was below 1.20 × 10⁻⁷. These checks test agreement within the software. Physical agreement depends on the stock, process and measurements available. Depth, shape and coating thickness are estimates.
 
 ![Kodak 5219 green-channel chart readings and simulated response](docs/gallery/strata-response.png)
 
@@ -59,7 +59,7 @@ In the Hamburg photograph, look at the fading light on the windows. In Hansaplat
 | Geranium | [Sony DSLR-A500](docs/gallery/flowers-source.jpg) | [Gold 200 on paper](docs/gallery/flowers-film.jpg) |
 | Lakeside | [iPhone ProRAW](docs/gallery/lake-source.jpg) | [Silver 400](docs/gallery/lake-film.jpg) |
 
-Download **Silvercellar-2.1.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.1.0) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
+Download **Silvercellar-2.1.1-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.1.1) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
 
 <details>
 <summary><strong>View all 53 stocks at a single exposure</strong></summary>
@@ -130,7 +130,7 @@ On four calibration stocks, the largest channel mean absolute error against held
 
 | | |
 | --- | --- |
-| Strata | [Microscope](docs/STRATA.md) · [GPU and software rendering](docs/STRATA_GRAPHICS.md) · [Release notes](docs/RELEASE-2.1.0.md) |
+| Strata | [Microscope](docs/STRATA.md) · [GPU and software rendering](docs/STRATA_GRAPHICS.md) · [Release notes](docs/RELEASE-2.1.1.md) |
 | Photographs | [File formats and profiles](docs/io.md) · [Local adjustments and proofing](docs/guide.md#open-the-studio-controls) · [Film calibration](docs/advisor.md) |
 | Motion | [Log, HDR, keyframes and audio](docs/MOTION.md) · [Resolve OpenFX](ofx/README.md) |
 | Other editors | [Lightroom Classic, Photoshop and Capture One](docs/EDITORS.md) · [Host verification limits](docs/QA.md) |

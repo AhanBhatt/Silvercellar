@@ -12,7 +12,7 @@ Press **M** on a photograph. Grains shows individual sites. Cross-section cuts t
 | Green-sensitive record | Magenta dye | Green | Green channel |
 | Blue-sensitive record | Yellow dye | Blue | Blue channel |
 
-A gold outline identifies a selected core on the GPU. A warm tint identifies the selection in Light transport. Clear the selection before measuring pixel values. In Light transport, Scientific displays the fraction removed from each channel. The amber halide sites stay hidden in both transmission views.
+A gold outline identifies a selected core on the GPU. A warm tint identifies the selection in Light transport. Clear the selection before sampling a viewport screenshot. The linear RGB inspector reads the underlying film calculation and excludes the highlight. In Light transport, Scientific displays the fraction removed from each channel. The amber halide sites stay hidden in both transmission views.
 
 [Kodak's ECN-2 process guide, pp. 5–6](https://www.kodak.com/content/products-brochures/Film/Processing-KODAK-Motion-Picture-Films-Module-7.pdf#page=5) explains the dye records, bleaching and fixing. Strata uses representative geometry. The three color records each occupy a 6 µm band in the model. A conventional black-and-white emulsion has one band. A real coating can have several sublayers per record.
 
