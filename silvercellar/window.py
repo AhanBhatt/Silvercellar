@@ -257,7 +257,11 @@ class Window(QMainWindow):
         if rebuild:
             frames=self.catalog.frames()
             self.roll.populate(frames,key)
-            self.schedule_thumbs(frames)
+            # The selected photograph is already being opened at full size.
+            # Its uncropped previews can fill both thumbnails without another
+            # full decode on the thumbnail thread.
+            self.schedule_thumbs([row for row in frames
+                                  if row['id'] != key or self.settings.format == '6x6'])
         sample="Sample    ·    " if Path(self.path) in DEMOS else ""
         self.filename.setText(sample+Path(self.path).name+f"    ·    V{f['version']}"+
                               ("      Drop a photo or folder anywhere" if sample else ""))
@@ -384,7 +388,7 @@ class Window(QMainWindow):
             # on each move would starve the renderer during continuous drags.
             self.adjusting = not commit
             if commit or not self.debounce.isActive():
-                self.debounce.start(1 if commit else 4)
+                self.debounce.start(0)
 
     def history(self,direction):
         self.change(self.catalog.edit(self.key,direction=direction))
@@ -423,7 +427,7 @@ class Window(QMainWindow):
             return
         if self.mode == 0 and getattr(self, "adjusting", False) and self.loading:
             # Let the running frame reach the screen instead of interrupting it.
-            self.debounce.start(5)
+            self.debounce.start(2)
             return
         self.status.clear()
         self.status.setToolTip("")
@@ -437,8 +441,14 @@ class Window(QMainWindow):
             names=STOCKS[start:start+6] if self.mode==1 else ["−2 EV","−1 EV","0 EV","+1 EV","+2 EV"]
             self.comparison.setup(names,self.settings.stock-start if self.mode==1 else self.settings.exposure+2)
         self.loading=True
+        # During a drag the active positive keeps full resolution, color
+        # management and grain. Regenerate both sides on release or on demand.
+        self.developer.positive_only = bool(self.mode == 0 and self.adjusting
+                                           and not self.viewer.negative_mode
+                                           and not self.viewer.negative.isNull())
         self.viewer.clear_detail()
-        self.status.setText("Developing…")
+        if not self.adjusting:
+            self.status.setText("Developing…")
         mode=6 if self.mode==4 else self.mode
         preview_settings=replace(self.settings,stock=self.sheet_start) if mode==1 else self.settings
         self.render.submit(self.developer.process,self.path,preview_settings,mode,1600 if mode==0 else 640)
@@ -463,8 +473,11 @@ class Window(QMainWindow):
             self.loading=False
             self.stack.setCurrentWidget(v)
         elif topic=="original":
-            v.original=data
-            v.update()
+            if v.original is not data:
+                v.original=data
+                if self.settings.format != "6x6" and self.key not in self.originals:
+                    self.originals[self.key]=data.scaled(540,540,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+                v.update()
         elif topic=="negative":
             v.negative=data
             v.update()
@@ -477,8 +490,9 @@ class Window(QMainWindow):
             self.status.clear()
             if topic=="positive":
                 v.develop(data)
-                self.thumbs[self.key]=data.scaled(440,440,Qt.KeepAspectRatio,Qt.SmoothTransformation)
-                self.roll.viewport().update()
+                if not self.adjusting:
+                    self.thumbs[self.key]=data.scaled(440,440,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+                    self.roll.viewport().update()
                 if v.zoom>1.:
                     self.viewport_timer.start(25)
             if topic=="overview":
@@ -505,6 +519,9 @@ class Window(QMainWindow):
         self.viewer.split=self.split.isChecked()
         self.viewer.negative_mode=self.negative.isChecked()
         self.viewer.grid=self.grid.isChecked()
+        if self.viewer.negative_mode and self.developer.positive_only:
+            self.developer.positive_only=False
+            self.debounce.start(0)
         self.viewer.update()
 
     def viewport_changed(self):

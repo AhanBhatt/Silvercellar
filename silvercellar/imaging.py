@@ -57,7 +57,10 @@ def _srgb_table(dtype):
     # This cache only applies to known sRGB data, never arbitrary ICC curves.
     maximum = np.iinfo(dtype).max
     ramp = np.arange(maximum + 1, dtype=dtype)[None, :, None]
-    return _cms(np.repeat(ramp, 3, axis=-1), SRGB)[0, :, 0]
+    values = _cms(np.repeat(ramp, 3, axis=-1), SRGB)[0, :, 0]
+    if not np.isfinite(values).all():
+        raise DecodeError("Invalid sRGB transfer curve")
+    return values
 
 
 @lru_cache(maxsize=1)
@@ -87,13 +90,17 @@ def _thresholds():
     return np.r_[np.float32(-1), hi, np.float32(2)].astype(np.float32)
 
 
-def _fast8(pixels, exact=True):
+def _fast8(pixels, exact=True, out=None):
     import ctypes
     from . import engine
     src = np.ascontiguousarray(pixels, np.float32)
     if src.size >= 2**31:
         return _integer(src, np.uint8)
-    out = np.empty(src.shape, np.uint8)
+    if out is None:
+        out = np.empty(src.shape, np.uint8)
+    elif (out.shape != src.shape or out.dtype != np.uint8 or
+          not out.flags.c_contiguous or not out.flags.writeable):
+        raise ValueError("Invalid display buffer")
     lut = _display_table()
     boundaries = _thresholds() if exact else None
     encode = engine._load('cpu').encode8
@@ -104,16 +111,27 @@ def _fast8(pixels, exact=True):
     return out
 
 
-def display(image: np.ndarray, monitor: bool = False) -> np.ndarray:
+def monitor_profile():
+    """Read once for both sides of a comparison, so their transforms match."""
+    try:
+        profile = ImageCms.get_display_profile()
+        if profile is not None and ImageCms.getProfileName(profile).strip() not in {
+            "IEC 61966-2.1 Default RGB colour space - sRGB", "sRGB built-in",
+        }:
+            return profile.tobytes()
+    except (OSError, ValueError, codecs.CmsError, ImageCms.PyCMSError):
+        pass
+    return None
+
+
+def display(image: np.ndarray, monitor: bool | bytes = False) -> np.ndarray:
     """Produce an 8-bit sRGB preview or device RGB for the Windows desktop."""
     pixels = np.asarray(image, dtype=np.float32)
     if monitor:
         try:
-            profile = ImageCms.get_display_profile()
-            if profile is not None and ImageCms.getProfileName(profile).strip() not in {
-                "IEC 61966-2.1 Default RGB colour space - sRGB", "sRGB built-in",
-            }:
-                return _cms(pixels, LINEAR, profile.tobytes(), np.uint8)
+            profile = monitor if isinstance(monitor, bytes) else monitor_profile()
+            if profile:
+                return _cms(pixels, LINEAR, profile, np.uint8)
         except (OSError, ValueError, codecs.CmsError, ImageCms.PyCMSError):
             # Invalid or unsupported display profiles fall back to standard sRGB.
             pass
@@ -282,7 +300,7 @@ def _raster(path: Path):
                     return xyz[:,:3]*np.linalg.solve(xyz[:,:3],xyz[:,3])
                 transform=np.linalg.solve(matrix((*PRIMARIES[1],*D65)),matrix(chroma))
                 result=result@np.float32(transform.T)
-            return _orient(result,spec.get_int_attribute("Orientation",1))
+            return _orient(result,spec.get_int_attribute("Orientation",1)), False
         if fmt not in {"jpeg", "png", "tiff"}:
             raise DecodeError(f"Unexpected image type ({fmt})")
         if spec.get_int_attribute("tiff:subfiletype") & 1:
@@ -312,7 +330,10 @@ def _raster(path: Path):
                 else:
                     profile = SRGB
             linear = _linearize(data, profile, not spec.get_int_attribute("oiio:UnassociatedAlpha"))
-        return _orient(linear, orientation)
+        # Every output value for these JPEGs is indexed from the finite,
+        # verified table. Avoid allocating a 144 MB boolean mask for 48 MP.
+        bounded = fmt == 'jpeg' and profile == SRGB and data.dtype == np.uint8 and spec.nchannels == 3
+        return _orient(linear, orientation), bounded
     finally:
         inp.close()
 
@@ -333,15 +354,16 @@ def read(path: Path, max_side: int | None = None) -> np.ndarray:
     path = Path(path)
     suffix = path.suffix.lower()
     try:
+        bounded = False
         if suffix in RAW:
             result = _camera(path)
         elif suffix in HEIF:
             result = _heif(path)
         elif suffix in EXTENSIONS:
-            result = _raster(path)
+            result, bounded = _raster(path)
         else:
             raise DecodeError("Unsupported file format")
-        if not np.isfinite(result).all():
+        if not bounded and not np.isfinite(result).all():
             raise DecodeError("The image contains invalid floating-point values")
         return resize(result, max_side)
     except MemoryError:

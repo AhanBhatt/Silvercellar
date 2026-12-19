@@ -13,9 +13,33 @@ from .model import Settings, STOCKS
 class Interrupted(Exception):
     pass
 
-def bitmap(rgb):
+_preview_tasks = ThreadPoolExecutor(2, thread_name_prefix='display')
+
+
+def _prime(stock):
+    """Overlap cold profile decompression and display setup with camera I/O."""
+    from . import engine, imaging, darkroom
+    from .stocks import CATALOG
+    engine._profile(CATALOG[stock].profile)
+    imaging._display_table()
+
+
+def bitmap(rgb, monitor=True):
     from . import imaging
-    data = imaging.display(rgb, monitor=True)
+    if monitor is True:
+        monitor = imaging.monitor_profile()
+    h, w = rgb.shape[:2]
+    if not monitor and 100000 <= rgb.size < 2**31 and w % 4 == 0:
+        import numpy as np
+        # Write into Qt-owned, aligned scan lines. No intermediate RGB copy
+        # or externally owned buffer is attached to the queued signal.
+        result = QImage(w, h, QImage.Format_RGB888)
+        if result.isNull():
+            raise MemoryError('Could not allocate the preview')
+        out = np.frombuffer(result.bits(), np.uint8).reshape(h, w, 3)
+        imaging._fast8(rgb, exact=False, out=out)
+        return result
+    data = imaging.display(rgb, monitor=monitor)
     h, w = data.shape[:2]
     return QImage(data.data, w, h, data.strides[0], QImage.Format.Format_RGB888).copy()
 
@@ -88,18 +112,22 @@ class Developer:
     def __init__(self):
         self.key = self.source = self.ev = None
         self.preview_key = self.preview = self.before = None
+        self.positive_only = False
 
     def process(self, emit, stop, path, settings, mode, size, region=None, layer=-1):
         from . import engine, imaging
         def check(*_):
             if stop.is_set():
                 raise Interrupted()
+        positive_only = self.positive_only
         key = (path, Path(path).stat().st_mtime_ns)
         if key != self.key:
             self.source = self.key = None
             self.preview_key = self.preview = self.before = None
+            primed = _preview_tasks.submit(_prime, settings.stock)
             self.source = imaging.read(Path(path))
             self.ev = engine.meter(self.source)
+            primed.result()
             self.key = key
         check()
         source = self.source
@@ -121,9 +149,15 @@ class Developer:
             # Both sides of a comparison share one transform. Even the original is monitor managed.
             emit('original', self.before)
             check()
+            if positive_only:
+                emit('positive', bitmap(render(settings, max_size=size, source_id=self.preview_id)))
+                return
             neg, pos = render(settings, max_size=size, negative='both', source_id=self.preview_id)
-            emit('negative', bitmap(neg))
-            emit('positive', bitmap(pos))
+            monitor = imaging.monitor_profile()
+            pending = _preview_tasks.submit(bitmap, neg, monitor)
+            display = bitmap(pos, monitor)
+            emit('negative', pending.result())
+            emit('positive', display)
         elif mode in (1, 2):
             start = (settings.stock//6)*6
             for i in range(min(6, len(STOCKS)-start) if mode == 1 else 5):
