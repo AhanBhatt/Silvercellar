@@ -47,7 +47,7 @@ export class Workspace{
   visible(){return this.views.slice(0,this.pair?2:1);}
   resetFrame(frame){
     this.stop();this.clearSelection();this.original=false;this.negative=false;
-    this.cam={...start(),...frame.camera};this.back=null;
+    this.cam={...start(),...frame.camera};this.back=null;this.pose=null;this.wasMicro=false;
     for(const v of this.views){
       this.cancel(v);v.info=v.image=v.input=v.details=v.batch=null;
       v.photo.width=1;v.volume.style.opacity=0;v.volume.hidden=true;v.scale.hidden=v.badge.hidden=true;

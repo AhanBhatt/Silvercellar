@@ -88,9 +88,10 @@ function panel(show,title){
 }
 
 // Decode at most one source at a time. No upload or persistent storage.
+import {rawAccept} from '../raw/index.js';
 async function sample(frame,max){
   if (!frame?.blob) throw new Error('Open a photograph first.');
-  const bitmap=await createImageBitmap(frame.blob,{imageOrientation:'from-image'});
+  const bitmap=await (await import('./bitmap.js')).bitmap(frame.blob);
   const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
   const width=Math.max(1,Math.round(bitmap.width*scale));
   const height=Math.max(1,Math.round(bitmap.height*scale));
@@ -101,7 +102,9 @@ async function sample(frame,max){
     ctx.imageSmoothingQuality='high';
     ctx.fillStyle='#000'; ctx.fillRect(0,0,width,height);
     ctx.drawImage(bitmap,0,0,width,height);
-    return {width,height,data:ctx.getImageData(0,0,width,height).data};
+    const image={width,height,data:ctx.getImageData(0,0,width,height).data};
+    if(frame.masks?.length)(await import('./masks.js')).adjust(image,frame.masks);
+    return image;
   } finally {bitmap.close(); c.width=1;}
 }
 
@@ -471,7 +474,7 @@ async function match(api,reference,locked,deep,check,status,preview){
 
 function referenceMatch(api){
   const {shell,status,start,stop}=panel(api.show,'Match a reference');
-  const pick=el('input'); pick.type='file'; pick.accept='image/*'; pick.hidden=true;
+  const pick=el('input'); pick.type='file'; pick.accept='image/*,'+rawAccept; pick.hidden=true;
   const choose=button('Choose reference',()=>pick.click());
   const deep=option('Search all '+api.catalog.stocks.length+' films');
   const controls=el('details'),locks=el('div','','row'),inputs={};

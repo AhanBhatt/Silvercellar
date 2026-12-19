@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {rawAccept,isRaw} from '../raw/index.js';
 import {catalog} from '../engine/profile.js';
 import {Workspace} from './view.js';
 import {Renderer,save} from './client.js';
@@ -212,7 +213,7 @@ function sync(){
   for(const fn of controls)fn();
   if(work.views[work.active].info)histogram(work.views[work.active].info);
 }
-function snapshot(){return {settings:{...current.settings},b:{...current.b}};}
+function snapshot(){return {settings:{...current.settings},b:{...current.b},masks:current.masks};}
 function remember(key){
   if(!key||current.lastKey!==key||Date.now()-current.lastChange>550){
     current.undo.push(snapshot());if(current.undo.length>60)current.undo.shift();
@@ -242,19 +243,36 @@ function switchFrame(f){
   f.button.scrollIntoView({block:'nearest',inline:'nearest'});
   $('export').disabled=true;work.resetFrame(f);sync();
 }
-function add(blob,name,s=defaults(),thumbURL){
-  const f={name,blob,settings:{...s},b:{...s,stock:s.stock===5?4:5},undo:[],redo:[],id:++id};
+function add(blob,name,s=defaults(),thumbURL,masks=[]){
+  const f={name,blob,masks,settings:{...s},b:{...s,stock:s.stock===5?4:5},undo:[],redo:[],id:++id};
   const b=action('',()=>switchFrame(f),'thumb');
   f.thumb=el('img');f.thumb.alt='';f.caption=el('span',name);
   b.title=name;b.setAttribute('aria-label',name);f.button=b;
   if(thumbURL)f.thumb.src=thumbURL;
-  else if(blob.size<12500000&&frames.length<12){
+  else if(!isRaw(blob)&&blob.size<12500000&&frames.length<12){
     const url=URL.createObjectURL(blob);f.thumb.onload=f.thumb.onerror=()=>URL.revokeObjectURL(url);f.thumb.src=url;
   }
   b.append(f.thumb,f.caption);$('frames').append(b);frames.push(f);return f;
 }
 function accept(files){
-  const images=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic)$/i.test(f.name));
+  const projects=[...files].filter(f=>/\.silverframe$/i.test(f.name));
+  if(projects.length){
+    (async()=>{
+      const {unpack}=await import('./frame.js');
+      const decoded=[];
+      for(const file of projects)decoded.push(await unpack(file,parseRecipe));
+      const list=decoded.map(d=>{
+        const f=add(d.blob,d.name,d.a,undefined,d.masks);
+        f.b=d.b;f.camera=d.camera;return f;
+      });
+      switchFrame(list[0]);
+      if(decoded[0].pair!==work.pair){work.compare(decoded[0].pair);sync();}
+      if(work.cam.mode!=='photo'&&work.cam.pitch)mode('Strata');
+      if(projects.length<files.length)notice('Opened the saved edits. Add the other images separately.');
+    })().catch(failed);
+    return;
+  }
+  const images=[...files].filter(f=>isRaw(f)||f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic)$/i.test(f.name));
   if(!images.length){notice('Choose an image your browser can decode.');return;}
   const first=frames.length;
   for(const f of images)add(f,f.name);
@@ -310,6 +328,9 @@ function recipe(){
 async function loadRecipe(file){
   if(file.size>2e6)throw new Error('Recipe exceeds two megabytes.');
   const raw=JSON.parse(await file.text());
+  apply(parseRecipe(raw));close();notice('Recipe applied');
+}
+function parseRecipe(raw){
   const stock=library.stocks.findIndex(f=>f.key===raw.film);
   if(raw.silvercellar!==2||stock<0||!raw.settings)throw new Error('Unknown recipe.');
   const values={...library.defaults,stock};
@@ -318,11 +339,11 @@ async function loadRecipe(file){
     if(key==='stock'||key==='seed'||JSON.stringify(val)===JSON.stringify(values[key]))continue;
     const input=$('track-'+key);
     if(input&&typeof val==='number'&&Number.isFinite(val)&&val>=+input.min&&val<=+input.max||
-      strings[key]?.includes(val)||key==='paper'&&typeof val==='boolean')values[key]=val;
+      Object.hasOwn(strings,key)&&strings[key].includes(val)||key==='paper'&&typeof val==='boolean')values[key]=val;
     else if(key==='calibration'&&Array.isArray(val)&&val.length===30&&val.every(n=>Number.isFinite(n)&&Math.abs(n)<=16))values[key]=val;
     else throw new Error('This recipe needs the desktop app for '+key+'.');
   }
-  apply(values);close();notice('Recipe applied');
+  return values;
 }
 async function exportPhoto(){
   const v=work.views[work.active],s=settings(),f=library.stocks[s.stock];
@@ -384,6 +405,18 @@ async function menu(){
     options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)));
     for(const t of tools({show,close,frames,current,render,apply,save,catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev}))
       options.append(action(t.name,t.run));
+    options.append(action('Development sweep',async()=>{
+      const {development}=await import('./development.js');
+      await development({show,close,render,frame:current,settings:settings(),apply,notice});
+    }));
+    options.append(action('Local adjustments',async()=>{
+      const frame=current,{masks}=await import('./masks.js');
+      if(frame!==current||!$('sheet').open)return;
+      await masks({show,close,frame,work,notice,save,apply:layers=>{
+        if(frame!==current)return;
+        remember();frame.masks=layers;work.render();sync();
+      }});
+    }));
     const capture=async video=>{
       const {recording}=await import('./record.js');
       recorder??=recording({work,save,notice,onChange:active=>$('stopRecording').hidden=!active});
@@ -393,6 +426,11 @@ async function menu(){
     };
     options.append(action('Save view as PNG',()=>capture(false)),action(recorder?.active()?'Finish recording':'Record view',()=>capture(true)));
     if(settings().calibration?.length) options.append(action('Remove fitted color response',()=>{apply({...settings(),calibration:[]});close();}));
+    options.append(action('Save frame with original',async()=>{
+      const {pack}=await import('./frame.js');
+      save(pack(current,work,library),stem()+'.silverframe');
+      notice('Saved with original photograph, masks, recipes and camera.');
+    }));
     const file=el('input');file.type='file';file.accept='.silver,application/json';
     file.onchange=()=>{if(file.files.length)loadRecipe(file.files[0]).catch(failed);};
     options.append(action('Save recipe',recipe),action('Load recipe',()=>file.click()),action('Offline library',offline),
@@ -406,23 +444,24 @@ async function menu(){
     el('p','Scroll or pinch to zoom into any point. At grain scale, drag to orbit, Shift-drag or use two fingers to pan. Tap a grain for its development record.'),
     el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
     el('h3','Silvercellar for the web · Preview'),
-    el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached.'),
-    el('small','Use Silvercellar for Windows for RAW, high-bit-depth workflows, motion, local masks and editor integrations. Browser color is sRGB. Desktop and browser previews can differ.'));
+    el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached. A saved .silverframe includes the original file and its metadata. Share an exported photograph or recipe to keep the original private.'),
+    el('small','Use Silvercellar for Windows for high-bit-depth workflows, motion and editor integrations. Browser color is 8-bit sRGB, including camera RAW after development. Desktop and browser previews can differ.'));
   const nav=el('div',undefined,'row');
   for(const [title,url] of [['Download Windows','https://github.com/AhanBhatt/Silvercellar/releases/latest'],
-    ['Source code','https://github.com/AhanBhatt/Silvercellar/tree/__RELEASE_REF__'],['Runtime licences','licences/WASM-NOTICES.txt'],['Profile credits','licences/STOCKS.txt'],['GPL v3','licences/GPL-3.0.txt']]){
+    ['Source code','https://github.com/AhanBhatt/Silvercellar/tree/__RELEASE_REF__'],['Runtime licences','licences/WASM-NOTICES.txt'],['RAW decoder','licences/RAW.txt'],['Profile credits','licences/STOCKS.txt'],['GPL v3','licences/GPL-3.0.txt']]){
     const a=el('a',title);a.href=url;a.target='_blank';a.rel='noopener';nav.append(a);
   }
   body.append(nav,el('small','Film data adapted from spektrafilm by Andrea Volpato and spectral_film_lut by Jan Lohse. See the source for individual credits and licences. Demo scenes from Poly Haven.'));
 }
 function controlsInit(){
+  $('file').accept+=',.silverframe,'+rawAccept;
   buildControls();
   for(const b of all('[data-tab]'))b.onclick=()=>mode(b.dataset.tab);
   $('file').onchange=e=>{accept(e.target.files);e.target.value='';};
   const actions={
     stopRecording:()=>recorder?.toggle(),open:()=>$('file').click(),add:()=>$('file').click(),stock:librarySheet,
     undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
-    copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src)),
+    copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks)),
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
     fit:()=>work.fit(),home:()=>work.home(),strata:()=>work.microscope(),one:()=>work.native(),
     in:()=>work.zoom(1.8),out:()=>work.zoom(1/1.8),wide:()=>document.body.classList.toggle('wide'),

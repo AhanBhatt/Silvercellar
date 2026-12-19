@@ -1,5 +1,32 @@
 // Explicitly serialize work per engine. Reject stale replies even if an old GPU command finishes.
+// Some WebKit builds provide workers and WebGL but no OffscreenCanvas.
+// Keep film development in the worker. Use a DOM canvas only for image I/O.
+async function pixels(input){
+  const {bitmap}=await import('./bitmap.js');
+  const source=await bitmap(input),{width,height}=source;
+  const canvas=document.createElement('canvas');
+  try{
+    if(width*height>128*1024*1024)throw new Error('This image exceeds the 128 MP browser limit.');
+    canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true,colorSpace:'srgb'});
+    if(!ctx)throw new Error('This photograph exceeds the canvas limit on this device.');
+    ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);ctx.drawImage(source,0,0);
+    return {width,height,data:ctx.getImageData(0,0,width,height).data};
+  }finally{source.close();canvas.width=1;}
+}
+async function encode({width,height,data},opts){
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  try{
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw new Error('This device cannot encode a canvas of this size.');
+    ctx.putImageData(new ImageData(data,width,height),0,0);
+    const file=await new Promise(resolve=>canvas.toBlob(resolve,opts.mime,.967));
+    if(!file?.size)throw new Error('Unable to save this photograph on this device.');
+    return file;
+  }finally{canvas.width=1;}
+}
 export class Renderer {
+  sending=Promise.resolve();
   rev=0;
   id=0;
   pending=new Map();
@@ -25,8 +52,20 @@ export class Renderer {
     this.last=source;
     return new Promise((resolve,reject)=>{
       this.pending.set(id,{resolve,reject,rev,progress});
-      this.worker.postMessage({id,rev,type,input,settings,opts,cpu:new URLSearchParams(location.search).has('cpu')});
-    }).catch(e=>{if(input&&e.name!=='AbortError')this.last=null;throw e;});
+      const msg={id,rev,type,input,settings,opts,masks:frame.masks,cpu:new URLSearchParams(location.search).has('cpu')};
+      if(typeof OffscreenCanvas==='function')this.worker.postMessage(msg);
+      else {
+        // Don't let a subsequent edit overtake an asynchronous decode.
+        this.sending=this.sending.then(async()=>{
+          if(this.dead)return;
+          const decode=input instanceof Blob;
+          if(decode)msg.input=await pixels(input);
+          if(type==='encode')msg.type='develop';
+          if(!this.dead)this.worker.postMessage(msg,decode?[msg.input.data.buffer]:[]);
+        }).catch(err=>{this.pending.delete(id);reject(err);});
+      }
+    }).then(result=>type==='encode'&&!(result instanceof Blob)?encode(result,opts):result)
+      .catch(e=>{if(input&&e.name!=='AbortError')this.last=null;throw e;});
   }
   invalidate(){this.rev++;this.last=null;}
   close(error=new DOMException('Closed','AbortError')){

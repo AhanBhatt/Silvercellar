@@ -115,7 +115,7 @@ dialog p,dialog label{font-size:13px;color:#ceced1}
   #navmap{height:82px}#views.pair{flex-direction:column}#b{border-left:none;border-top:1px solid #555}
   dialog input[type=search],select{font-size:16px}dialog{padding-inline:14px}
 }
-@media(max-width:395px){#redo{display:none}header .brand{font-size:0;gap:0}#original{display:none}}
+@media(max-width:395px){header .brand{font-size:0;gap:0}#original{display:none}}
 @media(max-height:570px) and (min-width:591px){:root{--rail:241px}main{grid-template-rows:minmax(0,1fr)}.roll{display:none}header{min-height:40px;padding-block:3px}nav{padding-block:2px}#stockRow{padding:4px 9px}#tabs{margin-inline:7px}.switches button{padding-inline:4px;font-size:11px}#panel{padding:8px 14px}.info{display:none}#negative,#compare{font-size:0;gap:0}}
 @media(prefers-reduced-motion:reduce){#progress:after{animation:none;background:var(--gold);width:100%}}
 #stopRecording{position:absolute;z-index:6;right:12px;bottom:12px;color:#ffe4d9;background:#702e24;border:1px solid #ff9472;padding:8px 13px}

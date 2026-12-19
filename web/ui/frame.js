@@ -1,0 +1,56 @@
+// Single-frame archive. Keep original bytes separate from the bounded JSON header.
+// A portable recipe never includes the source, masks or seed.
+const magic='SILVERFRAME1',limit=8*1024*1024;
+const check=value=>{if(!value)throw new Error('Invalid or unsupported Silverframe file.');};
+const number=(v,lo=0,hi=1)=>Number.isFinite(v)&&v>=lo&&v<=hi;
+const point=v=>Array.isArray(v)&&v.length===2&&v.every(n=>number(n));
+const brush=s=>number(s.radius,.0001,1)&&number(s.feather);
+function validate(camera,masks){
+  const c=camera;
+  check(number(c.x)&&number(c.y)&&number(c.depth)&&number(c.pitch,0,1e6)&&(!c.pitch||c.pitch>=.001));
+  check(['photo','auto','grains','light','section'].includes(c.mode));
+  check(Array.isArray(c.rotation)&&c.rotation.length===9&&c.rotation.every(n=>number(n,-1.001,1.001)));
+  check(typeof c.pan==='boolean'&&typeof c.native==='boolean'&&typeof c.scientific==='boolean');
+  check([-1,0,1,2].includes(c.layer));
+  for(const key of ['near','far','gap','slice','lightAngle','aperture','focus','exposure']){
+    const input=document.getElementById('micro-'+key);
+    check(number(c[key],+input.min,+input.max));
+  }
+  check(Array.isArray(masks)&&masks.length<=128);
+  for(const m of masks){
+    check(['Gradient','Radial','Brush','Luminosity','Subject','Sky','Skin'].includes(m.kind));
+    check(brush(m)&&point(m.a)&&point(m.b)&&number(m.tone)&&number(m.protect)&&number(m.opacity));
+    check(typeof m.enabled==='boolean'&&typeof m.invert==='boolean');
+    check(number(m.ev,-4,4)&&number(m.warmth,-1)&&number(m.saturation,-1));
+    check(Array.isArray(m.strokes));
+    for(const s of m.strokes)check(brush(s)&&typeof s.erase==='boolean'&&Array.isArray(s.points)&&
+      s.points.length%2===0&&s.points.every(n=>number(n)));
+  }
+}
+export function pack(frame,work,library){
+  const preset=s=>({silvercellar:2,film:library.stocks[s.stock].key,settings:s});
+  const {blob,name,masks}=frame;
+  validate(work.cam,masks);
+  const meta={name,original:blob.name||name+'.jpg',mime:blob.type,bytes:blob.size,a:preset(frame.settings),
+    b:preset(frame.b),camera:work.cam,pair:work.pair,masks};
+  const bytes=new TextEncoder().encode(JSON.stringify(meta));
+  if(bytes.length>limit)throw new Error('The mask paths exceed the 8 MiB project header limit.');
+  const header=new DataView(new ArrayBuffer(4));
+  header.setUint32(0,bytes.length);
+  return new Blob([magic,header,bytes,blob],{type:'application/octet-stream'});
+}
+export async function unpack(file,parseRecipe){
+  check(await file.slice(0,12).text()===magic);
+  const len=new DataView(await file.slice(12,16).arrayBuffer()).getUint32(0);
+  check(len<=limit&&len+16<file.size);
+  const m=JSON.parse(await file.slice(16,16+len).text());
+  check(m.bytes===file.size-16-len&&typeof m.name==='string'&&typeof m.original==='string');
+  check(typeof m.mime==='string'&&m.mime.length<160&&typeof m.pair==='boolean');
+  validate(m.camera,m.masks);
+  const seed=m.a.settings.seed;
+  check(Number.isInteger(seed)&&number(seed,0,0x7fffffff));
+  const a={...parseRecipe(m.a),seed},b={...parseRecipe(m.b),seed};
+  check(a.format===b.format);
+  const blob=new File([file.slice(16+len)],m.original,{type:m.mime});
+  return {blob,a,b,name:m.name,masks:m.masks,camera:m.camera,pair:m.pair};
+}

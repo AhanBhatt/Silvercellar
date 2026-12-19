@@ -1,10 +1,12 @@
 // One immutable source and one engine per viewport. Only local blobs cross this boundary.
+import {isRaw,decodeRaw} from '../raw/index.js';
 import {createEngine} from '../engine/index.js';
 import {createCPU} from '../cpu/index.js';
 
-let image,engine,latest=0,lastSettings,source,queue=Promise.resolve();
+let image,maskedBy,engine,latest=0,lastSettings,source,queue=Promise.resolve();
 async function decode(blob){
   if(blob.data instanceof Uint8ClampedArray) return blob;
+  if(isRaw(blob))return decodeRaw(blob);
   let bitmap;
   try{bitmap=await createImageBitmap(blob,{imageOrientation:'from-image'});}
   catch{throw new Error('This browser cannot decode the file. Try a JPEG, PNG, AVIF or WebP.');}
@@ -19,7 +21,7 @@ async function decode(blob){
   return {width,height,data};
 }
 const notify=(id,update)=>postMessage({id,...update});
-async function handle({id,rev,type,input,settings,opts={},cpu}){
+async function handle({id,rev,type,input,settings,opts={},masks,cpu}){
   const cancel=()=>latest>rev;
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');
   if(!engine){
@@ -29,12 +31,22 @@ async function handle({id,rev,type,input,settings,opts={},cpu}){
   if(input){source=null;source=await decode(input);image=null;}
   if(cancel()) throw new DOMException('Canceled','AbortError');
   if(!source) throw new Error('Open a photo first.');
-  if(image!==source){image=source;lastSettings=null;}
+
   if(type==='original'){
     const {width,height,data}=source;
     const copy=data.slice();
     postMessage({id,result:{width,height,data:copy}},[copy.buffer]);
     return;
+  }
+  const edits=masks?.length?JSON.stringify(masks):'';
+  if(!image||maskedBy!==edits){
+    let prepared=source;
+    if(edits){
+      const {adjust}=await import('./masks.js');
+      prepared={...source,data:source.data.slice()};
+      adjust(prepared,masks);
+    }
+    image=prepared;maskedBy=edits;lastSettings=null;
   }
   async function compute(){
     const key=JSON.stringify(settings);
