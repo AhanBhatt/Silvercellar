@@ -1,0 +1,29 @@
+Silvercellar profile changelog
+
+Original author of spektrafilm profiles and method: Andrea Volpato
+https://github.com/andreavolpato/spektrafilm
+Source revision 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc
+Modified by the Silvercellar project for version 1.0.0
+All derived tables remain under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+The unmodified spektrafilm notice accompanies these files in
+../licenses/SPEKTRAFILM_LICENSE.txt.
+
+5219.npz, 5203.npz and portra.npz contain resampled spectral exposures,
+adjusted spectral base and dye strength, pre-inhibition and final density
+curves, inhibitor coefficients, fitted optical spreads, estimates of density
+variance, a Status M densitometer transform, D65 lightbox response and print
+response. The source stocks are kodak_vision3_500t, kodak_vision3_50d and
+kodak_portra_400. The first two use kodak_2383 for print simulation. The last
+uses kodak_portra_endura. The 640T variants change the camera and scan
+settings at render time and share 5219.npz.
+
+hp5.npz adds a monochrome profile based on the ILFORD HP5 Plus technical
+information, with Mallett 2019 spectral upsampling via spektrafilm and
+a separate silver characteristic curve. The single silver layer is repeated
+across channels for compatibility. Grain variance and optical spread are
+estimated. This file is also supplied under CC BY-SA 4.0.
+
+See scripts/bake_engine.py for the derivation and docs/ENGINE.md for all
+modeling choices and limitations. Manufacturer names identify the technical
+references. The Silvercellar profiles are independent interpretations.

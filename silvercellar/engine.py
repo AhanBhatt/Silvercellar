@@ -1,0 +1,224 @@
+"""Linear-light image development and physical, addressable grain rendering.
+
+All public image arrays are H x W x RGB in extended, linear sRGB. The fourth
+output mode "status" instead returns pre-inversion optical densities.
+"""
+from __future__ import annotations
+
+import ctypes as C
+from functools import lru_cache
+import math
+from pathlib import Path
+import subprocess
+import sys
+import threading
+
+import numpy as np
+
+from .model import DATA, Settings
+
+NATIVE = Path(__file__).resolve().parent / "physical"
+_LOCK = threading.RLock()
+_PROFILES = ("5219", "5219", "5219", "5203", "portra", "hp5")
+
+
+class _Geometry(C.Structure):
+    _fields_ = ([(s, C.c_double) for s in ("x0", "y0", "pitch", "source_pitch")] +
+                [(s, C.c_int) for s in ("w", "h", "ox", "oy", "ow", "oh", "stock", "mode",
+                                         "layer", "paper", "preview")] +
+                [("seed", C.c_uint32)] +
+                [(s, C.c_float) for s in ("exposure", "wb", "push", "halation", "grain",
+                                           "contrast", "balance")])
+
+
+@lru_cache(maxsize=2)
+def _load(which):
+    if which not in ("cpu", "cuda"):
+        raise ValueError(f"Unknown renderer {which!r}")
+    path = NATIVE / (which + ".dll")
+    with _LOCK:
+        if not getattr(sys, "frozen", False) and not (NATIVE / "cpu.dll").exists():
+            script = NATIVE.parents[1] / "scripts/build-engine.ps1"
+            subprocess.run(["powershell", "-NoProfile", "-File", str(script)], check=True,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        lib = C.CDLL(str(path))
+        lib.process.argtypes = [C.POINTER(_Geometry)] + [C.c_void_p] * 10
+        lib.process.restype = C.c_int
+        if not lib.available():
+            raise OSError(f"{which} renderer unavailable")
+        return lib
+
+
+@lru_cache(maxsize=1)
+def device():
+    """Preferred native backend. Explicit backend requests never fall back."""
+    try:
+        _load("cuda")
+        return "cuda"
+    except OSError:
+        return "cpu"
+
+
+@lru_cache(maxsize=4)
+def _profile(name):
+    with np.load(DATA / "profiles" / (name + ".npz"), allow_pickle=False) as src:
+        p = {key: np.ascontiguousarray(src[key], dtype=np.float32) for key in src.files}
+    p["params"] = np.concatenate([p[k].ravel() for k in ("scatter", "matrix", "mid", "gamma")])
+    # Check all native bounds even if a local installation was damaged.
+    cube = 1 if name == 'hp5' else 53**3 * 3
+    for key, n in (("params", 25), ("raw", 201**2 * 3), ("curves", 4203), ("pre", 4203),
+                   ("sigma", 4203), ("status", cube), ("paper", cube), ("neg", cube)):
+        if p[key].size != n or not np.isfinite(p[key]).all():
+            raise ValueError(f"Invalid {name} film data ({key}). Reinstall Silvercellar.")
+        p[key].flags.writeable = False
+    return p
+
+
+def meter(image: np.ndarray) -> float:
+    """Meter one frame. Bound the lift on low-key scenes and point lights."""
+    h, w = image.shape[:2]
+    sample = image[::max(1, h // 256), ::max(1, w // 256)]
+    y = sample @ np.array([.2126, .7152, .0722], np.float32)
+    y = y[np.isfinite(y)]
+    if not y.size:
+        return 0.
+    median, white = np.quantile(y, [.5, .992])
+    if white <= .001:
+        return 0.
+    ev = .3 * math.log2(.18 / max(median, .01)) + .7 * math.log2(.94 / white)
+    return float(np.clip(ev, -1.55, .52 if median < .04 else 1.2))
+
+
+def crop(image: np.ndarray, settings: Settings) -> np.ndarray:
+    """Fit the uncropped image inside 35 mm, or use a square 6×6 gate."""
+    if settings.format == "6x6":
+        h, w = image.shape[:2]
+        n = min(w, h)
+        x, y = (w - n)//2, (h - n)//2
+        return image[y:y+n, x:x+n]
+    return image
+
+
+def pitch(image: np.ndarray, settings: Settings) -> float:
+    h, w = image.shape[:2]
+    if settings.format == "6x6":
+        return 56000. / min(h, w)
+    return min(36000. / max(h, w), 24000. / min(h, w))
+
+
+def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=None,
+           negative=False, progress=None, backend="auto", region=None, layer=-1,
+           tile_size=1536, pixel_um=None):
+    """Develop a whole frame or a continuous film window.
+
+    region = (center_x, center_y, width_px, height_px, micrometres_per_pixel).
+    Centers are relative to the cropped frame. Outside pixels use edge extension.
+    layer 0..2 isolates dye transmittance. Pass negative='both' for (negative,
+    positive), True for a D65 lightbox, or 'status' for measured density.
+    For calibrated target tests set pixel_um and meter_ev explicitly.
+    A progress(fraction) exception stops the render between tiles.
+    """
+    if image.ndim != 3 or image.shape[2] != 3 or not image.size:
+        raise ValueError("Expected a nonempty RGB photograph")
+    if not (0 <= settings.stock < 6 and layer in (-1, 0, 1, 2)):
+        raise ValueError("Unknown layer or stock")
+    if negative not in (False, True, "status", "both") or (layer != -1 and negative):
+        raise ValueError("Unknown or incompatible render mode")
+    ev = meter(image) if meter_ev is None else meter_ev
+    p = _profile(_PROFILES[settings.stock])
+    source = crop(image, settings)
+    source_pitch = pitch(image, settings) if pixel_um is None else float(pixel_um)
+    h, w = source.shape[:2]
+    if region is None:
+        cx, cy, out_w, out_h = .5, .5, w, h
+        if max_size and max(h, w) > max_size:
+            from .imaging import resize
+            source = resize(source, max_size)
+            out_h, out_w = source.shape[:2]
+            source_pitch *= max(w, h) / max(out_w, out_h)
+            h, w = out_h, out_w
+        scale = source_pitch
+    else:
+        cx, cy, out_w, out_h, scale = region
+        out_w, out_h = int(out_w), int(out_h)
+    if not (0 < out_w and 0 < out_h and .001 <= scale <= 1e6
+            and .001 <= source_pitch <= 1e6 and abs(cx) <= 10 and abs(cy) <= 10
+            and abs(ev) < 64):
+        raise ValueError("Invalid render geometry or metering")
+    x0, y0 = cx*w*source_pitch - out_w*scale*.5, cy*h*source_pitch - out_h*scale*.5
+    halo = 103. if settings.stock <= 1 else 65. if settings.stock == 4 else 50.
+    padding = (min(128, math.ceil(3 * halo / source_pitch)) +
+               min(128, math.ceil(3 * float(p["scatter"][9]) / source_pitch)) +
+               (min(128, math.ceil(13.2 / source_pitch)) if settings.paper else 0) + 2)
+    chosen = device() if backend == "auto" else backend
+    native = _load(chosen)
+    s = settings
+    exposure = 2.**(ev+s.exposure) * (500./640. if s.stock < 2 else 1.)
+    scanner = p["paper"] if s.paper and negative != "status" else p["status"]
+    positive = np.empty((out_h, out_w, 3), np.float32)
+    neg = np.empty_like(positive) if negative in (True, "both") else None
+    finished = 0
+    if progress:
+        progress(0.)
+
+    def tile(x, y, tw, th):
+        nonlocal finished
+        left, top = x0+x*scale, y0+y*scale
+
+        def bounds(offset, size, limit):
+            start = math.floor(offset/source_pitch)-padding
+            end = math.ceil((offset+size*scale)/source_pitch)+padding
+            return min(limit-1, max(start, 0)), max(1, min(end, limit))
+
+        x1, x2 = bounds(left, tw, w)
+        y1, y2 = bounds(top, th, h)
+        error = None
+        if (x2-x1)*(y2-y1) <= 6_000_000:
+            try:
+                src = np.ascontiguousarray(source[y1:y2, x1:x2], dtype=np.float32)
+                out = np.empty((th, tw, 3), np.float32)
+                lightbox = np.empty_like(out) if neg is not None else None
+                plan = _Geometry(left, top, scale, source_pitch, x2-x1, y2-y1, x1, y1,
+                                 tw, th, s.stock, int(negative == "status"), layer, int(s.paper),
+                                 int((bool(max_size) and region is None) or scale > 1000),
+                                 s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation,
+                                 s.grain, s.contrast, 2.**(.48*s.balance))
+                pointers = [a.ctypes.data if a is not None else None for a in
+                            (p["params"], src, out, lightbox, p["raw"], p["curves"],
+                             p["pre"], p["sigma"], scanner, p["neg"])]
+                error = native.process(C.byref(plan), *pointers)
+                retry = error not in (0, -1, 2) or (error and max(tw, th) <= 128)
+                if retry and backend == "auto" and chosen == "cuda":
+                    error = _load("cpu").process(C.byref(plan), *pointers)
+                if error not in (0, -1, 2):
+                    raise RuntimeError(f"{chosen} render failed ({error})")
+            except MemoryError:
+                error = -1
+            if error == 0:
+                positive[y:y+th, x:x+tw] = out
+                if neg is not None:
+                    neg[y:y+th, x:x+tw] = lightbox
+                finished += tw*th
+                if progress:
+                    progress(finished / (out_h*out_w))
+                return
+            # Release the failed large request before allocating two smaller ones.
+            src = out = lightbox = None
+        if max(tw, th) <= 16:
+            raise MemoryError(f"Could not allocate {chosen} tile ({error})")
+        if tw > th:
+            m = tw//2
+            tile(x, y, m, th)
+            tile(x+m, y, tw-m, th)
+        else:
+            m = th//2
+            tile(x, y, tw, m)
+            tile(x, y+m, tw, th-m)
+
+    step = max(1, min(2048, int(tile_size)))
+    for y in range(0, out_h, step):
+        for x in range(0, out_w, step):
+            tile(x, y, min(out_w-x, step), min(out_h-y, step))
+    if negative == "both":
+        return neg, positive
+    return neg if negative is True else positive
