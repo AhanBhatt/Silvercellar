@@ -190,49 +190,52 @@ DEV inline uint32_t mix(uint32_t n) {
     return n^(n>>16);
 }
 
-// Integral of a compact, unit-mass quadratic B-spline dye cloud.
-DEV inline float cdf(float x) {
-    x=clip(x,-1.f,1.f);
-    return .5f+x*(.75f-.25f*x*x);
+// Integral of the projected, unit-mass quadratic cloud. Integrating the
+// warped axial profile over z gives exactly one (see emulsion.profile).
+DEV inline float aperture_mass(float t, float half, float r) {
+    if(t>=half+r || t<=-half-r) return 0.f;
+    if(t>=r-half && t<=half-r) return 1.f;
+    float a=clip((t-half)/r,-1.f,1.f);
+    float b=clip((t+half)/r,-1.f,1.f);
+    float width=(t>-r+half && t<r-half) ? (2.f*half)/r : b-a;
+    return width*(.75f-.25f*(a*a+a*b+b*b));
 }
 
-// Stratified, randomly displaced grains with exposure-dependent thinning.
-// The cell event has zero-mean residual and unit variance before convolution.
-// The scanner integrates the continuous cloud analytically over its rectangle.
-DEV inline float grains(float x, float y, float px, float cell, uint32_t key, float p,
-                        bool preview) {
-    float side=px/cell;
-    x/=cell; y/=cell;
-    const float half=side*.5f;
-    const float x0=x-half, x1=x+half, y0=y-half, y1=y+half;
-    // For very coarse previews use stratified aperture quadrature, retaining
-    // absolute addresses. Normal scans and the microscope integrate all cells.
+// Stable cell address and latent response. The depth-dependent development
+// probability is sampled via its marginal uniform U. Drawing z conditional
+// on U (see emulsion.py) marginalizes the depth dimension analytically here.
+DEV inline float grains(double x, double y, float px, float cell, uint32_t key,
+                        bool preview, const float *data, int w, int h, int c,
+                        int ox, int oy, float pitch) {
+    float side=px/cell, half=side*.5f;
+    // Never add a subpixel aperture to a large single-precision coordinate.
+    int ix=int(x/cell), iy=int(y/cell);
+    float fx=float(x/cell-ix), fy=float(y/cell-iy);
+    float x0=fx-half, x1=fx+half, y0=fy-half, y1=fy+half;
     const int step=preview ? 1+int(side/12.f) : 1;
-    float sum=0;
+    float sum=0.f;
     for(int j=int(floorf(y0-1.9f));j<=int(floorf(y1+1.9f));j+=step) {
-        uint32_t row=mix(uint32_t(j)^key);
+        uint32_t row=mix(uint32_t(j+iy)^key);
         for(int i=int(floorf(x0-1.9f));i<=int(floorf(x1+1.9f));i+=step) {
-            uint32_t h=mix(uint32_t(i)^row);
-            float event=float(mix(h^0x9e3779b9u)>>8)*(1.f/16777216.f)<p ? 1.f : 0.f;
-            if(i >= x0+1.9f && i <= x1-2.9f && j >= y0+1.9f && j <= y1-2.9f) {
-                sum+=event-p;
-                continue;
-            }
-            float dx=i+(float(h&255)+.5f)*(1.f/256.f);
-            float dy=j+(float((h>>8)&255)+.5f)*(1.f/256.f);
-            float radius=1.03f + ((h>>16)&255)*(.86f/255.f);
-            if(dx <= x0-radius || dx >= x1+radius || dy <= y0-radius || dy >= y1+radius)
-                continue;
+            uint32_t hash=mix(uint32_t(i+ix)^row);
+            float dx=(float(hash&255)+.5f)*(1.f/256.f);
+            float dy=(float((hash>>8)&255)+.5f)*(1.f/256.f);
             float mass=1.f;
-            if(dx < x0+radius || dx > x1-radius)
-                mass*=cdf((x1-dx)/radius)-cdf((x0-dx)/radius);
-            if(dy < y0+radius || dy > y1-radius)
-                mass*=cdf((y1-dy)/radius)-cdf((y0-dy)/radius);
-            sum+=mass*(event-p);
+            if(i<x0+1.9f || i>x1-2.9f || j<y0+1.9f || j>y1-2.9f) {
+                float radius=1.03f + ((hash>>16)&255)*(.86f/255.f);
+                mass=aperture_mass(fx-(i+dx),half,radius)*aperture_mass(fy-(j+dy),half,radius);
+                if(mass<=0.f) continue;
+            }
+            // This site belongs to one original photosensitive sample, even
+            // when an aperture is narrower than a cell or spans several edges.
+            int sx=limit(int(floorf(((i+ix)+dx)*cell/pitch))-ox,w);
+            int sy=limit(int(floorf(((j+iy)+dy)*cell/pitch))-oy,h);
+            float p=clip(.14f+data[3*(sy*w+sx)+c]*.37f,.12f,.87f);
+            float event=float(mix(hash^0x9e3779b9u)>>8)*(1.f/16777216.f)<p ? 1.f : 0.f;
+            sum+=mass*((event-p)/sqrtf(p*(1.f-p)));
         }
     }
-    // sqrt(pi) * 24 um; 6% edge correction for aperture-averaged clouds.
-    return sum*(45.f*step)/(sqrtf(p*(1.f-p))*cell*side*side);
+    return sum*(45.f*step)/(cell*side*side);
 }
 
 struct Filter {
@@ -373,6 +376,7 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
         run(count,[=] DEV (int i) {
             int c=i%3;
             float e=raw[i]-(g.stock==5 ? 0.f : signal[i]);
+            raw[i]=e; // log10 exposure after interlayer inhibition, for the microscope
             float D=curve(pre,e,c);
             // Push/pull does not change camera exposure. Time/temperature is
             // approximated by speed, gamma and chemical fog perturbations.
@@ -418,11 +422,17 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
             float spacing=g.spacing>0 ? g.spacing : g.stock==3 ? 2.45f : g.stock==4 ? 3.f : g.stock==5 ? 2.6f : 3.65f;
             for(int c=0;c<3;++c) {
                 base[c]=bilinear(dye,w,h,u,v,c);
-                float p=clip(.14f+base[c]*.37f,.12f,.87f);
+                if(g.mode==2) {
+                    result[3*i+c]=base[c];
+                    original[3*i+c]=bilinear(raw,w,h,u,v,c);
+                    continue;
+                }
                 noise[c]=g.grain>0.f && (g.stock!=5 || c==0)
-                    ? grains(float(cx),float(cy),float(g.pitch),spacing,
-                             mix(g.seed+c*0x9e3779b9u),p,g.preview) : 0.f;
+                    ? grains(cx,cy,float(g.pitch),spacing,
+                             mix(g.seed+c*0x9e3779b9u),g.preview,dye,w,h,c,
+                             g.ox,g.oy,float(g.source_pitch)) : 0.f;
             }
+            if(g.mode==2) return;
             for(int c=0;c<3;++c) {
                 float q=g.stock==5 ? noise[0] : .96f*noise[c]+.28f*noise[(c+1)%3];
                 float residual=q*curve(sigma,base[c],c)*g.grain*(1.f+.15f*g.push);
@@ -430,6 +440,10 @@ extern "C" __declspec(dllexport) int process(const Geometry* plan, const Profile
                 if(g.paper && !g.mode && g.layer<0 && g.source_pitch<13.*g.print_blur)
                     base[c]=bilinear(signal,w,h,u,v,c);
                 d[c]=base[c]+residual;
+            }
+            if(g.mode==3) {
+                for(int c=0;c<3;++c) result[3*i+c]=original_d[c];
+                return;
             }
             if(g.mode==1) {
                 for(int c=0;c<3;++c)

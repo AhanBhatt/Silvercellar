@@ -105,7 +105,7 @@ def main():
             w.negative.click()
             snap(25)
             w.scope_mode()
-            wait(lambda:not w.viewer.micro.isNull())
+            wait(lambda:w.strata.panes[0].batch is not None)
             snap(48,title="microscope")
             w.scope_mode()
             ready()

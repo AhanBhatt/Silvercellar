@@ -76,7 +76,12 @@ def smoke(app,folder):
         capture("split")
         w.split.click()
         w.scope_mode()
-        wait(lambda: not w.viewer.micro.isNull())
+        view=w.strata.panes[0]
+        wait(lambda: view.batch is not None and not view.pending)
+        if not len(view.batch):
+            raise RuntimeError("Strata returned an empty emulsion")
+        result["strata_sites"]=len(view.batch)
+        result["strata_device"]=view.surface.backend
         capture("scope")
         w.switch(3)
         capture("table")

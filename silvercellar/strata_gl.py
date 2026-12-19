@@ -1,0 +1,336 @@
+"""Native interactive Strata microscope. The GPU consumes the emulsion record ABI directly."""
+from __future__ import annotations
+
+import ctypes as C
+from dataclasses import dataclass
+from functools import lru_cache
+import os
+
+import numpy as np
+from PySide6.QtCore import Signal, Qt
+from PySide6.QtGui import QGuiApplication, QImage, QPainter, QSurfaceFormat
+from PySide6.QtWidgets import QWidget
+
+from .emulsion import GRAIN
+
+
+@dataclass(frozen=True, slots=True)
+class _Scene:
+    grains: np.ndarray
+    center: np.ndarray
+    axes: np.ndarray
+    pitch: float
+    mode: int = 0
+    scientific: bool = False
+    gap: float = 0.
+    clip: tuple[float, float] = (0., 100.)
+    layer: int = -1
+    selected: int = -1
+    mono: bool = False
+    slab: float = 4.
+    halide: bool = False
+
+
+_EMPTY = np.empty(0, dtype=GRAIN)
+_MODES = {"grains": 0, "section": 1, "light": 2}
+
+
+class _Viewport:
+    scene = _Scene(_EMPTY, np.zeros(3), np.eye(3), 1.)
+    backend = "CPU"
+    diagnostic = ""
+
+    def present(self, particles, center, rotation, pitch, *, mode="grains", scientific=False,
+                separation=0., clip=(0., 100.), layer=-1, selected=-1, mono=False,
+                section_um=8., precursors=None):
+        """Set a snapshot. The caller retains immutable grain buffers until replaced."""
+        if particles is None:
+            particles = _EMPTY
+        if particles.ndim != 1 or particles.dtype != GRAIN:
+            raise ValueError("Strata requires a vector of emulsion.GRAIN records")
+        self.scene = _Scene(np.ascontiguousarray(particles), np.array(center, float),
+                            np.array(rotation, float), float(pitch), _MODES[mode],
+                            bool(scientific), 0. if mono else float(separation),
+                            tuple(clip), int(layer), int(selected), bool(mono),
+                            section_um * .5, scientific if precursors is None else precursors)
+        self.update()
+
+    def pick(self, x, y):
+        """Return the nearest intersected particle's row at a logical pixel."""
+        from .strata_gl_cpu import pick
+        return pick(self.scene, x-self.width()*.5, y-self.height()*.5)
+
+    def _software(self):
+        from .strata_gl_cpu import raster
+        self.last = raster(self.scene, self.width(), self.height())
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(self.rect(), self.last)
+        p.end()
+
+
+class _Software(QWidget, _Viewport):
+    painted = Signal()
+
+    def paintEvent(self, event):
+        self._software()
+        self.painted.emit()
+
+    def capture(self):
+        return self.grab().toImage()
+
+
+def _format():
+    fmt = QSurfaceFormat()
+    fmt.setVersion(3, 3)
+    fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
+    fmt.setDepthBufferSize(0)
+    fmt.setStencilBufferSize(0)
+    fmt.setSamples(0)
+    fmt.setSwapInterval(0)
+    return fmt
+
+
+@lru_cache(maxsize=1)
+def _supported():
+    # Avoid installing a QOpenGLWidget on systems with no framebuffer support.
+    from PySide6.QtGui import QOffscreenSurface, QOpenGLContext
+    ctx = QOpenGLContext()
+    ctx.setFormat(_format())
+    if not ctx.create() or ctx.isOpenGLES() or ctx.format().version() < (3, 3):
+        return False
+    surface = QOffscreenSurface()
+    surface.setFormat(ctx.format())
+    surface.create()
+    if not surface.isValid() or not ctx.makeCurrent(surface):
+        return False
+    try:
+        _Functions(ctx)
+        return True
+    finally:
+        ctx.doneCurrent()
+        surface.destroy()
+
+
+class _Functions:
+    """Resolve native driver functions through the current Qt context.
+
+    PySide's versioned GL wrappers omit pointer arguments needed by instancing.
+    Use Qt's context-specific dispatch addresses instead of an SDK dependency.
+    """
+    def __init__(self, ctx):
+        proc = getattr(C, "WINFUNCTYPE", C.CFUNCTYPE)
+        i, u, f, p = C.c_int, C.c_uint, C.c_float, C.c_void_p
+        def bind(name, *args, returns=None):
+            addr = ctx.getProcAddress(("gl" + name).encode("ascii"))
+            if not addr:
+                raise RuntimeError("OpenGL entry point unavailable: " + name)
+            setattr(self, name, proc(returns, *args)(addr))
+        bind("GetString", u, returns=C.c_char_p)
+        bind("GenVertexArrays", i, p)
+        bind("DeleteVertexArrays", i, p)
+        bind("BindVertexArray", u)
+        bind("GenBuffers", i, p)
+        bind("DeleteBuffers", i, p)
+        bind("BindBuffer", u, u)
+        bind("BufferData", u, C.c_ssize_t, p, u)
+        bind("EnableVertexAttribArray", u)
+        bind("VertexAttribPointer", u, i, u, C.c_ubyte, i, p)
+        bind("VertexAttribIPointer", u, i, u, i, p)
+        bind("VertexAttribDivisor", u, u)
+        bind("GetUniformLocation", u, C.c_char_p, returns=i)
+        bind("Uniform1i", i, i)
+        bind("Uniform1f", i, f)
+        bind("Uniform2f", i, f, f)
+        bind("Uniform3f", i, f, f, f)
+        bind("DrawArraysInstanced", u, i, i, i)
+        bind("DrawArrays", u, i, i)
+        bind("DrawBuffers", i, p)
+        bind("BindFramebuffer", u, u)
+        bind("ClearColor", f, f, f, f)
+        bind("Clear", u)
+        bind("Disable", u)
+        bind("Enable", u)
+        bind("Viewport", i, i, i, i)
+        bind("BlendEquation", u)
+        bind("BlendFunc", u, u)
+        bind("ActiveTexture", u)
+        bind("BindTexture", u, u)
+
+
+def _gl_widget(parent):
+    from PySide6.QtOpenGLWidgets import QOpenGLWidget
+    from PySide6.QtOpenGL import QOpenGLFramebufferObject as FBO, QOpenGLShader, QOpenGLShaderProgram
+    from . import strata_gl_shader as shaders
+
+    class Surface(QOpenGLWidget, _Viewport):
+        painted = Signal()
+        backend = "OpenGL"
+        accum = None
+        gpu = None
+        uploaded = None
+        dims = None
+
+        def __init__(self):
+            super().__init__(parent)
+            self.setFormat(_format())
+
+        def _link(self, vertex, fragment, names):
+            prog = QOpenGLShaderProgram(self)
+            if not (prog.addShaderFromSourceCode(QOpenGLShader.Vertex, vertex)
+                    and prog.addShaderFromSourceCode(QOpenGLShader.Fragment, fragment)
+                    and prog.link()):
+                raise RuntimeError(prog.log()[:900])
+            uniforms = {key:self.gpu.GetUniformLocation(prog.programId(),key.encode())
+                        for key in names.split()}
+            return prog, uniforms
+
+        def initializeGL(self):
+            try:
+                self.setup()
+                self.context().aboutToBeDestroyed.connect(self.cleanup)
+            except Exception as exc:
+                self.fallback(exc)
+
+        def fallback(self, exc):
+            self.diagnostic = str(exc)
+            self.backend = "CPU"
+            self.gpu = None
+
+        def setup(self):
+            gl = self.gpu = _Functions(self.context())
+            self.backend = "OpenGL · " + gl.GetString(0x1F01).decode(errors="replace")
+            self.grain_prog, self.locations = self._link(
+                shaders.VERTEX, shaders.FRAGMENT,
+                "screen center rightAxis downAxis forward pitch mode selected layerFilter "
+                "zClip slab gap scientific halide mono")
+            self.resolve_prog, self.resolve = self._link(
+                shaders.QUAD, shaders.COMPOSITE,"lightTex mediumTex mode scientific")
+            self.vao = C.c_uint()
+            gl.GenVertexArrays(1,C.byref(self.vao))
+            gl.BindVertexArray(self.vao.value)
+            self.vbo = C.c_uint()
+            gl.GenBuffers(1,C.byref(self.vbo))
+            gl.BindBuffer(0x8892,self.vbo.value)  # ARRAY_BUFFER
+            for slot, (field, n, fmt) in enumerate((
+                    ("x",4,0x1406),("ry",4,0x1406),("layer",2,0x1404),
+                    ("exposure",4,0x1406),("seed",1,0x1405),("radius",1,0x1406))):
+                offset = GRAIN.fields[field][1]
+                if fmt == 0x1406:
+                    gl.VertexAttribPointer(slot,n,fmt,0,GRAIN.itemsize,offset)
+                else:
+                    gl.VertexAttribIPointer(slot,n,fmt,GRAIN.itemsize,offset)
+                gl.EnableVertexAttribArray(slot)
+                gl.VertexAttribDivisor(slot,1)
+            gl.BindVertexArray(0)
+            gl.BindBuffer(0x8892,0)
+
+        def cleanup(self):
+            if self.gpu:
+                self.makeCurrent()
+                self.gpu.DeleteVertexArrays(1,C.byref(self.vao))
+                self.gpu.DeleteBuffers(1,C.byref(self.vbo))
+                self.accum = self.uploaded = self.dims = None
+                self.gpu = None
+                self.doneCurrent()
+
+        def paintGL(self):
+            if self.gpu:
+                try:
+                    self.render_view()
+                except Exception as exc:
+                    self.gpu.BindFramebuffer(0x8D40,self.defaultFramebufferObject())
+                    self.fallback(exc)
+            if not self.gpu:
+                self._software()
+            self.painted.emit()
+
+        def render_view(self):
+            gl = self.gpu
+            w,h = self.width(),self.height()
+            scale = self.devicePixelRatioF()
+            output = round(w*scale),round(h*scale)
+            # Keep two floating accumulation planes per pane under 128 MiB.
+            factor = min(1.,(8_000_000/max(1,output[0]*output[1]))**.5)
+            dims = max(1,int(output[0]*factor)),max(1,int(output[1]*factor))
+            if self.dims != dims:
+                self.accum = FBO(*dims,FBO.NoAttachment,0x0DE1,0x881A) # RGBA16F
+                self.accum.addColorAttachment(*dims,0x881A)
+                if not self.accum.isValid() or len(self.accum.textures()) != 2:
+                    raise RuntimeError("Floating point framebuffer unavailable")
+                self.dims = dims
+            view = self.scene
+            data = view.grains
+            gl.Disable(0x0B71) # DEPTH_TEST
+            gl.Disable(0x0C11) # SCISSOR_TEST
+            gl.Disable(0x0B44) # CULL_FACE
+            gl.BindVertexArray(self.vao.value)
+            if self.uploaded is not data:
+                gl.BindBuffer(0x8892,self.vbo.value)
+                gl.BufferData(0x8892,data.nbytes,data.ctypes.data,0x88E8)
+                gl.BindBuffer(0x8892,0)
+                self.uploaded = data
+            self.accum.bind()
+            gl.Viewport(0,0,*dims)
+            gl.DrawBuffers(2,(C.c_uint*2)(0x8CE0,0x8CE1))
+            gl.ClearColor(0.,0.,0.,0.)
+            gl.Clear(0x00004000)
+            gl.Enable(0x0BE2) # BLEND
+            gl.BlendEquation(0x8006)
+            gl.BlendFunc(1,1)
+            self.grain_prog.bind()
+            loc = self.locations
+            gl.Uniform2f(loc["screen"],w,h)
+            gl.Uniform3f(loc["center"],*view.center)
+            for key,v in zip(("rightAxis","downAxis","forward"),view.axes):
+                gl.Uniform3f(loc[key],*v)
+            gl.Uniform1f(loc["pitch"],view.pitch)
+            gl.Uniform1f(loc["gap"],view.gap)
+            gl.Uniform1f(loc["slab"],view.slab)
+            gl.Uniform2f(loc["zClip"],*view.clip)
+            gl.Uniform1i(loc["layerFilter"],view.layer)
+            gl.Uniform1i(loc["selected"],view.selected)
+            gl.Uniform1i(loc["mode"],view.mode)
+            gl.Uniform1i(loc["mono"],view.mono)
+            gl.Uniform1i(loc["halide"],view.halide)
+            gl.Uniform1i(loc["scientific"],view.scientific)
+            if len(data):
+                gl.DrawArraysInstanced(0x0005,0,4,len(data)) # TRIANGLE_STRIP
+            gl.Disable(0x0BE2)
+            gl.BindFramebuffer(0x8D40,self.defaultFramebufferObject())
+            gl.Viewport(0,0,*output)
+            self.resolve_prog.bind()
+            loc = self.resolve
+            for i,tex in enumerate(self.accum.textures()):
+                gl.ActiveTexture(0x84C0+i)
+                gl.BindTexture(0x0DE1,tex)
+            gl.Uniform1i(loc["lightTex"],0)
+            gl.Uniform1i(loc["mediumTex"],1)
+            gl.Uniform1i(loc["scientific"],view.scientific)
+            gl.Uniform1i(loc["mode"],view.mode)
+            gl.DrawArrays(0x0004,0,3)
+            gl.BindTexture(0x0DE1,0)
+            gl.ActiveTexture(0x84C0)
+            gl.BindTexture(0x0DE1,0)
+            gl.BindVertexArray(0)
+            self.resolve_prog.release()
+
+        def capture(self):
+            return self.grabFramebuffer()
+
+    return Surface()
+
+
+def create_surface(parent=None):
+    """Use native desktop OpenGL where available. Software mode needs no GL context."""
+    problem = ""
+    if (os.environ.get("SILVERCELLAR_STRATA","").lower() != "cpu"
+            and QGuiApplication.platformName() not in ("offscreen","minimal")):
+        try:
+            if _supported():
+                return _gl_widget(parent)
+        except (ImportError, RuntimeError, OSError) as exc:
+            problem = str(exc)
+    widget = _Software(parent)
+    widget.diagnostic = problem
+    return widget

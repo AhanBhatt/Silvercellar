@@ -147,7 +147,7 @@ def pitch(image: np.ndarray, settings: Settings) -> float:
 
 def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=None,
            negative=False, progress=None, backend="auto", region=None, layer=-1,
-           tile_size=2048, pixel_um=None, source_id=0):
+           tile_size=2048, pixel_um=None, source_id=0, _probe=0, _prepared=None):
     """Develop a whole frame or a continuous film window.
 
     region = (center_x, center_y, width_px, height_px, micrometres_per_pixel).
@@ -155,6 +155,8 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     layer 0..2 isolates dye transmittance. Pass negative='both' for (negative,
     positive), True for a D65 lightbox, or 'status' for measured density.
     For calibrated target tests set pixel_um and meter_ev explicitly.
+    Internal probes return (dye above base, log10 exposure) before grain (2)
+    or projected density after grain (3), independent of print and scan.
     A progress(fraction) exception stops the render between tiles.
     """
     if image.ndim != 3 or image.shape[2] != 3 or not image.size:
@@ -163,6 +165,8 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         raise ValueError("Unknown layer or stock")
     if negative not in (False, True, "status", "both") or (layer != -1 and negative):
         raise ValueError("Unknown or incompatible render mode")
+    if _probe not in (0, 2, 3) or (_probe and (negative or settings.invert or layer != -1)):
+        raise ValueError("Incompatible emulsion probe")
     ev = meter(image) if meter_ev is None else meter_ev
     stock = CATALOG[settings.stock]
     p = _profile(stock.profile)
@@ -188,12 +192,17 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     from . import darkroom
     original = source
     settings, ev, fog, print_blur = darkroom.process(settings,ev)
-    if darkroom.before(settings):
+    if _prepared is not None:
+        if _prepared.shape != source.shape:
+            raise ValueError("Prepared source does not match render")
+        source = _prepared
+        source_id = 0
+    elif darkroom.before(settings):
         source = darkroom.prepare(source,settings,source_pitch)
         source_id = 0
     if fog or settings.cross_process or settings.bleach or print_blur!=1:
         source_id=0
-    if settings.diffusion:
+    if _prepared is None and settings.diffusion:
         from .scan import diffuse
         source = diffuse(source, settings.diffusion, source_pitch)
         source_id = 0
@@ -230,7 +239,10 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         return (neg,pos) if negative=="both" else pos
     halo = 103. if settings.stock <= 1 else 65. if stock.native == 4 else 50.
     halo = max(halo, float(p["scatter"][:6].max()))
-    padding = (min(128, math.ceil(3 * halo / source_pitch)) +
+    # The development state is keyed to the source pixel at a cloud's
+    # centre. Include these neighbouring pixels before optical convolution.
+    cloud_padding = math.ceil(1.9*(stock.spacing or 3.65) / source_pitch) if settings.grain else 0
+    padding = (cloud_padding + min(128, math.ceil(3 * halo / source_pitch)) +
                min(128, math.ceil(3 * float(p["scatter"][9]) / source_pitch)) +
                (min(128, math.ceil(13.2 * print_blur / source_pitch)) if settings.paper else 0) + 2)
     chosen = device() if backend == "auto" else backend
@@ -249,10 +261,13 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
         paper_requested = s.print_mode == "Photographic paper"
         if (cinema_primary and paper_requested) or (not cinema_primary and cinema_requested):
             scanner,generation = _other_paper(stock.profile)
+    if _probe:
+        source_id = 0
+        scanner, generation = p["status"], p["generation"]
     developed_id = _developed_id(source_id, generation, s.stock, exposure, s.wb, s.push,
                                   s.halation, s.paper, source_pitch) if source_id else 0
     positive = np.empty((out_h, out_w, 3), np.float32)
-    neg = np.empty_like(positive) if negative in (True, "both") else None
+    neg = np.empty_like(positive) if negative in (True, "both") or _probe == 2 else None
     finished = 0
     if progress:
         progress(0.)
@@ -276,7 +291,7 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
                 out = positive[y:y+th] if direct else np.empty((th, tw, 3), np.float32)
                 lightbox = None if neg is None else neg[y:y+th] if direct else np.empty_like(out)
                 plan = _Geometry(left, top, scale, source_pitch, x2-x1, y2-y1, x1, y1,
-                                 tw, th, stock.native, int(negative == "status"), layer, int(s.paper),
+                                 tw, th, stock.native, _probe or int(negative == "status"), layer, int(s.paper),
                                  int((bool(max_size) and region is None) or scale > 1000),
                                  s.seed, exposure, 2.**(.60*s.wb), s.push, s.halation*stock.halation,
                                  s.grain, s.contrast, 2.**(.48*s.balance), stock.spacing,
@@ -318,6 +333,8 @@ def render(image: np.ndarray, settings: Settings, *, meter_ev=None, max_size=Non
     for y in range(0, out_h, step):
         for x in range(0, out_w, step):
             tile(x, y, min(out_w-x, step), min(out_h-y, step))
+    if _probe:
+        return (positive, neg) if _probe == 2 else positive
     if layer<0 and negative in (False,"both"):
         positive = finish(positive)
     if negative == "both":

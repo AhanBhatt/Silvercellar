@@ -73,9 +73,9 @@ def source():
         'expose(Geometry g, in source, in chroma, out raw)',
         'spill(out raw)',
         'inhibit(Profile f, in signal, in curves, out raw, out dye, float a, float b, float z)',
-        'develop(Geometry g, in raw, in signal, in pre, out dye)',
+        'develop(Geometry g, out raw, in signal, in pre, out dye)',
         'bleach(Geometry g, out dye)',
-        'scan_film(Geometry g, Profile f, in dye, in signal, in sigma, in scan, in neg, '
+        'scan_film(Geometry g, Profile f, in raw, in dye, in signal, in sigma, in scan, in neg, '
         'out result, out original)',
     ]
     result = PREAMBLE + convert(structs+helpers) + BLUR

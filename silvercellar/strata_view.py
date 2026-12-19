@@ -1,0 +1,436 @@
+"""One physical viewport. Workers exchange immutable batches with the GUI thread."""
+from __future__ import annotations
+
+import math
+import numpy as np
+from PySide6.QtCore import Qt, QTimer, QRectF, QPointF
+from PySide6.QtGui import QImage, QPainter, QPen, QColor, QPolygonF
+from PySide6.QtWidgets import QWidget
+
+from .emulsion import Field
+from .strata_space import TileCache, plan, ruler
+from .theme import GOLD, TEXT, DIM, font, STOCK_COLORS, STOCKS
+from .workers import Lane, bitmap
+
+
+def _render(emit, stop, field, region, layer):
+    from .workers import Interrupted
+    def check(*_):
+        if stop.is_set():
+            raise Interrupted()
+    image = field.region(region, layer=layer, progress=check,
+                         max_size=1600 if region is None else None)
+    check()
+    emit("image", (region, layer, bitmap(image)))
+
+
+def _tiles(emit, stop, cache, field, job):
+    batch = cache.gather(field, job, stop)
+    if batch is not None:
+        emit("batch", (job, batch))
+
+
+def _probe(emit, stop, field, row, x, y):
+    info = field.inspect(row) if row is not None else None
+    if not stop.is_set():
+        emit("probe", (info, field.ray(x, y)))
+
+
+def _point(rect, xy):
+    return QPointF(rect.left()+rect.width()*xy[0], rect.top()+rect.height()*xy[1])
+
+
+class Navigator(QWidget):
+    """The image bounds exclude the letterbox. The reticle has no size meaning."""
+    def __init__(self, scope):
+        super().__init__()
+        self.scope = scope
+        self.setFixedHeight(142)
+        self.setCursor(Qt.CrossCursor)
+        self.setToolTip("Click or drag to inspect any position on the film")
+
+    def bounds(self):
+        f = self.scope.panes[0].field
+        if f is None:
+            return QRectF()
+        s = min((self.width()-4)/f.width, (self.height()-4)/f.height)
+        rect = QRectF(0, 0, f.width*s, f.height*s)
+        rect.moveCenter(QRectF(self.rect()).center())
+        return rect
+
+    def paintEvent(self, _):
+        pane = self.scope.panes[0]
+        cam = self.scope.camera
+        if pane.field is None:
+            return
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#111214"))
+        r = self.bounds()
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        p.drawImage(r, pane.overview)
+        pts = cam.footprint(pane.field, pane.width(), pane.height(),
+                            self.scope.separation, self.scope.section, pane.flat)
+        poly = QPolygonF([_point(r, xy) for xy in pts])
+        center = _point(r, cam.xy)
+        p.setClipRect(r.adjusted(-1,-1,1,1))
+        for width, color in [(3.5,"#89101010"), (1.4,GOLD)]:
+            p.setPen(QPen(QColor(color), width))
+            p.drawPolygon(poly)
+            if poly.boundingRect().width()<18 or poly.boundingRect().height()<18:
+                p.drawEllipse(center, 6, 6)
+                for v in (QPointF(1,0), QPointF(0,1)):
+                    for d in (-1,1):
+                        p.drawLine(center+v*(4*d), center+v*(11*d))
+        p.end()
+
+    def jump(self, pos):
+        r = self.bounds()
+        if not r.isEmpty():
+            cam = self.scope.camera
+            cam.xy = np.clip([(pos.x()-r.left())/r.width(), (pos.y()-r.top())/r.height()],0.,1.)
+            cam.fitted = False
+            self.scope.cancel_zoom()
+            self.scope.refresh()
+
+    def mousePressEvent(self, e):
+        if self.bounds().contains(e.position()):
+            self.jump(e.position())
+
+    def mouseMoveEvent(self, e):
+        if e.buttons() & Qt.LeftButton:
+            self.jump(e.position())
+
+
+class Overlay(QWidget):
+    """Screen-space measurement annotations. No grain is drawn here."""
+    def paintEvent(self, _):
+        v = self.parent()
+        f = v.field
+        if f is None:
+            return
+        cam = v.scope.camera
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w,h = self.width(),self.height()
+
+        def plate(x,y,width,height):
+            p.setPen(QPen(QColor("#39ffffff"),1))
+            p.setBrush(QColor(18,19,20,222))
+            p.drawRoundedRect(QRectF(x,y,width,height),7,7)
+
+        def line(x,y,s,color=TEXT,size=12,mono=False):
+            p.setPen(QColor(color))
+            p.setFont(font(size,500 if mono else 600,mono))
+            p.drawText(QPointF(x,y),s)
+
+        name = STOCKS[f.settings.stock]
+        p.setFont(font(13,600))
+        name = p.fontMetrics().elidedText(name, Qt.ElideRight,max(30,w-115))
+        plate(16,16,p.fontMetrics().horizontalAdvance(name)+68,33)
+        line(28,37,"AB"[v.index],GOLD,13)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(STOCK_COLORS[f.settings.stock]))
+        p.drawEllipse(QPointF(53,32),4,4)
+        line(65,37,name,TEXT,13)
+        if v.issue:
+            tip = v.issue
+        elif f.settings.invert:
+            tip = "Inverted scan  ·  emulsion unknown"
+        elif v.pending:
+            tip = "Resolving…"
+        elif v.flat:
+            tip = "Integrated  ·  zoom to resolve" if cam.mode!="photo" else "Developed photograph"
+        else:
+            tip = f"{len(v.batch):,} sites" if v.batch is not None else "Loading"
+            if v.job and v.job.stride>1:
+                tip += f"  ·  {v.job.stride}× subsample"
+        p.setFont(font(12,600))
+        tip = p.fontMetrics().elidedText(tip, Qt.ElideRight,max(40,w-56))
+        tw = p.fontMetrics().horizontalAdvance(tip)+23
+        plate(16,55,tw,26)
+        line(27,72,tip,GOLD if v.issue or v.pending else "#d5d4d2")
+
+        length, units = ruler(cam.pitch,min(120,max(28,w-182)))
+        mag = 25400./self.logicalDpiX()/cam.pitch
+        ratio = f"{mag:.0f}×" if mag>=10 else f"{mag:.1f}×"
+        plate(16,h-50,length+140,34)
+        y = h-33
+        p.setPen(QPen(QColor(GOLD),1.6))
+        p.drawLine(QPointF(28,y),QPointF(28+length,y))
+        for xx in (28,28+length):
+            p.drawLine(QPointF(xx,y-4),QPointF(xx,y+4))
+        line(38+length,y+4,units,TEXT,12,True)
+        line(94+length,y+4,ratio,DIM,12,True)
+        if w>540:
+            x,y,z = cam.center(f)
+            text = f"{x/1000:.4f}  ×  {y/1000:.4f} mm"
+            p.setFont(font(12,500,True))
+            tw = p.fontMetrics().horizontalAdvance(text)+24
+            plate(w-tw-16,h-50,tw,34)
+            line(w-tw-4,h-29,text,TEXT,12,True)
+        if cam.mode=="light" and not v.flat:
+            p.setPen(QPen(QColor("#bc121212"),3))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(QPointF(w/2,h/2),5,5)
+            p.setPen(QPen(QColor("#e8ffffff"),1))
+            p.drawEllipse(QPointF(w/2,h/2),5,5)
+        if not v.flat and v.scope.scientific and cam.mode!="light" and w>545:
+            keys = [("AgX","#a8becf"), ("Ag","#ececec")] if f.stock.mono else [
+                ("AgX","#b1c2d8"),("R","#fb8975"),("G","#77dfac"),("B","#7bb8ff")]
+            plate(w-16-47*len(keys),16,47*len(keys),33)
+            for i,(title,tint) in enumerate(keys):
+                line(w-4-47*(len(keys)-i),37,title,tint)
+        p.end()
+
+
+class Pane(QWidget):
+    def __init__(self, scope, index):
+        super().__init__()
+        self.scope = scope
+        self.index = index
+        self.setMinimumSize(120,120)
+        self.setCursor(Qt.OpenHandCursor)
+        self.setFocusPolicy(Qt.ClickFocus)
+        self.field = self.surface = self.batch = self.job = None
+        self.detail = self.selection = self.selected_id = None
+        self.selected = -1
+        self.overview = QImage()
+        self.cache = TileCache()
+        self.pending = False
+        self.issue = ""
+        self.hud = Overlay(self)
+        self.hud.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.tiles = Lane(self.receive_tiles, f"volume-{index}")
+        self.photo = Lane(self.receive_photo, f"image-{index}")
+        self.probe = Lane(self.receive_probe, f"probe-{index}")
+        self.wakeup = QTimer(self, singleShot=True)
+        self.wakeup.timeout.connect(self.resolve)
+        self.drag = None
+        self.requested = None
+
+    @property
+    def flat(self):
+        return (self.field is None or self.field.settings.invert or
+                self.scope.camera.mode=="photo" or self.scope.camera.pitch>self.field.cell*.135)
+
+    @property
+    def layer(self):
+        return self.scope.layer if self.field and self.field.layers>1 else -1
+
+    def bind(self, image, settings, ev, overview=None):
+        if self.field and self.field.image is image and self.field.settings==settings and self.field.meter_ev==ev:
+            return
+        self.clear()
+        self.field = Field(image,settings,meter_ev=ev)
+        if overview is not None:
+            self.overview = overview
+        else:
+            self.photo.submit(_render,self.field,None,-1)
+        self.update()
+
+    def clear(self, closing=False):
+        self.wakeup.stop()
+        for lane in (self.tiles,self.photo,self.probe):
+            lane.close() if closing else lane.stop()
+        self.overview = QImage()
+        self.cache = TileCache()
+        self.field = self.job = self.batch = self.requested = self.detail = None
+        self.selection = self.selected_id = None
+        self.selected = -1
+        self.pending = False
+        self.issue = ""
+        if self.surface is not None:
+            self.surface.hide()
+        self.update()
+        self.hud.update()
+
+    def accept(self, lane, event):
+        ticket,topic,payload = event
+        if ticket != lane.ticket or self.field is None:
+            return False
+        if topic=="error":
+            self.issue = payload
+            self.pending = False
+            self.hud.update()
+            self.setToolTip(payload)
+            return False
+        return True
+
+    def receive_photo(self,event):
+        if self.accept(self.photo,event):
+            region,layer,photo = event[2]
+            if region is None:
+                self.overview = photo
+                if self.flat:
+                    self.wakeup.start(10)
+            else:
+                self.detail = region,layer,photo
+                self.pending = False
+            self.update()
+            self.hud.update()
+
+    def receive_tiles(self,event):
+        if not self.accept(self.tiles,event):
+            return
+        self.job,self.batch = event[2]
+        self.pending = False
+        self.selected = -1
+        if self.selected_id is not None:
+            g = self.batch
+            l,x,y = self.selected_id
+            matches = np.flatnonzero((g["layer"]==l)&(g["cell_x"]==x)&(g["cell_y"]==y))
+            if len(matches):
+                self.selected = int(matches[0])
+        self.present()
+
+    def receive_probe(self,event):
+        if self.accept(self.probe,event):
+            self.scope.measure(self,*event[2])
+
+    def refresh(self):
+        if self.field is None:
+            return
+        cam = self.scope.camera
+        if self.flat:
+            if self.requested is not None:
+                self.tiles.stop()
+                self.requested = None
+            if self.surface:
+                self.surface.hide()
+            self.update()
+            self.hud.update()
+            self.wakeup.start(60)
+        else:
+            if self.surface is None:
+                from .strata_gl import create_surface
+                self.surface = create_surface(self)
+                self.surface.setAttribute(Qt.WA_TransparentForMouseEvents)
+                self.surface.setGeometry(self.rect())
+                self.hud.raise_()
+            job = plan(self.field,cam.center(self.field),cam.pitch,self.width(),self.height())
+            if self.requested!=job:
+                self.requested = job
+                self.pending = True
+                self.tiles.submit(_tiles,self.cache,self.field,job)
+            self.present()
+            if cam.mode=="light":
+                self.wakeup.start(85)
+
+    def present(self):
+        if not self.flat and self.batch is not None:
+            s,f = self.scope,self.field
+            cam = s.camera
+            self.surface.present(self.batch,cam.center(f),cam.rotation,cam.pitch,
+                mode=cam.mode,scientific=s.scientific,separation=s.separation,
+                clip=(s.near*f.thickness,s.far*f.thickness),layer=self.layer,
+                selected=self.selected,mono=f.stock.mono,section_um=s.section)
+            self.surface.show()
+        self.hud.update()
+
+    def resolve(self):
+        if self.field is None:
+            return
+        cam,f = self.scope.camera,self.field
+        if self.flat and not self.overview.isNull():
+            if self.layer<0 and cam.pitch>=f.width/self.overview.width():
+                self.pending = False
+                self.detail = None
+                self.photo.stop()
+                self.update()
+                self.hud.update()
+            else:
+                region = (*cam.xy,self.width(),self.height(),cam.pitch)
+                if self.detail is None or self.detail[:2]!=(region,self.layer):
+                    self.pending = True
+                    self.hud.update()
+                    self.photo.submit(_render,f,region,self.layer)
+        elif cam.mode=="light" and not self.flat:
+            self.probe.submit(_probe,f,None,*cam.center(f)[:2])
+
+    def paintEvent(self, _):
+        f = self.field
+        p = QPainter(self)
+        p.fillRect(self.rect(),QColor("#101113"))
+        if f and not self.overview.isNull():
+            cam = self.scope.camera
+            w,h = f.width/cam.pitch,f.height/cam.pitch
+            frame = QRectF(self.width()/2-w*cam.xy[0],self.height()/2-h*cam.xy[1],w,h)
+            p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+            p.setClipRect(frame.intersected(QRectF(self.rect())))
+            # Only blit the visible overview fragment, even at extreme zoom.
+            dst = frame.intersected(QRectF(self.rect()))
+            src = QRectF((dst.x()-frame.x())/w*self.overview.width(),
+                         (dst.y()-frame.y())/h*self.overview.height(),
+                         dst.width()/w*self.overview.width(),dst.height()/h*self.overview.height())
+            p.drawImage(dst,self.overview,src)
+            if self.detail and self.detail[1]==self.layer:
+                (x,y,n,m,pitch),_,image = self.detail
+                target = QRectF(0,0,n*pitch/cam.pitch,m*pitch/cam.pitch)
+                target.moveCenter(_point(frame,(x,y)))
+                p.drawImage(target,image)
+        p.end()
+
+    def resizeEvent(self,e):
+        self.hud.setGeometry(self.rect())
+        if self.surface:
+            self.surface.setGeometry(self.rect())
+        if self.field:
+            self.scope.resize_later.start(8)
+
+    def mousePressEvent(self,e):
+        if self.field is None:
+            return
+        self.scope.cancel_zoom()
+        self.drag = self.last = e.position()
+        self.panning = (self.flat or e.button()!=Qt.LeftButton or bool(e.modifiers()&Qt.ShiftModifier))
+        self.rolling = bool(e.modifiers() & Qt.AltModifier)
+        self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self,e):
+        if self.drag is None or self.field is None:
+            return
+        pos = e.position()
+        if self.last==self.drag and (pos-self.drag).manhattanLength()<3:
+            return
+        d = pos-self.last
+        self.last = pos
+        if self.panning:
+            self.scope.camera.pan(d.x(),d.y(),self.field,np.eye(3) if self.flat else None)
+        else:
+            self.scope.camera.orbit(d.x(),d.y(),self.rolling)
+        self.scope.refresh()
+
+    def mouseReleaseEvent(self,e):
+        self.setCursor(Qt.OpenHandCursor)
+        if (self.drag is not None and (self.drag-e.position()).manhattanLength()<3 and
+                e.button()==Qt.LeftButton and not self.flat and self.batch is not None):
+            self.pick(e.position())
+        self.drag = None
+
+    def pick(self,pos):
+        i = self.surface.pick(pos.x(),pos.y())
+        self.selected = i
+        self.selected_id = None
+        self.wakeup.stop()
+        self.probe.stop()
+        if 0<=i<len(self.batch):
+            row = self.batch[i].copy()
+            self.selected_id = tuple(int(row[k]) for k in ("layer","cell_x","cell_y"))
+            self.probe.submit(_probe,self.field,row,float(row["x"]),float(row["y"]))
+        self.scope.measure(self,None,None)
+        self.present()
+
+    def mouseDoubleClickEvent(self,e):
+        if self.field:
+            d = e.position()-QPointF(self.width()/2,self.height()/2)
+            cam = self.scope.camera
+            cam.pan(-d.x(),-d.y(),self.field,np.eye(3) if self.flat else None)
+            self.scope.magnify(max(2,cam.pitch/.085) if self.flat else 2, self)
+
+    def wheelEvent(self,e):
+        n = e.angleDelta().y()/120. if e.angleDelta().y() else e.pixelDelta().y()/60.
+        if self.field and n:
+            d = e.position()-QPointF(self.width()/2,self.height()/2)
+            self.scope.magnify(math.exp(max(-3,min(3,n*.29))),self,d.x(),d.y(),smooth=True)
+        e.accept()
+

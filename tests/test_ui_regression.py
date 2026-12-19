@@ -34,15 +34,21 @@ def wait(qt, ready):
     raise AssertionError("Timed out waiting for a development job")
 
 
-def test_scope_preserves_fit_and_zoom(qt):
-    v = Viewer()
-    for zoom, center in [(1., QPointF(.5, .5)), (4., QPointF(.67, .35))]:
-        v.zoom, v.center = zoom, center
-        v.set_scope(True)
-        v.reset()
-        v.center = QPointF(.01, .98)
-        v.set_scope(False)
-        assert (v.zoom, v.center) == (zoom, center)
+def test_scope_preserves_fit_and_zoom(qt,tmp_path):
+    w = Window(tmp_path/"strata")
+    w.setAttribute(Qt.WA_DontShowOnScreen)
+    w.show()
+    v = w.viewer
+    try:
+        for zoom, center in [(1., QPointF(.5, .5)), (4., QPointF(.67, .35))]:
+            v.zoom, v.center = zoom, center
+            w.scope.click()
+            w.strata.camera.xy[:] = (.01,.98)
+            w.scope.click()
+            assert (v.zoom, v.center) == (zoom, center)
+    finally:
+        w.close()
+        qt.processEvents()
 
 
 def test_zoom_samples_all_views_at_native_coordinates(qt):

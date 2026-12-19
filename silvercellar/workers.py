@@ -164,15 +164,13 @@ class Developer:
                 s = replace(settings, stock=start+i) if mode == 1 else replace(settings, exposure=i-2)
                 emit('tile', (i, bitmap(render(s, max_size=size))))
             emit('ready', None)
-        elif mode == 4:
-            emit('scope', (region, bitmap(render(settings, region=region, layer=layer))))
         elif mode == 5:
             neg, pos = render(settings, region=region, negative='both')
             original = original_region(crop, region, engine.pitch(source, settings), check)
             check()
             emit('detail', (region, bitmap(pos), bitmap(original), bitmap(neg)))
         elif mode == 6:
-            emit('overview', bitmap(render(settings, max_size=340)))
+            emit('overview', bitmap(render(settings, max_size=size, source_id=self.preview_id)))
 
 def thumbnail(emit, stop, key, path, edits):
     from . import imaging, engine

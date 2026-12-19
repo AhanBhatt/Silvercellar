@@ -1,0 +1,376 @@
+"""Strata, Silvercellar's in-process emulsion microscope."""
+from dataclasses import replace
+import math
+
+import numpy as np
+from PySide6.QtCore import Qt, QTimer, QSignalBlocker
+from PySide6.QtWidgets import QWidget, QScrollArea, QComboBox, QDoubleSpinBox, QMenu
+
+from .model import Settings, STOCKS
+from .strata_space import Camera
+from .strata_view import Pane, Navigator
+from .theme import box, button, label, rule, Segments, Track
+
+MODES = ("photo","grains","section","light")
+GUIDE = "Drag to orbit   ·   Shift to pan   ·   Alt to roll   ·   Scroll to zoom   ·   Click a grain to inspect"
+
+
+class Recipe(QWidget):
+    """A edits the actual negative. B stays independent of the edit history."""
+    def __init__(self,scope,index):
+        super().__init__()
+        self.scope = scope
+        self.index = index
+        layout = box(self,vertical=True,gap=5)
+        head = box(gap=6)
+        head.addWidget(label("AB"[index],"warn"))
+        self.stocks = QComboBox()
+        self.stocks.setAccessibleName("Film " + "AB"[index])
+        self.stocks.addItems(STOCKS)
+        self.stocks.setMinimumWidth(0)
+        self.stocks.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.stocks.setStyleSheet("QComboBox { padding:5px; }")
+        self.stocks.activated.connect(self.change)
+        head.addWidget(self.stocks,1)
+        if index:
+            head.addWidget(button("","bookmark",self.presets,"Copy A or load a saved recipe into B"))
+        layout.addLayout(head)
+        controls = box(gap=5)
+        self.knobs = []
+        for name,limit,hint in (("EV",4,"Exposure in stops"),("Push",2,"Push / pull in stops")):
+            controls.addWidget(label(name,"dim"))
+            spin = QDoubleSpinBox()
+            spin.setRange(-limit,limit)
+            spin.setSingleStep(.25)
+            spin.setToolTip(hint)
+            spin.setAccessibleName(hint + " " + "AB"[index])
+            spin.setKeyboardTracking(False)
+            spin.valueChanged.connect(self.change)
+            controls.addWidget(spin,1)
+            self.knobs.append(spin)
+        layout.addLayout(controls)
+
+    def load(self,settings):
+        self.stocks.setCurrentIndex(settings.stock)
+        for spin,value in zip(self.knobs,(settings.exposure,settings.push)):
+            with QSignalBlocker(spin):
+                spin.setValue(value)
+
+    def change(self,*_):
+        s = self.scope.other if self.index else self.scope.host.settings
+        if s:
+            s = replace(s,stock=self.stocks.currentIndex(),exposure=self.knobs[0].value(),
+                        push=self.knobs[1].value())
+            if self.index:
+                self.scope.reference(s)
+            else:
+                self.scope.host.change(s)
+
+    def presets(self):
+        host = self.scope.host
+        menu = QMenu(self)
+        menu.addAction("Copy current development",lambda:self.scope.reference(host.settings))
+        recipes = host.catalog.recipes()
+        if recipes:
+            menu.addSeparator()
+        for name,value in recipes.items():
+            menu.addAction(name,lambda checked=False,v=value:self.scope.reference(Settings.load(v)))
+        menu.exec(self.mapToGlobal(self.rect().bottomLeft()))
+
+
+class Strata(QWidget):
+    def __init__(self,host):
+        super().__init__()
+        self.host = host
+        self.camera = Camera()
+        self.key = self.other = None
+        self.saved = host.catalog.get("strata",{})
+        self.comparing = False
+        self.scientific = False
+        self.layer = -1
+        self.separation,self.near,self.far,self.section = 0.,0.,1.,6.
+        self.distance = 0.
+        self.tween = QTimer(self,interval=10)
+        self.tween.setTimerType(Qt.PreciseTimer)
+        self.tween.timeout.connect(self.advance)
+        self.resize_later = QTimer(self,singleShot=True)
+        self.resize_later.timeout.connect(self.resized)
+        self.redraw = QTimer(self,singleShot=True)
+        self.redraw.timeout.connect(self.update_nav)
+        root = box(self,gap=0)
+        canvas = box(vertical=True,gap=2)
+        stages = box(gap=2)
+        self.panes = [Pane(self,i) for i in range(2)]
+        for v in self.panes:
+            stages.addWidget(v,1)
+        self.panes[1].hide()
+        canvas.addLayout(stages,1)
+        self.guide = label(GUIDE,"dim")
+        self.guide.setFixedHeight(28)
+        self.guide.setMinimumWidth(0)
+        self.guide.setAlignment(Qt.AlignCenter)
+        from PySide6.QtWidgets import QSizePolicy
+        self.guide.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
+        canvas.addWidget(self.guide)
+        root.addLayout(canvas,1)
+        rail = QWidget()
+        rail.setObjectName("rail")
+        rail.setAttribute(Qt.WA_StyledBackground)
+        rail.setFixedWidth(298)
+        body = box(rail,vertical=True,gap=0)
+        root.addWidget(rail)
+        heading = box(margin=(16,8,12,6))
+        heading.addWidget(label("Strata","title"))
+        heading.addWidget(label("EMULSION","kicker"),1)
+        heading.addWidget(button("","rotate-ccw",self.reset,"Reset camera and cuts  ·  R"))
+        body.addLayout(heading)
+        scroller = self.scroller = QScrollArea()
+        scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroller.setWidgetResizable(True)
+        inside = QWidget()
+        scroller.setWidget(inside)
+        body.addWidget(scroller,1)
+        layout = box(inside,vertical=True,margin=(15,0,14,12),gap=9)
+        self.nav = Navigator(self)
+        layout.addWidget(self.nav)
+        self.position = label("","number")
+        self.position.setAlignment(Qt.AlignCenter)
+        self.position.setToolTip("Source pixel and film distance per logical display pixel. Magnification uses logical screen DPI.")
+        layout.addWidget(self.position)
+        self.appearance = Segments(["Optical","Scientific"])
+        self.appearance.selected.connect(self.appear)
+        self.appearance.setToolTip("Scientific identifies sensitivity records and shows pre-fix halide sites. In Light transport it maps absorbed light.")
+        layout.addWidget(self.appearance)
+        self.layers = Segments(["All","Red","Green","Blue"])
+        self.layers.selected.connect(self.isolate)
+        self.layers.setToolTip("Photosensitive record. Monochrome has a single silver layer.")
+        layout.addWidget(self.layers)
+        self.reading = label("","number")
+        self.reading.setWordWrap(True)
+        self.reading.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.reading.hide()
+        layout.addWidget(self.reading)
+        self.cuts = QWidget()
+        cuts = box(self.cuts,vertical=True,gap=6)
+        self.tracks = {}
+        for key,name,low,high,val in (("separation","Spread",0,20,0),
+                                     ("near","Near",0,1,0),("far","Far",0,1,1),
+                                     ("section","Y slice",.2,48,6)):
+            row = QWidget()
+            line = box(row,gap=5)
+            title = label(name,"dim")
+            title.setFixedWidth(44)
+            line.addWidget(title)
+            track = Track(low,high,val)
+            track.setAccessibleName(name)
+            track.valueChanged.connect(lambda value,k=key:self.cut(k,value/100))
+            line.addWidget(track,1)
+            value = label("","number")
+            value.setFixedWidth(64)
+            value.setAlignment(Qt.AlignRight|Qt.AlignVCenter)
+            line.addWidget(value)
+            self.tracks[key] = track,value,row
+            cuts.addWidget(row)
+        self.tracks["separation"][0].setToolTip("Extra space between sensitivity records for display only")
+        self.tracks["near"][0].setToolTip("Clip from incident surface. A and B share fractional depth.")
+        self.tracks["far"][0].setToolTip("Clip from the support side. Depth readouts refer to A.")
+        layout.addWidget(self.cuts)
+        layout.addWidget(rule())
+        self.recipes = [Recipe(self,i) for i in range(2)]
+        for editor in self.recipes:
+            layout.addWidget(editor)
+        self.recipes[1].hide()
+        self.device = label("","dim")
+        self.device.setWordWrap(True)
+        self.device.setMaximumWidth(256)
+        layout.addWidget(self.device)
+        layout.addStretch()
+
+    def start(self,key):
+        if self.key != key:
+            self.end()
+            self.camera = Camera()
+            self.key = key
+            self.other = None
+            if self.saved.get("key")==key:
+                self.camera.xy = np.array(self.saved["xy"],float)
+                self.camera.pitch = self.saved["pitch"]
+                self.camera.depth = self.saved["depth"]
+                self.camera.fitted = self.saved["fit"]
+                self.camera.rotations = {k:np.array(v) for k,v in self.saved["angles"].items()}
+                self.camera.mode = self.saved["mode"]
+        self.host.modes.select(MODES.index(self.camera.mode))
+        self.recipes[0].load(self.host.settings)
+
+    def end(self,closing=False):
+        self.cancel_zoom()
+        self.resize_later.stop()
+        self.redraw.stop()
+        cam = self.camera
+        if self.key is not None:
+            self.saved = dict(key=self.key,xy=cam.xy.tolist(),pitch=cam.pitch,depth=cam.depth,
+                              fit=cam.fitted,angles={k:v.tolist() for k,v in cam.rotations.items()},
+                              mode=cam.mode)
+            self.host.catalog.set("strata",self.saved)
+        for pane in self.panes:
+            pane.clear(closing)
+        self.reading.hide()
+
+    def bind(self,image,settings,ev,overview):
+        self.recipes[0].load(settings)
+        self.panes[0].bind(image,settings,ev,overview)
+        self.reading.hide()
+        if self.comparing:
+            self.reference(self.other)
+        self.resized()
+
+    def compare(self,value):
+        self.comparing = value
+        self.panes[1].setVisible(value)
+        self.recipes[1].setVisible(value)
+        if value:
+            self.reference(self.other)
+        else:
+            self.panes[1].clear()
+            self.reading.hide()
+        self.resized()
+
+    def reference(self,s):
+        f = self.panes[0].field
+        if f is None:
+            return
+        if s is None:
+            s = replace(f.settings,stock=3 if f.settings.stock!=3 else 0)
+        self.other = replace(s,seed=f.settings.seed,format=f.settings.format)
+        self.recipes[1].load(self.other)
+        self.panes[1].bind(f.image,self.other,f.meter_ev)
+        self.reading.hide()
+        self.refresh()
+
+    def set_mode(self,i):
+        self.cancel_zoom()
+        self.camera.mode = MODES[i]
+        self.reading.hide()
+        self.refresh()
+
+    def appear(self,i):
+        self.scientific = bool(i)
+        self.refresh()
+
+    def isolate(self,i):
+        self.layer = i-1
+        self.refresh()
+
+    def cut(self,key,value):
+        if key=="near" and value>self.far:
+            self.tracks["far"][0].setValue(round(value*100))
+        if key=="far" and value<self.near:
+            self.tracks["near"][0].setValue(round(value*100))
+        setattr(self,key,value)
+        self.refresh()
+
+    def reset(self):
+        self.cancel_zoom()
+        self.camera.reset_angles()
+        self.camera.pitch = .085
+        self.camera.fitted = False
+        for track,_,_ in self.tracks.values():
+            with QSignalBlocker(track):
+                track.setValue(track.default)
+        self.separation,self.near,self.far,self.section = 0.,0.,1.,6.
+        self.layers.pick(0)
+
+    def fit(self):
+        view = self.panes[0]
+        if view.field:
+            self.cancel_zoom()
+            self.camera.fit(view.field,view.width(),view.height())
+            self.refresh()
+
+    def resized(self):
+        if self.camera.fitted:
+            self.fit()
+        else:
+            self.refresh()
+
+    def magnify(self,factor,pane=None,x=0.,y=0.,smooth=False):
+        pane = pane or self.panes[0]
+        if pane.field is None:
+            return
+        if smooth and self.host.viewer.motion:
+            self.distance = float(np.clip(self.distance+math.log(factor),-6,6))
+            self.anchor = pane,x,y
+            if not self.tween.isActive():
+                self.tween.start()
+            return
+        self.camera.zoom(factor,pane.field,pane.width(),pane.height(),x,y,
+                         np.eye(3) if pane.flat else None)
+        self.refresh()
+
+    def cancel_zoom(self):
+        self.tween.stop()
+        self.distance = 0.
+
+    def advance(self):
+        delta = self.distance
+        if abs(delta)<.012:
+            self.cancel_zoom()
+        else:
+            delta *= .34
+            self.distance -= delta
+        self.magnify(math.exp(delta),*self.anchor)
+
+    def refresh(self):
+        for v in self.panes:
+            v.refresh()
+        if not self.redraw.isActive():
+            self.redraw.start(22)
+
+    def update_nav(self):
+        view = self.panes[0]
+        f = view.field
+        if not f:
+            return
+        cam = self.camera
+        self.nav.update()
+        x,y,z = cam.center(f)
+        self.position.setText(f"px  {int(x/f.pitch)}, {int(y/f.pitch)}    ·    {cam.pitch:.3g} µm/px")
+        self.position.setToolTip(f"Film center   {x:.3f}, {y:.3f}, {z:.3f} µm\nMagnification uses logical screen DPI.")
+        self.guide.setText(("Drag to pan   ·   Double-click to resolve   ·   Scroll to zoom" if view.flat
+                            else GUIDE if view.width()>560 or self.comparing else "Drag to orbit  ·  Shift to pan  ·  Scroll to zoom"))
+        self.device.setText(view.surface.backend if view.surface and not view.flat else
+                            "Negative scan  ·  no synthetic grains" if f.settings.invert else "Integrated aperture")
+        volume = any(v.field and not v.flat for v in self.panes)
+        color = any(v.field and v.field.layers>1 and not v.field.settings.invert for v in self.panes)
+        self.appearance.setVisible(volume)
+        self.layers.setVisible(color)
+        self.cuts.setVisible(volume)
+        self.tracks["section"][2].setVisible(cam.mode=="section")
+        self.tracks["separation"][2].setVisible(color)
+        for key,(_,lbl,_) in self.tracks.items():
+            value = getattr(self,key)*(f.thickness if key in ("near","far") else 1.)
+            lbl.setText(f"{value:.2f} µm")
+
+    def measure(self,pane,info,ray):
+        if not ray:
+            self.reading.hide()
+            return
+        head = "AB"[pane.index]
+        lines = []
+        if info:
+            material = ("AgX · pre-fix","Metallic Ag","Dye cloud")[info["state"]]
+            layer = "Silver" if pane.field.layers==1 else ("Red","Green","Blue")[info["layer"]]
+            lines = [f"{head}   {material}   /   {layer}",
+                     f"Cell  {info['cell_x']} · {info['cell_y']}",
+                     f"XYZ  {info['x']:.1f}  {info['y']:.1f}  {info['z']:.2f}",
+                     "Size  "+" × ".join(f"{2*info[k]:.2f}" for k in ("rx","ry","rz"))+" µm",
+                     f"log H {info['exposure']:+.3f}   P {info['probability']:.1%}",
+                     f"D {info['density']:.4f}   ΔD/px {info['pixel_delta']:+.5f}"]
+        else:
+            lines.append(f"{head}   Center ray   /   film normal")
+        lines.append("T   "+"  ".join(f"{v:.1%}" for v in ray["transmission"]))
+        self.reading.setText("\n".join(lines))
+        self.reading.setToolTip("XYZ and full axis lengths in µm. Density contribution at center and signed grain increment over the source pixel. T is RGB transmission above base along the film normal, before display cuts.")
+        self.reading.show()
+        self.scroller.ensureWidgetVisible(self.reading)
+

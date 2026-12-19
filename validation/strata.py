@@ -1,0 +1,350 @@
+"""Strata metrology. Run from the repository root with python -m validation.strata."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
+
+import numpy as np
+
+from silvercellar import emulsion, engine
+from silvercellar.model import DATA, GATES, Settings, STOCKS
+from . import measure, targets
+
+
+def ramp(width, height):
+    """Linear RGB, hard vertical edge, continuous wedge and two flat fields."""
+    x = np.linspace(-6, 4, width)
+    values = .18 * np.exp2(x)
+    values[:width // 4] = .001
+    values[width // 2:] *= 4
+    values[3 * width // 4:] = 2.5
+    return np.broadcast_to(values[None, :, None] * [.94, 1., 1.14],
+                           (height, width, 3)).astype(np.float32, order="C")
+
+
+def quantiles(a):
+    return np.quantile(a, [.05, .5, .95])
+
+
+def integrate_z(rows):
+    """Midpoint quadrature through the physical volume at five ray offsets."""
+    offsets = np.array([[0, 0], [.13, -.51], [-.87, .6], [.49, .99], [1.01, 0]])
+    x = rows["x"][:, None] + rows["radius"][:, None] * offsets[:, 0]
+    y = rows["y"][:, None] + rows["radius"][:, None] * offsets[:, 1]
+    n = 1024
+    dz = 5. * rows["rz"].astype(float) / n
+    z = rows["z"][:, None] + dz[:, None] * (np.arange(n) + .5 - n/2)
+    volume = emulsion.profile(rows[:, None, None], x[..., None], y[..., None], z[:, None])
+    integral = volume.sum(axis=-1) * dz[:, None]
+    expected = rows["density"][:, None] * np.maximum(1 - offsets**2, 0).prod(axis=1)
+    return dict(rays=int(integral.size), max_abs_D=np.max(np.abs(integral - expected)),
+                min_D_per_um=volume.min(), inactive_peak=volume[rows["state"] == 0].max())
+
+
+def census(stock, ev, backend):
+    """Per-layer population and conditional development calibration by depth."""
+    field = emulsion.Field(targets.solid(.18, 96), Settings(stock=stock, exposure=ev,
+                           seed=4812), meter_ev=0., backend=backend)
+    x, y = field.width/2, field.height/2
+    rows = field.tile(x-190, y-190, x+190, y+190)
+    layers = []
+    for c in range(field.layers):
+        layer = rows[rows["layer"] == c]
+        active = layer["state"] != 0
+        depth = layer["z"] - (field.layers - 1 - c) * emulsion.LAYER_UM
+        if (depth < 0).any() or (depth >= emulsion.LAYER_UM).any():
+            raise ValueError("Site center escaped the physical layer")
+        thirds = []
+        for i in range(3):
+            group = (depth >= 2*i) & (depth < 2*i+2)
+            p = layer["probability"][group].astype(float)
+            if not len(p) or (p <= 0).any() or (p >= 1).any():
+                raise ValueError("Empty depth bin or invalid site probability")
+            # This checks marginal calibration under the assumed independent-site law.
+            events = int(active[group].sum())
+            thirds.append(dict(n=int(len(p)), expected=p.mean(), observed=events/len(p),
+                               z_score=(events - p.sum()) / np.sqrt((p*(1-p)).sum())))
+        layers.append(dict(layer=c, n=len(layer), developed=int(active.sum()),
+                           exposure_log10=quantiles(layer["exposure"]),
+                           center_z_um=quantiles(layer["z"]),
+                           active_diameter_um=quantiles(2*layer["rx"][active]),
+                           precursor_diameter_um=quantiles(2*layer["rx"][~active]),
+                           precursor_thickness_um=quantiles(2*layer["rz"][~active]),
+                           support_radius_um=quantiles(layer["radius"]),
+                           delta_D=quantiles(layer["delta"]),
+                           depth_bins=thirds))
+    return dict(stock=STOCKS[stock], stops=ev, cell_um=field.cell, layers=layers,
+                z_integral=integrate_z(rows[:96]))
+
+
+def weights(centers, radii, edges):
+    """Mean of a unit-height quadratic footprint over each aperture interval.
+
+    Use two-point Gauss quadrature, exact for these polynomials after clipping
+    each interval to its support. Independent of the renderer's CDF and hashes.
+    """
+    lo = np.maximum(edges[:-1], centers[:, None] - radii[:, None])
+    hi = np.minimum(edges[1:], centers[:, None] + radii[:, None])
+    width = np.maximum(0, hi - lo)
+    center = .5*(lo + hi) - centers[:, None]
+    shift = width / np.sqrt(12.)
+    avg = 1 - ((center - shift)**2 + (center + shift)**2) / (2*radii[:, None]**2)
+    return width * avg / np.diff(edges)
+
+
+def reconstruct(field, region, base):
+    """Project the *actual records* in a window onto the smooth layer image.
+
+    Reweight each site's signed density from the local response at its center
+    to the local response at the aperture, then include layer coupling.
+    """
+    cx, cy, w, h, pitch = region
+    x = cx * field.width + (np.arange(w+1) - .5*w) * pitch
+    y = cy * field.height + (np.arange(h+1) - .5*h) * pitch
+    guard = 2 * field.cell
+    sites = field.tile(x[0]-guard, y[0]-guard, x[-1]+guard, y[-1]+guard)
+    # Re-sample the native film image at source pitch, before grain. This also
+    # allows a site straddling a sharp edge to keep its original amplitude.
+    ix = np.floor(sites["x"] / np.float32(field.pitch)).astype(int)
+    iy = np.floor(sites["y"] / np.float32(field.pitch)).astype(int)
+    x0, y0 = ix.min(), iy.min()
+    sw, sh = int(np.ptp(ix))+1, int(np.ptp(iy))+1
+    src, _ = field.region(((x0 + .5*sw) * field.pitch/field.width,
+                           (y0 + .5*sh) * field.pitch/field.height, sw, sh, field.pitch), _probe=2)
+    grid = np.linspace(-3, 4, 1401)
+    table = engine._profile(field.stock.profile)["sigma"].reshape(-1, 3)
+    normalized = np.zeros((2, h, w, field.layers))
+    gain = np.empty((h, w, field.layers))
+    for c in range(field.layers):
+        which = sites["layer"] == c
+        layer = sites[which]
+        local = np.interp(src[iy[which]-y0, ix[which]-x0, c], grid, table[:, c])
+        if not np.all(local > 0):
+            raise ValueError("Cannot infer the residual of a zero-sigma site")
+        gain[..., c] = np.interp(base[..., c], grid, table[:, c])
+        coeff = layer["delta"] / local
+        # Test both the unrounded cell offsets retained in each site and
+        # the absolute float32 centers transferred to the 3-D viewer.
+        x_exact = field.cell*(layer["cell_x"] + ((layer["seed"] & 255) + .5)/256)
+        y_exact = field.cell*(layer["cell_y"] + ((layer["seed"] >> 8 & 255) + .5)/256)
+        r = layer["radius"].astype(float)
+        for j, (xc, yc) in enumerate(((x_exact, y_exact), (layer["x"], layer["y"]))):
+            wx = weights(xc.astype(float), r, x)
+            wy = weights(yc.astype(float), r, y)
+            normalized[j, ..., c] = np.einsum("ni,nj,n->ij", wy, wx, coeff)
+    if field.layers == 3:
+        normalized += (.28/.96) * np.roll(normalized, -1, axis=-1)
+    return base[..., :field.layers] + normalized*gain, len(sites)
+
+
+def projection(stock, pitch, backend, *, edge=False, fmt="8mm", center=(.5, .5)):
+    image = ramp(480, 320) if edge else targets.solid(.18, 96)
+    s = Settings(stock=stock, format=fmt, seed=8601, push=.5, grain=.86)
+    field = emulsion.Field(image, s, meter_ev=0., backend=backend)
+    window = (*center, 16, 12, pitch)
+    smooth, _ = field.region(window, _probe=2)
+    actual = field.region(window, _probe=3)[..., :field.layers]
+    (predicted, rounded), count = reconstruct(field, window, smooth)
+    trans = np.stack([field.region(window, layer=c)[..., 0] for c in range(field.layers)], -1)
+    residual = actual - smooth[..., :field.layers]
+    return dict(stock=STOCKS[stock], gate=fmt, input="edge" if edge else "grey", center=center,
+                aperture_um=pitch, sites=count, rmse_D=np.mean((predicted-actual)**2)**.5,
+                rounded_center_max_abs_D=np.max(np.abs(rounded-actual)),
+                max_abs_D=np.max(np.abs(predicted-actual)), residual_rms_D=np.mean(residual**2)**.5,
+                max_abs_transmission=np.max(np.abs(trans - np.power(10., -predicted))),
+                min_D=actual.min(), max_D=actual.max(), peak_transmission=trans.max())
+
+
+def spectrum(a, pitch, bins=16):
+    """Area-normalized radial periodogram, D² per (cycle/mm)²."""
+    a = a.astype(float)
+    h, w = a.shape
+    window = np.outer(np.hanning(h), np.hanning(w))
+    centered = a - np.average(a, weights=window)
+    u = np.fft.fftfreq(w, d=pitch/1000.)
+    v = np.fft.fftfreq(h, d=pitch/1000.)
+    freq = np.hypot(u[None, :], v[:, None])
+    power = np.abs(np.fft.fft2(window*centered))**2 / ((h*w)*np.sum(window**2))
+    limits = np.linspace(0, 500/pitch, bins+1)
+    counts = np.histogram(freq, limits)[0]
+    shells = np.histogram(freq, limits, weights=power)[0]
+    if (counts == 0).any():
+        raise ValueError("Frequency bins too fine for test window")
+    return dict(edges_cy_mm=limits, density=shells / (counts * u[1]*v[1]),
+                outside_disc_D2=power[freq > limits[-1]].sum(),
+                disc_D2=shells.sum(), windowed_variance_D2=np.average(centered**2, weights=window**2))
+
+
+def power_test(stock, backend):
+    """Projected density vs integrated transmitted light across resolutions."""
+    field = emulsion.Field(targets.solid(.18, 96), Settings(stock=stock, seed=9901),
+                           backend=backend, meter_ev=0.)
+    report = []
+    for pitch in (1., 2., 4., 8.):
+        n = int(512/pitch)
+        layer = 0 if field.layers == 1 else 1
+        d = field.region((.5, .5, n, n, pitch), _probe=3)[..., layer].astype(float)
+        noise = (d - d.mean()) / d.std()
+        result = dict(aperture_um=pitch, n=n*n, mean_D=d.mean(), sd_D=d.std(),
+                      skew=(noise**3).mean(), excess_kurtosis=(noise**4).mean()-3,
+                      quantiles_D=quantiles(d), psd=spectrum(d, pitch))
+        if pitch == 1:
+            ref = d
+        else:
+            def pool(a):
+                return a.reshape(n, int(pitch), n, int(pitch)).mean(axis=(1, 3))
+            result["mean_density_error_D"] = np.max(np.abs(pool(ref)-d))
+            result["transmission_gap_D"] = (d + np.log10(pool(10.**-ref))).mean()
+        report.append(result)
+    return dict(stock=STOCKS[stock], layer=layer, resolutions=report)
+
+
+def sweep(backend):
+    """Test site identity and format-dependent coordinate precision across the library."""
+    data = ramp(160, 128)
+    rows = []
+    for i, name in enumerate(STOCKS):
+        gate = tuple(GATES)[i % len(GATES)]
+        s = Settings(stock=i, format=gate, seed=6219+i)
+        f = emulsion.Field(data, s, backend=backend)
+        x, y = f.width*.873, f.height*.937
+        tile = f.tile(x-32, y-32, x+32, y+32)
+        second = emulsion.Field(data, Settings.load(s.dump()), backend=backend)
+        halo = second.tile(x-64, y-64, x+64, y+64)
+        xx, yy = halo["x"].astype(float), halo["y"].astype(float)
+        inside = halo[(xx >= x-32) & (xx < x+32) & (yy >= y-32) & (yy < y+32)]
+        keys = ["layer", "cell_x", "cell_y"]
+        a, b = (np.sort(z, order=keys) for z in (tile, inside))
+        if not len(a) or len(np.unique(a[keys])) != len(a) or len(a) != len(b):
+            raise ValueError(f"Missing or repeated identities on {name}")
+        for k in ("cell_x", "cell_y", "layer", "state", "seed", "x", "y", "z"):
+            if not np.array_equal(a[k], b[k]):
+                raise ValueError(f"{k} drifted across tile and recipe reload on {name}")
+        rows.append(dict(stock=name, gate=gate, n=len(a), developed=int((a["state"] > 0).sum()),
+                         max_delta_shift_D=np.max(np.abs(a["delta"] - b["delta"]))))
+    return rows
+
+
+def fuji_proxy(stock):
+    """Approximate the sample level in the Fujifilm C200 / PRO 400H data sheets.
+
+    These sheets do not specify a matching spectral instrument. Report all
+    Status M channels, with the green record used to locate the exposure.
+    """
+    def green(level):
+        return float(measure.density(targets.solid(level, 3), stock, 10)[1, 1, 1])
+
+    dmin = green(0)
+    target = dmin + 1.
+    low, high = -8., 8.
+    if not (green(.18 * 2**low) < target < green(.18 * 2**high)):
+        raise ValueError("Unreachable green density")
+    for _ in range(18):
+        mid = (low + high) / 2
+        if green(.18 * 2**mid) < target:
+            low = mid
+        else:
+            high = mid
+    samples = []
+    for seed in (200, 201, 202):
+        density = measure.density(targets.solid(.18 * 2**mid, 768), stock, 1.5, grain=1., seed=seed)
+        samples.append(targets.aperture_densities(density))
+    samples = np.stack(samples)
+    return dict(stock=STOCKS[stock], aperture_diameter_um=48, manufacturer=4, green_min_D=dmin,
+                stops=mid, mean_D=samples.mean(axis=(0, 1)), n=len(samples)*samples.shape[1],
+                status_m_rms=1000*samples.reshape(-1, 3).std(axis=0, ddof=1),
+                status_m_rms_by_seed=1000*samples.std(axis=1, ddof=1))
+
+
+def holdouts():
+    """Re-render all relevant film-only chart readings using the CPU path."""
+    readings = {}
+    for stock, key in measure.NAMES.items():
+        item = dict(wedge=measure.sensitometry(stock))
+        if stock != 5:
+            item["mtf"] = measure.mtf(stock)
+        if stock in (2, 3):
+            item["rms"] = measure.rms(stock)
+        readings[key] = item
+    return readings
+
+
+def exports():
+    """Exercise the actual offline export queue worker, including disk I/O."""
+    from silvercellar import imaging, workers
+    import tifffile
+
+    results = []
+    with TemporaryDirectory() as tmp:
+        target = Path(tmp) / "wedge.tif"
+        imaging.write(target, ramp(480, 320), "tiff32")
+        for source, settings in (
+            (target, Settings(stock=2, format="8mm", seed=581, push=.5)),
+            (DATA / "demos" / "Hansaplatz.jpg", Settings(stock=5, format="16mm", seed=291)),
+            (DATA / "demos" / "Urban Street 02.jpg",
+             Settings(stock=4, format="35mm", seed=177, paper=True, exposure=-.3)),
+        ):
+            job = dict(path=str(source), kind="tiff32", edits=settings.dump(), strip=True, dest=tmp)
+            state, path = workers.export_job(lambda *args: None, Event(), job, Event())
+            if state != "done":
+                raise RuntimeError("Export failed")
+            pixels = tifffile.imread(path)
+            image = imaging.read(source)
+            field = emulsion.Field(image, settings)
+            h, w, _ = image.shape
+            if pixels.shape != image.shape or pixels.dtype != np.float32:
+                raise ValueError("Unexpected export format")
+            patches = []
+            size = 64
+            for x, y in ((0, 0), (w//2-size//2, h//2-size//2), (w-size, h-size)):
+                region = ((x+size/2)/w, (y+size/2)/h, size, size, field.pitch)
+                sampled = field.region(region)
+                err = np.abs(sampled - pixels[y:y+size, x:x+size])
+                patches.append(dict(x=x, y=y, pixels=size*size, mae=err.mean(), max_abs=err.max()))
+            results.append(dict(source=source.name, stock=STOCKS[settings.stock], gate=settings.format,
+                                source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                                size=[w, h], pitch_um=field.pitch, patches=patches))
+    return results
+
+
+def fingerprint():
+    manifest = measure.fingerprint()
+    root = Path(__file__).resolve().parent.parent
+    for path in [Path(__file__), *(root / "silvercellar" / f"{p}.py"
+                                 for p in ("emulsion", "workers", "imaging", "catalog"))]:
+        manifest[path.relative_to(root).as_posix()] = hashlib.sha256(
+            path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+
+
+def run(backend):
+    return dict(
+        source_fingerprint=fingerprint(), numpy=np.__version__,
+        backend=backend, export_preference=engine.device(), chart_backend="cpu",
+        library=sweep(backend),
+        census=[census(i, ev, backend) for i in (2, 3, 5, 17) for ev in (-3, 0, 3)],
+        projection=[projection(i, p, backend, edge=edge)
+                    for i in (2, 3, 5, 17) for p in (.15, 2., 10.) for edge in (False, True)],
+        gates=[projection(2, .5, backend, fmt=g, center=(.922, .835)) for g in GATES],
+        spectrum=[power_test(i, backend) for i in (2, 3, 5)],
+        chart=holdouts(), fuji_proxy=[fuji_proxy(i) for i in (14, 15)], exports=exports())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("cpu", "cuda", "opencl"), default="cpu")
+    parser.add_argument("--out", type=Path, default=Path(__file__).with_suffix(".json"))
+    args = parser.parse_args()
+    result = run(args.backend)
+    args.out.write_text(json.dumps(result, allow_nan=False, indent=2,
+                                    default=lambda v: v.tolist()) + "\n", encoding="utf-8")
+    print(f"Wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

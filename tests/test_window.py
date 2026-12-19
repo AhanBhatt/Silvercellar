@@ -87,13 +87,14 @@ def test_sheets_and_microscope(window,qt):
     w.apply_tile(1)
     assert w.settings.exposure==-1
     w.scope.click()
-    wait(qt,lambda:not w.viewer.micro.isNull())
-    original=w.viewer.micro
-    w.layers.buttons[2].click()
-    wait(qt,lambda:w.viewer.micro!=original)
-    assert w.viewer.layer==1
-    w.viewer.magnify(2)
-    assert w.viewer.um==.5
+    pane=w.strata.panes[0]
+    wait(qt,lambda:pane.batch is not None)
+    assert len(pane.batch)>0
+    w.strata.layers.buttons[2].click()
+    assert pane.layer==1
+    pitch=w.strata.camera.pitch
+    w.plus.click()
+    assert w.strata.camera.pitch==pitch/1.4
     w.nav.buttons[3].click()
     assert len(w.table.cards)==4
     w.choose_from_table(w.key,True)

@@ -203,6 +203,7 @@ class _Renderer:
         size = 1 if g.stock == 5 else 53**3*3
         reuse = self.developed and self.developed == g.developed_id
         self.developed = 0
+        raw = self.alloc('raw', count)
         signal = self.alloc('signal', count)
         dye = self.alloc('dye', count)
         granularity = self.alloc('granularity', 4203, sigma, stamp)
@@ -215,7 +216,6 @@ class _Renderer:
             chroma = self.alloc('chroma', 201*201*3, spectral, stamp)
             curves = self.alloc('curves', 4203, density, stamp)
             corrected = self.alloc('corrected', 4203, pre, stamp)
-            raw = self.alloc('raw', count)
             temp = self.alloc('temp', count)
             pitch = F(g.source_pitch).value
             width = 65 if g.stock == 4 else 50
@@ -253,7 +253,7 @@ class _Renderer:
                 self.run('bleach', pixels, layout, dye)
             if g.paper and not g.mode and g.layer < 0 and pitch < 13*g.print_blur:
                 blur(5, dye, signal)
-        self.run('scan_film', n, layout, profile, dye, signal, granularity, scanner,
+        self.run('scan_film', n, layout, profile, raw, dye, signal, granularity, scanner,
                  lightbox, result, original)
         self.read(result, out, n*3)
         if negative:

@@ -19,7 +19,7 @@ from .viewer import Viewer, Comparison
 from .workers import Lane, Developer, thumbnail
 
 MODES=["Darkroom","Contact sheet","Test strip","Light table"]
-LAYERS=["Composite","Red","Green","Blue"]
+
 DEMOS=[DATA / "demos"/p for p in ("Hansaplatz.jpg","Urban Street 02.jpg")]
 
 def reduced_motion():
@@ -105,20 +105,23 @@ class Window(QMainWindow):
         tools=box(bar,margin=(14,0,10,0),gap=4)
         self.negative=button("Negative","film",self.compare,"Show the developed negative  ·  N",toggle=True)
         self.split=button("Split","columns-2",self.compare,"Drag the divider  ·  B",toggle=True)
-        self.scope=button("Microscope","microscope",self.scope_mode,"Grain microscope  ·  M",toggle=True)
+        self.scope=button("Microscope","microscope",self.scope_mode,"Open Strata  ·  M",toggle=True)
         self.suggest=button("Suggest",action=lambda:self.advise("suggest"),tip="Five developments for this frame")
-        self.layers=Segments(LAYERS)
-        self.layers.selected.connect(self.layer)
+        self.strata=None
+        self.modes=Segments(["Photo","Grains","Cross-section","Light transport"])
+        self.modes.selected.connect(lambda i:self.strata.set_mode(i))
+        self.dual=button("Compare","columns-2",lambda:self.strata.compare(self.dual.isChecked()),
+                         "Compare two developments at the same film coordinates",toggle=True)
         self.hint=label("","dim")
         self.previous_sheet=button("‹", action=lambda:self.sheet_page(-1),tip="Previous six stocks")
         self.next_sheet=button("›", action=lambda:self.sheet_page(1),tip="Next six stocks")
         self.grid=button("","grid-3x3",self.compare,"Preview the output crop  ·  G",toggle=True)
-        self.fit=button("Fit",action=lambda:self.viewer.reset(),tip="Fit photograph  ·  0")
-        self.minus=button("","minus",lambda:self.viewer.magnify(1/1.4),"Zoom out")
-        self.plus=button("","plus",lambda:self.viewer.magnify(1.4),"Zoom in")
+        self.fit=button("Fit",action=self.fit_view,tip="Fit photograph  ·  0")
+        self.minus=button("","minus",lambda:self.magnify(1/1.4),"Zoom out")
+        self.plus=button("","plus",lambda:self.magnify(1.4),"Zoom in")
         self.panel=button("","panel-right",self.collapse,"Toggle adjustments  ·  Tab",toggle=True)
         self.panel.setChecked(True)
-        for item in [self.negative,self.split,self.scope,self.suggest,self.layers,self.previous_sheet,self.hint,self.next_sheet]:
+        for item in [self.negative,self.split,self.scope,self.suggest,self.modes,self.dual,self.previous_sheet,self.hint,self.next_sheet]:
             tools.addWidget(item)
         tools.addStretch()
         for item in [self.grid,self.minus,self.fit,self.plus,self.panel]:
@@ -393,7 +396,25 @@ class Window(QMainWindow):
     def history(self,direction):
         self.change(self.catalog.edit(self.key,direction=direction))
 
+    def magnify(self,factor):
+        (self.strata if self.mode==4 else self.viewer).magnify(factor)
+
+    def fit_view(self):
+        self.strata.fit() if self.mode==4 else self.viewer.reset()
+
     def switch(self,mode):
+        if self.mode==4 and mode!=4:
+            self.strata.end()
+            self.panel.setChecked(self.old_rail)
+        if mode==4:
+            if self.strata is None:
+                from .strata import Strata
+                self.strata=Strata(self)
+                self.stack.addWidget(self.strata)
+            if self.mode!=4:
+                self.old_rail=self.panel.isChecked()
+                self.panel.setChecked(False)
+            self.strata.start(self.key)
         self.mode=mode
         self.sheet_start=self.settings.stock//6*6
         self.adjusting=False
@@ -403,21 +424,21 @@ class Window(QMainWindow):
         self.viewport_timer.stop()
         self.render.stop()
         self.scope.setChecked(mode==4)
-        self.scope.setText(" Close microscope" if mode==4 else " Microscope")
-        self.viewer.set_scope(mode==4)
+        self.scope.setText(" Close Strata" if mode==4 else " Microscope")
         self.nav.select(mode if mode<4 else 0)
         for ctl in (self.negative,self.split,self.grid,self.suggest):
             ctl.setVisible(mode==0)
         for ctl in (self.scope,self.fit,self.plus,self.minus):
             ctl.setVisible(mode in (0,4))
-        self.layers.setVisible(mode==4)
+        self.modes.setVisible(mode==4)
+        self.dual.setVisible(mode==4)
         self.panel.setVisible(mode!=3)
         self.hint.setVisible(mode in (1,2,3))
         self.previous_sheet.setVisible(mode==1)
         self.next_sheet.setVisible(mode==1)
         self.hint.setText({1:"Locked exposure    ·    Select a stock",2:"One-stop increments    ·    Select an exposure",3:"Originals and virtual copies"}.get(mode,""))
         self.collapse()
-        self.stack.setCurrentWidget(self.table if mode==3 else self.comparison if mode in (1,2) else self.viewer)
+        self.stack.setCurrentWidget(self.strata if mode==4 else self.table if mode==3 else self.comparison if mode in (1,2) else self.viewer)
         self.loading=False
         self.update_zoom()
         self.request()
@@ -451,7 +472,7 @@ class Window(QMainWindow):
             self.status.setText("Developing…")
         mode=6 if self.mode==4 else self.mode
         preview_settings=replace(self.settings,stock=self.sheet_start) if mode==1 else self.settings
-        self.render.submit(self.developer.process,self.path,preview_settings,mode,1600 if mode==0 else 640)
+        self.render.submit(self.developer.process,self.path,preview_settings,mode,1600 if mode in (0,6) else 640)
 
     def receive(self,event):
         ticket,topic,data=event
@@ -496,14 +517,11 @@ class Window(QMainWindow):
                 if v.zoom>1.:
                     self.viewport_timer.start(25)
             if topic=="overview":
-                v.positive=data
-                self.detail()
-        elif topic in ("detail","scope"):
+                self.stack.setCurrentWidget(self.strata)
+                self.strata.bind(self.developer.source,self.settings,self.developer.ev,data)
+        elif topic=="detail":
             if data[0]==v.region():
-                if topic=="scope":
-                    v.micro=data[1]
-                else:
-                    v.detail,v.detail_original,v.detail_negative=data[1:]
+                v.detail,v.detail_original,v.detail_negative=data[1:]
                 v.update()
                 self.status.clear()
 
@@ -530,23 +548,17 @@ class Window(QMainWindow):
 
     def update_zoom(self):
         v=self.viewer
-        self.fit.setText(f"{v.um:.2f} µm" if self.mode==4 else "Fit" if v.zoom==1 else f"{v.zoom:.1f}×")
+        self.fit.setText("Fit" if self.mode==4 or v.zoom==1 else f"{v.zoom:.1f}×")
 
     def detail(self):
-        if self.loading or self.closed or self.mode not in (0,4):
+        if self.loading or self.closed or self.mode!=0:
             return
         v=self.viewer
-        if self.mode==4 or (v.zoom>1 and not v.original.isNull()):
-            self.render.submit(self.developer.process,self.path,self.settings,4 if self.mode==4 else 5,
-                               1600,v.region(),v.layer if self.mode==4 else -1)
+        if v.zoom>1 and not v.original.isNull():
+            self.render.submit(self.developer.process,self.path,self.settings,5,1600,v.region())
 
     def scope_mode(self):
-        self.viewer.micro=QImage()
         self.switch(0 if self.mode==4 else 4)
-
-    def layer(self,i):
-        self.viewer.layer=i-1
-        self.detail()
 
     def collapse(self):
         self.rail.setVisible(self.mode!=3 and self.panel.isChecked())
@@ -653,7 +665,7 @@ class Window(QMainWindow):
             "Select film    1–6          Previous / next    ← / →\nOriginal    Hold Space          Split    B\n"
             "Negative    N          Crop grid    G\nMicroscope    M          Adjustments    Tab\n"
             "Zoom    Scroll or + / −          Fit    0\nPan    Drag          Darkroom    Esc\n\n"
-            "Double-click a slider to reset it. Click the microscope overview to move around the frame.")
+            "Double-click a slider to reset it. \nStrata    Drag to orbit · Alt to roll · Shift to pan · R to reset\nClick a grain to inspect it. Double-click a spot on the photo to zoom in.")
 
     def shortcuts(self):
         actions={"Ctrl+O":self.open_files,"Ctrl+Shift+O":self.open_folder,"Ctrl+V":self.paste,
@@ -661,7 +673,8 @@ class Window(QMainWindow):
                  "Ctrl+Z":lambda:self.history(-1),"Ctrl+Y":lambda:self.history(1),
                  "Ctrl+Shift+Z":lambda:self.history(1),"F1":self.help,"M":self.scope_mode,
                  "G":self.grid.click,"B":self.split.click,"N":self.negative.click,
-                 "Esc":lambda:self.switch(0),"0":self.viewer.reset,
+                 "Esc":lambda:self.switch(0),"0":self.fit_view,
+                 "R":lambda:self.strata.reset() if self.mode==4 else None,
                  "+":self.plus.click,"=":self.plus.click,"-":self.minus.click}
         for i in range(6):
             actions[str(i+1)]=lambda i=i:self.rail.apply(stock=i)
@@ -683,7 +696,7 @@ class Window(QMainWindow):
                 if e.key()==Qt.Key_Tab:
                     self.panel.click()
                     return True
-                if e.key() in (Qt.Key_Left,Qt.Key_Right) and not self.rail.isAncestorOf(self.focusWidget()):
+                if e.key() in (Qt.Key_Left,Qt.Key_Right) and not self.rail.isAncestorOf(self.focusWidget()) and self.mode!=4:
                     self.roll.setCurrentRow(max(0,min(self.roll.count()-1,self.roll.currentRow()+(1 if e.key()==Qt.Key_Right else -1))))
                     return True
         return super().eventFilter(obj,e)
@@ -703,6 +716,8 @@ class Window(QMainWindow):
         self.viewport_timer.stop()
         QApplication.instance().removeEventFilter(self)
         self.queue.shutdown()
+        if self.strata:
+            self.strata.end(closing=True)
         self.render.close()
         self.thumbnails.close()
         from .updates import install_on_quit
