@@ -36,6 +36,9 @@ def _project(s, half_width, half_height, x=0., y=0.):
         h = data['rz']*1.19
     ok = ((abs(xx) <= half_width+wx) & (abs(yy) <= half_height+wy) &
           (data['z']+h>=s.clip[0]) & (data['z']-h<=s.clip[1]))
+    if s.span:
+        support = data["radius"] if s.mode==2 else wx
+        ok &= (abs(dx)<=s.span+support) & (abs(dy)<=s.span+support)
     if s.layer >= 0:
         ok &= data['layer']==s.layer
     if s.mode==1:
@@ -65,8 +68,11 @@ def _rays(s,a,x,y, *, picking=False):
     lo,hi = _slab(np.full_like(qz,-1.e6), np.full_like(qz,1.e6),
                   qz+a['z'],F[2],z0,z1)
     hi=np.where(z1>z0,hi,-1e6)
-    if s.mode==1:
-        lo,hi=_slab(lo,hi,qy+_offset(s, a, 1),F[1],-s.slab,s.slab)
+    if s.span:
+        lo,hi=_slab(lo,hi,qx+_offset(s,a,0),F[0],-s.span,s.span)
+    if s.span or s.mode==1:
+        limit = min(s.span or s.slab,s.slab) if s.mode==1 else s.span
+        lo,hi=_slab(lo,hi,qy+_offset(s,a,1),F[1],-limit,limit)
     c,t=np.cos(a['angle']),np.sin(a['angle'])
     phase=(a['seed']&255).astype('f')*(2*np.pi/256.)
     rough=a['rough']

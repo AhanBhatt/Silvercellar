@@ -3,7 +3,7 @@
 _UNIFORMS = """
 uniform vec3 rightAxis, downAxis, forward, center;
 uniform vec2 screen, zClip;
-uniform float pitch, gap, slab;
+uniform float pitch, gap, slab, prism;
 uniform int mode, scientific, selected, mono;
 
 // Four vertices per instance frame the grain's true orthographic projection.
@@ -21,8 +21,8 @@ layout(location=6) in ivec2 cell;
 uniform vec2 originCell, originFraction;
 uniform float cellSize;
 uniform int layerFilter, halide;
-flat out vec3 geometry, record, axisX;
-flat out vec4 material;
+flat out vec3 geometry, axisX;
+flat out vec4 material, record;
 flat out ivec3 flags;
 out vec2 xy;
 
@@ -42,6 +42,8 @@ void main(){
     vec3 start=point;
     start.z+=float(1-layer)*gap;
     gl_Position=vec4(3.,3.,0.,1.);
+    float support=light ? radius : 1.19*max(r.x,r.y);
+    if(prism>0. && max(abs(point.x),abs(point.y))>prism+support)return;
     if((layerFilter>=0 && layer!=layerFilter) ||
        (state==0 && (light || halide==0)) || (light && energy.z<=0.) || z+h<zClip.x || z-h>zClip.y ||
        (mode==1 && abs(point.y)>slab+1.19*max(r.x,r.y))) return;
@@ -64,15 +66,15 @@ void main(){
     geometry=r;
     axisX=X;
     // Relative coordinates avoid rounding when inspecting a large sheet.
-    record=vec3(point.y, z, dot(forward,start));
+    record=vec4(point.xy, z, dot(forward,start));
     material=vec4(ry_rz_angle_rough.w, energy.z, radius, float(hash & 255u)*.02454369261);
     flags=ivec3(layer,state,gl_InstanceID==selected ? 1 : 0);
 }
 """
 
 FRAGMENT = "#version 330 core\n" + _UNIFORMS + """
-flat in vec3 geometry, record, axisX;
-flat in vec4 material;
+flat in vec3 geometry, axisX;
+flat in vec4 material, record;
 flat in ivec3 flags;
 in vec2 xy;
 layout(location=0) out vec4 radiance;
@@ -214,8 +216,10 @@ void main(){
     vec2 limits=vec2(-1.e6,1.e6);
     vec2 band=vec2(0.,6.)+6.*float(mono!=0 ? 0 : 2-flags.x);
     vec2 clip=vec2(max(band.x,zClip.x),min(band.y,zClip.y));
-    if(clip.y<=clip.x || !cut(limits,q.z+record.y,forward.z,clip) ||
-       (mode==1 && !cut(limits,q.y+record.x,forward.y,vec2(-slab,slab)))) discard;
+    float yLimit=mode==1 ? (prism>0. ? min(prism,slab) : slab) : prism;
+    if(clip.y<=clip.x || !cut(limits,q.z+record.z,forward.z,clip) ||
+       (prism>0. && !cut(limits,q.x+record.x,forward.x,vec2(-prism,prism))) ||
+       ((mode==1 || prism>0.) && !cut(limits,q.y+record.y,forward.y,vec2(-yLimit,yLimit)))) discard;
     bool marked=flags.z!=0;
     int state=flags.y;
     if(mode==2){
@@ -251,8 +255,9 @@ void main(){
     vec3 N=vec3(dot(n,rightAxis),dot(n,downAxis),-dot(n,forward));
     bool sliced=a==limits.x;
     if(sliced){
-        vec3 hit=abs(q+forward*a+vec3(0.,record.x,record.y));
-        vec3 face=mode==1 && abs(hit.y-slab)<.0001 ?
+        vec3 hit=abs(q+forward*a+record.xyz);
+        vec3 face=prism>0. && abs(hit.x-prism)<.0001 ? vec3(1.,0.,0.) :
+             (mode==1 || prism>0.) && abs(hit.y-yLimit)<.0001 ?
              vec3(0.,1.,0.) : vec3(0.,0.,1.);
         if(dot(face,forward)>0.) face=-face;
         N=vec3(dot(face,rightAxis),dot(face,downAxis),-dot(face,forward));
@@ -274,7 +279,7 @@ void main(){
     float diffuse=max(0.,dot(N,key));
     float rim=sq(1.-facing);
     float path=min((b-a)/dt,2.35);
-    float depth=record.z+a;
+    float depth=record.w+a;
     float field=clamp(.5+depth/(22.+2.*gap),0.,1.);
     vec3 tint=spectrum();
     float shine=pow(max(dot(N,normalize(key+vec3(0.,0.,1.))),0.),state==1?19.:37.);

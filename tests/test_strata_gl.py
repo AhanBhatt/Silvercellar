@@ -300,3 +300,38 @@ def test_narrow_viewport_keeps_film_y_at_fractional_dpi(surface, app):
     center = np.average(y, weights=(255.-transmission).sum(axis=1))
     expected = (.5+(float(g["y"][0])-CENTER[1])/(.01*surface.height()))*len(y)
     assert center == pytest.approx(expected, abs=.1)
+
+
+def test_edge_on_padded_sites_cannot_hide_the_inspected_volume(surface):
+    # The second center is between the eye and the first, but belongs to
+    # a padded part of the cache well outside the navigator prism.
+    g = grains(2)
+    g["seed"], g["rough"], g["rz"] = 0, 0., 1.
+    g["cell_x"], g["cell_y"] = 6000, [4000, 4006]
+    g["x"], g["y"] = CENTER[0], [CENTER[1], CENTER[1]+18.]
+    center = CENTER + [3./512., 3./512., 0.]
+    section = spin(-np.pi/2, 0., 0.)
+    for mode in ("grains", "section", "light"):
+        surface.present(g, center, section, .01, mode=mode, cell=3., section_um=100.)
+        assert surface.pick(50.5, 50.5) == 0
+        reference = snapshot(surface)
+        surface.present(g[:1], center, section, .01, mode=mode, cell=3., section_um=100.)
+        np.testing.assert_array_equal(snapshot(surface), reference)
+        # Raw diagnostic records have no physical lattice or cache padding.
+        surface.present(g, CENTER, section, .01, mode=mode, section_um=100.)
+        assert surface.pick(50.5, 50.5) == 1
+
+
+def test_light_integrates_the_part_of_a_cloud_inside_the_prism(surface):
+    from silvercellar.strata_space import reach
+    g = grains()
+    g["seed"], g["rough"], g["rz"] = 0, 0., 1.
+    g["cell_x"], g["cell_y"] = 6000, 4003
+    center = CENTER + [3./512., 3./512., 0.]
+    surface.present(g, center, spin(-np.pi/2, 0., 0.), .01, mode="light", cell=3.)
+    limit = reach(surface.scene, .01, surface.width(), surface.height())
+    # The central ray runs from y = limit to the far cloud boundary y = 5.
+    u = (limit-9.)/4.
+    mass = .75*4.*(u-u**3/3.+2./3.)
+    green = 255.*(1.055*2.**(-mass/2.4)-.055)
+    np.testing.assert_allclose(pixel(surface), [255, green, 255], atol=2.)

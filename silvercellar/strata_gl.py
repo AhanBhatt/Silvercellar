@@ -33,6 +33,7 @@ class _Scene:
     halide: bool = False
     cell: float = 0.
     pixel_height: float = 0.  # CPU only, after Qt rounds the two axes separately
+    span: float = 0.  # Half-width of the navigator prism. Zero disables clipping.
 
 
 _EMPTY = np.empty(0, dtype=GRAIN)
@@ -84,7 +85,7 @@ class _Frames(QObject):
 
     def camera(self, width, height):
         w = self.parent()
-        return replace(w.scene, pitch=w.scene.pitch * w.width() / width,
+        return replace(w.projection(), pitch=w.scene.pitch * w.width() / width,
                        pixel_height=w.scene.pitch * w.height() / height)
 
     def finish(self):
@@ -165,10 +166,19 @@ class _Viewport:
         self.revision += 1
         self.update()
 
+    def projection(self):
+        # The cache returns complete world-aligned tiles. Clip them to the
+        # same moving film prism used to draw the navigator's footprint.
+        if not self.scene.cell:
+            return self.scene
+        from .strata_space import reach
+        radius = reach(self.scene, self.scene.pitch, self.width(), self.height())
+        return replace(self.scene, span=radius)
+
     def pick(self, x, y):
         """Return the nearest intersected particle's row at a logical pixel."""
         from .strata_gl_cpu import pick
-        return pick(self.scene, x-self.width()*.5, y-self.height()*.5)
+        return pick(self.projection(), x-self.width()*.5, y-self.height()*.5)
 
     def _frames(self):
         if self.frames is None:
@@ -327,7 +337,7 @@ def _gl_widget_type():
             self.grain_prog, self.locations = self._link(
                 shaders.VERTEX, shaders.FRAGMENT,
                 "screen center rightAxis downAxis forward pitch mode selected layerFilter "
-                "zClip slab gap scientific halide mono cellSize originCell originFraction")
+                "zClip slab prism gap scientific halide mono cellSize originCell originFraction")
             self.resolve_prog, self.resolve = self._link(
                 shaders.QUAD, shaders.COMPOSITE,"lightTex mediumTex mode scientific")
             self.vao = C.c_uint()
@@ -384,7 +394,7 @@ def _gl_widget_type():
                 if not self.accum.isValid() or len(self.accum.textures()) != 2:
                     raise RuntimeError("Floating point framebuffer unavailable")
                 self.dims = dims
-            view = self.scene
+            view = self.projection()
             data = view.grains
             gl.Disable(0x0B71) # DEPTH_TEST
             gl.Disable(0x0C11) # SCISSOR_TEST
@@ -420,6 +430,7 @@ def _gl_widget_type():
             gl.Uniform1f(loc["pitch"],view.pitch)
             gl.Uniform1f(loc["gap"],view.gap)
             gl.Uniform1f(loc["slab"],view.slab)
+            gl.Uniform1f(loc["prism"],view.span)
             gl.Uniform2f(loc["zClip"],*view.clip)
             gl.Uniform1i(loc["layerFilter"],view.layer)
             gl.Uniform1i(loc["selected"],view.selected)
