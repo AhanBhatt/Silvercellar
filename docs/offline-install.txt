@@ -1,0 +1,12 @@
+2026-12-18T17:00:23.9712255+00:00
+Microsoft Windows Server 2025 Standard Evaluation
+Windows 10.0.26100.0
+Fresh VM, no network, no developer Python
+SHA256 D529AE763FAF086A6CF1B8FEF2A35C1EE0847876EACBC7565516E0A64505F44C
+Install exit code 0
+Installed at C:\Silvercellar\Silvercellar.exe
+Smoke exit code 0
+{"codecs":["0.26.1","1.8.1"],"inputs":{"2088.ARW":[2858,4256,3],"2599.DNG":[2160,3840,3],"4264.DNG":[4032,3024,3],"4696.CR3":[3391,5087,3],"804.NEF":[2613,3900,3],"PAIR.HEIC":[64,257,3]},"device":"1800 ? 1200    ?    35 mm    ?    CPU","exports":{"jpeg":"done","tiff16":"done","tiff32":"done","png":"done","original":"done"},"reopened":true,"passed":true}
+Uninstall exit code 0
+Removed app directory: True
+Final result True

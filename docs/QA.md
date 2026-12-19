@@ -20,10 +20,19 @@ The x64 executable is built from Python 3.13.2 with PyInstaller 6.22.3 and Inno 
 | Frozen Windows application | Full-resolution decode of five CC0 camera files and the generated HEIC, then all view and export paths in the smoke test |
 | Extracted release ZIP | Archive CRC check passed. Extracted program passed the smoke test with no developer tools on PATH. |
 | Windows 11 installer | Installed into a new temporary directory, launched the installed copy, developed and exported the test photograph, restored edits and seed, and uninstalled. The program directory was removed. |
+| Independent CPU-only package build | The PowerShell build script produced an installer and portable ZIP in the separate CPU tree. The CPU-only frozen application passed its smoke test. The release includes the CUDA library as well. |
 
 The [desktop smoke harness](../silvercellar/smoke.py) drives actual Qt widgets, the catalog and background workers. It uses an isolated catalog and copies a supplied demo as its input. It changes exposure, makes a virtual copy, switches stocks, undoes and redoes, renders all six looks and five test exposures, opens split, microscope and light table, exports JPEG, PNG, both TIFF variants and the untouched original, and reconstructs the window from the saved catalog. The extended check also decodes ARW, NEF, CR3, DNG, iPhone 12 Pro ProRAW and HEIC. This is a programmatic workflow test. It does not require interacting with an OS file picker.
 
 An early frozen build failed to load a Cython dependency for Little CMS. The corrected [packaging recipe](../Silvercellar.spec) explicitly includes it. The hashes here identify the retested build.
+
+## Fresh offline installation
+
+**Passed** on a disposable VMware Workstation VM with a new 64 GB disk, four vCPUs, 6 GB RAM, no network adapter, no GPU passthrough and no developer Python. The guest ran [Windows Server 2025 Standard Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) with Desktop Experience, build 26100. A separate Windows 11 run covered the real laptop and GPU. The fresh guest was a server edition of Windows.
+
+The guest checked network availability, Python launchers on PATH, Python registry entries and the absence of a previous installation. A read-only virtual DVD carried the exact installer identified above and six additional sample inputs. The guest hashed the installer before running Inno Setup. It loaded the installed program on CPU using the native Windows Qt platform. All three process exit codes were zero. The program verified that its test original was unchanged and its saved seed and exposure survived reopening. The uninstaller removed the installed directory.
+
+The release contains the [guest test result](offline-smoke.json), [guest serial log](offline-install.txt) and [Windows 11 packaged smoke result](windows-smoke.json). The guest's serial port replaced non-ASCII punctuation with question marks. The JSON retains the original Unicode labels.
 
 ### Visual review
 
