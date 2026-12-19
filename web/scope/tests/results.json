@@ -1,0 +1,70 @@
+{
+  "source": "Hansaplatz, Portrait 400, seed 417. 640x360 at 0.085 µm/px, Qt OpenGL and WebGL2.",
+  "method": "Identical records for the projection check. Absolute channel differences in 0–255 RGB code units. over5 is the fraction above five codes. unorm8 is forced on the same adapter.",
+  "sites": 8526,
+  "sha256": "02aabbf0410683db3e64cb4cf3ca2cd21f463df557bb1564bc8a5a6e5a3947d0",
+  "evidence": [
+    {
+      "backend": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Laptop GPU (0x00002D18) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "precision": "float16",
+      "events": [
+        "lost",
+        "restored"
+      ],
+      "comparisons": {
+        "grains": {
+          "mean": 0.004764178240740741,
+          "max": 11,
+          "over5": 0.00009693287037037037
+        },
+        "section": {
+          "mean": 0,
+          "max": 0,
+          "over5": 0
+        },
+        "light": {
+          "mean": 0.0006958912037037037,
+          "max": 1,
+          "over5": 0
+        },
+        "scientific": {
+          "mean": 0.031276041666666664,
+          "max": 23,
+          "over5": 0.0006929976851851852
+        }
+      },
+      "browser": "159.0.4402.55"
+    },
+    {
+      "backend": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Laptop GPU (0x00002D18) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "precision": "unorm8",
+      "events": [
+        "lost",
+        "restored"
+      ],
+      "comparisons": {
+        "grains": {
+          "mean": 0.3536212384259259,
+          "max": 43,
+          "over5": 0.004276620370370371
+        },
+        "section": {
+          "mean": 0.11276475694444445,
+          "max": 38,
+          "over5": 0.0022786458333333335
+        },
+        "light": {
+          "mean": 0.16894965277777776,
+          "max": 2,
+          "over5": 0
+        },
+        "scientific": {
+          "mean": 0.5030671296296296,
+          "max": 50,
+          "over5": 0.004100115740740741
+        }
+      },
+      "browser": "159.0.4402.55"
+    }
+  ]
+}
