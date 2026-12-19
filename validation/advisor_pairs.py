@@ -87,21 +87,22 @@ def prepare():
         imaging.write(ROOT/f'preview-{number}.jpg', positive[::5, ::5].copy(), 'jpeg')
 
 
-def measure():
+def measure(automatic=False):
     pairs = [Pair(next((ROOT/'digital').glob(f'frame{number}-*.ARW')),
                   ROOT/f'positive-{number}.tif', holdout=number == 18) for number in FRAMES]
     index = next(i for i, name in enumerate(STOCKS) if 'gold 200' in name.lower())
-    result = calibrate(pairs, Settings(stock=index), auto_base=False)
-    print(result.summary, result.report, sep='\n')
+    result = calibrate(pairs, Settings() if automatic else Settings(stock=index), auto_base=automatic)
+    print(STOCKS[result.settings.stock], result.summary, result.report, sep='\n')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fetch', action='store_true', help='Get CC BY-SA 4.0 images by DhaliwalX, 555 MB')
     parser.add_argument('--prepare', action='store_true', help='Invert scans into local positive TIFFs')
+    parser.add_argument('--automatic', action='store_true', help='Select the base without a stock hint')
     args = parser.parse_args()
     if args.fetch:
         fetch()
     if args.prepare:
         prepare()
-    measure()
+    measure(args.automatic)

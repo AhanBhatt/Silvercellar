@@ -41,8 +41,10 @@ def _work(emit, stop, path, settings, mode, target, locked, pairs, auto):
         summary = "Choose a recipe to edit. Confidence estimates how closely the preview matches this reference."
     else:
         scene = advisor.analyze(image, path)
-        choices = advisor.suggest(image, settings, scene=scene)
+        choices = advisor.suggest(image, settings, path, scene=scene)
         summary = scene.summary
+    if settings.invert:
+        summary = "Negative inversion uses scanner and print controls. It bypasses stock, grain and development."
     emit("summary", summary)
     ev = engine.meter(image)
     for idx, choice in enumerate(choices):
@@ -265,7 +267,12 @@ class AdvisorDialog(QDialog):
         options = QGridLayout()
         for idx, (key, title) in enumerate(advisor.LOCKS.items()):
             check = self.locks[key] = QCheckBox(title)
-            check.setToolTip(f"Keep {title.lower()} at the frame’s current setting.")
+            hints = {"paper": "Keep paper, print mode, grade and print EV.",
+                     "push": "Keep push / pull, bleach bypass and cross-processing."}
+            check.setToolTip(hints.get(key, f"Keep {title.lower()} at the frame’s current setting."))
+            if settings.invert and key in {"stock", "push", "grain", "halation"}:
+                check.setChecked(True)
+                check.setEnabled(False)
             check.toggled.connect(self.invalidate)
             options.addWidget(check, idx//6, idx%6)
         details.addLayout(options)
@@ -440,11 +447,16 @@ class AdvisorDialog(QDialog):
             card.setChecked(i == k)
         choice = self.matches[i]
         s = self.settings = choice.settings
-        self.result_proof.load(self.proofs[i], STOCKS[s.stock])
+        self.result_proof.load(self.proofs[i], "Inverted negative" if s.invert else STOCKS[s.stock])
         confidence = f"  ·  {choice.confidence:.0%} confidence" if choice.confidence is not None else ""
+        output = s.print_mode if s.print_mode != "Standard" else "Paper" if s.paper else "Negative scan"
+        if s.invert:
+            self.detail.setText(f"{choice.reason}{confidence}\n{s.exposure:+.2f} EV  ·  {s.scanner}  ·  "
+                                f"Print {s.print_ev:+.2f} EV  ·  Grade {s.grade:.2f}  ·  Diffusion {s.diffusion:.0%}")
+            return
         self.detail.setText(f"{choice.reason}{confidence}\n"
                             f"{s.exposure:+.2f} EV  ·  Push {s.push:+.2f}  ·  {s.scanner}  ·  "
-                            f"{'Paper' if s.paper else 'Negative scan'}  ·  Grain {s.grain:.0%}  ·  "
+                            f"{output}  ·  Grain {s.grain:.0%}  ·  "
                             f"Halation {s.halation:.0%}  ·  Diffusion {s.diffusion:.0%}")
 
     def save_all(self):

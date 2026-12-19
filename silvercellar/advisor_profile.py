@@ -109,7 +109,7 @@ def _patches(image, matrix):
     return np.median(middle, axis=1), float(middle.std(axis=1).mean())
 
 
-def detect_chart(image):
+def detect_chart(image, *, allow_mono=False):
     """Locate a 6×4 chart with the light-to-dark neutral row on the bottom."""
     gray = _mono(image)
     h, w = gray.shape
@@ -138,8 +138,9 @@ def detect_chart(image):
             values = lab(patches.reshape(4, 6, 3))
             gray = values[-1, :, 0]
             chroma = np.linalg.norm(values[..., 1:], axis=-1)
+            mono = allow_mono and chroma.mean() < 4. and (np.diff(gray) < -1.).all()
             if ((np.diff(gray) < -1.).sum() < 4 or gray[0]-gray[-1] < 24
-                    or chroma[:3].mean() < 4 or chroma[-1].mean() > chroma[:3].mean()*.86):
+                    or not mono and (chroma[:3].mean() < 4 or chroma[-1].mean() > chroma[:3].mean()*.86)):
                 continue
             merit = float((gray[0]-gray[-1]) + chroma[:3].mean() - chroma[-1].mean()
                           - 430*scatter)
@@ -148,12 +149,12 @@ def detect_chart(image):
     return result
 
 
-def _observations(source, scan, predicted, chart):
-    src_card, ref_card = detect_chart(source), detect_chart(scan)
+def _observations(source, scan, chart):
+    src_card = detect_chart(source)
+    ref_card = detect_chart(scan, allow_mono=True) if src_card is not None else None
     if src_card is not None and ref_card is not None:
-        p, _ = _patches(predicted, src_card)
         target, _ = _patches(scan, ref_card)
-        return p, target, np.arange(len(p)), "24 color patches"
+        return lambda image: _patches(image, src_card)[0], target, np.arange(24), "24 color patches"
     if chart:
         raise ValueError("Chart not found in both images. Crop around a 6 × 4 card with a neutral last row.")
     aligned = register(source, scan)
@@ -175,7 +176,7 @@ def _observations(source, scan, predicted, chart):
 
     detail = (f"{aligned.inliers} inliers" if aligned.inliers else "aligned framing")
     details = f"{detail}, {aligned.overlap:.0%} overlap, correlation {aligned.correlation:.2f}"
-    return sample(predicted), sample(aligned.scan), block.ravel()[ids], details
+    return sample, sample(aligned.scan), block.ravel()[ids], details
 
 
 def _fit(samples):
@@ -185,8 +186,13 @@ def _fit(samples):
     if len(points) < 12 or points.std(axis=0).max() < .015:
         raise ValueError("Insufficient tonal range. Include bright and dark patches.")
     design = basis(points).astype(np.float64)
-    residual = (target-points).astype(np.float64)
-    weights = np.concatenate([np.full(len(x), 1/len(x)) for x, _, _ in samples]) / len(samples)
+    residual = np.clip(target-points, -.4, .4).astype(np.float64)
+    # Approximate lightness weighting, with a floor to avoid singular weights at
+    # black. Normalize within each exposure so large frames do not dominate.
+    def exposure_weights(x):
+        w = 1./np.maximum(.06, .06 + x.mean(axis=1, dtype=np.float64))**.7
+        return w/w.sum()
+    weights = np.concatenate([exposure_weights(x) for x, _, _ in samples]) / len(samples)
     robust = np.ones(len(weights))
     ridge = np.diag([.001, .00008, .00008, .00008, .0003, .0003, .0003, .0003, .0002, .0002])
     for _ in range(4):
@@ -194,7 +200,7 @@ def _fit(samples):
         fit = np.linalg.solve(weighted @ design + ridge, weighted @ residual)
         error = np.linalg.norm(design @ fit - residual, axis=1)
         robust = np.minimum(1., max(.02, 1.5*np.median(error))/np.maximum(.00001, error))
-    return tuple(float(c) for c in fit.ravel())
+    return tuple(float(c) for c in np.clip(fit.ravel(), -16., 16.))
 
 
 def _errors(samples, settings):
@@ -217,10 +223,24 @@ def calibrate(pairs, settings, progress=None, *, auto_base=True):
     if not holdout and len(pairs) >= 2:
         holdout = {len(pairs)-1}
     order = sorted(range(len(pairs)), key=lambda i: (i in holdout, abs(pairs[i].ev)))
-    train, check, fit_inputs, all_scans = [], [], set(), set()
+    fit_inputs, all_scans = set(), set()
     independent = bool(holdout)
     notes = []
-    base = replace(settings, calibration=(), format="35mm")
+    # The target is a positive. Keep profiles portable and independent of
+    # any masks or auxiliary files belonging to the image open in the editor.
+    base = replace(settings, calibration=(), format="35mm", masks=(), double_path="",
+                   depth_map="", invert=False, hdr_gain=0.)
+    candidates = [base]
+    training, checks = [[]], [[]]
+
+    def select():
+        if len(candidates) == 1:
+            return 0
+        # Average errors per training capture, including all bracket offsets.
+        # No validation capture participates in the base selection.
+        def loss(i):
+            return np.mean([_errors([sample], candidates[i])[0].mean() for sample in training[i]])
+        return min(range(len(candidates)), key=loss)
 
     def advance(frac):
         if progress:
@@ -229,6 +249,9 @@ def calibrate(pairs, settings, progress=None, *, auto_base=True):
     advance(0.)
     for step, idx in enumerate(order):
         pair = pairs[idx]
+        if idx in holdout and len(candidates) > 1:
+            selected = select()
+            candidates, training, checks = [candidates[selected]], [training[selected]], [[]]
         if not -8 <= pair.ev <= 8:
             raise ValueError("Bracket offsets must be within eight stops.")
         src, scan = _read(pair.source), _read(pair.scan)
@@ -241,29 +264,38 @@ def calibrate(pairs, settings, progress=None, *, auto_base=True):
             independent &= src_key not in fit_inputs
         else:
             fit_inputs.add(src_key)
+        sample, y, groups, info = _observations(src, scan, pair.chart)
         if step == 0 and auto_base:
             result = match(src, scan, base, lambda t: advance(.49*t), locked={"calibration"})
-            if result:
-                chosen = result[0].settings
-                base = replace(chosen, exposure=float(np.clip(chosen.exposure-pair.ev, -4, 4)))
+            for option in result:
+                chosen = option.settings
+                adjustment = float(np.clip(chosen.exposure-pair.ev, -4, 4))
+                choice = replace(chosen, exposure=adjustment)
+                if choice not in candidates:
+                    candidates.append(choice)
+                    training.append([])
+                    checks.append([])
         offset = .49 if auto_base else 0.
         # The bracket belongs to the pair. Do not let auto metering cancel it.
         ev = engine.meter(src) + pair.ev
-        predicted = engine.render(src, replace(base, grain=0.), meter_ev=ev, max_size=840)
-        x, y, groups, info = _observations(src, scan, predicted, pair.chart)
-        if not holdout:
-            test = groups % 5 == 0
-            if test.sum() < 4 or (~test).sum() < 12:
-                raise ValueError("Add an independent scan to validate this profile.")
-            train.append((x[~test], y[~test], groups[~test]))
-            check.append((x[test], y[test], groups[test]))
-            label = "spatial split"
-        else:
-            (check if idx in holdout else train).append((x, y, groups))
-            label = "check" if idx in holdout else "fit"
+        for i, candidate in enumerate(candidates):
+            predicted = engine.render(src, replace(candidate, grain=0.), meter_ev=ev, max_size=840)
+            x = sample(predicted)
+            if not holdout:
+                test = groups % 5 == 0
+                if test.sum() < 4 or (~test).sum() < 12:
+                    raise ValueError("Add an independent scan to validate this profile.")
+                training[i].append((x[~test], y[~test], groups[~test]))
+                checks[i].append((x[test], y[test], groups[test]))
+                label = "spatial split"
+            else:
+                (checks[i] if idx in holdout else training[i]).append((x, y, groups))
+                label = "check" if idx in holdout else "fit"
         notes.append(f"Pair {idx+1}   {label}   {pair.ev:+.2f} EV   ·   {info}")
         advance(offset + (.94-offset)*(step+1)/len(pairs))
 
+    selected = select()
+    base, train, check = candidates[selected], training[selected], checks[selected]
     calibrated = replace(base, calibration=_fit(train))
     fit, _ = _errors(train, calibrated)
     before, _ = _errors(check, base)

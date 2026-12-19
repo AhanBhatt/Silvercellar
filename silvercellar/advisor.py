@@ -15,7 +15,7 @@ from .model import SCANNERS, STOCKS, Settings
 LUMA = np.float32([.2126, .7152, .0722])
 LOCKS = {
     "stock": "Stock", "paper": "Paper", "scanner": "Scanner",
-    "exposure": "Exposure", "push": "Push / pull", "wb": "White balance",
+    "exposure": "Exposure", "push": "Development", "wb": "White balance",
     "balance": "Print balance", "contrast": "Contrast", "grain": "Grain",
     "halation": "Halation", "diffusion": "Diffusion",
     "calibration": "Color response",
@@ -24,7 +24,11 @@ LIMITS = {
     "exposure": (-4, 4, .65), "contrast": (.5, 1.5, .19), "push": (-2, 2, .8),
     "wb": (-1, 1, .39), "balance": (-1, 1, .34), "grain": (0, 2, .85),
     "halation": (0, 2, .9), "diffusion": (0, 1, .48),
+    "bleach": (0, 1, .33), "cross_process": (0, 1, .33),
+    "grade": (0, 5, .7), "print_ev": (-4, 4, .42),
 }
+# A single user-facing lock also covers the corresponding Studio controls.
+GROUPS = {"paper": ("print_mode", "grade", "print_ev"), "push": ("bleach", "cross_process")}
 
 
 @dataclass(frozen=True)
@@ -149,6 +153,19 @@ def analyze(image, source=None) -> Scene:
 
 def suggest(image, settings, source=None, *, scene=None) -> list[Choice]:
     """Five deterministic, independently editable starting points."""
+    if settings.invert:
+        # Inversion bypasses film capture. Offer five scanner treatments of
+        # the positive, with no fictitious stock or grain differences.
+        from .darkroom import invert
+        neutral = replace(settings, contrast=1., exposure=0., wb=0., balance=0., print_mode="Standard")
+        scene = analyze(invert(image, neutral), source)
+        choices = suggest(image, replace(neutral, invert=False), scene=scene)
+        order = ("Drum", "Noritsu", "Frontier", "V850", "Coolscan")
+        return [Choice(f"{scanner} scan", "Negative inversion with a scanner and print treatment.",
+                       replace(neutral, scanner=scanner, contrast=c.settings.contrast,
+                               exposure=c.settings.exposure, wb=c.settings.wb,
+                               balance=c.settings.balance, diffusion=c.settings.diffusion))
+                for scanner, c in zip(order, choices)]
     scene = scene or analyze(image, source)
     wide = scene.span > 8 or scene.hdr
     portrait = scene.skin >= .06
@@ -161,7 +178,8 @@ def suggest(image, settings, source=None, *, scene=None) -> list[Choice]:
     base = replace(settings, exposure=ev, contrast=contrast, push=0., wb=wb, balance=0.,
                    protect_skin=.52 if portrait else 0., highlights=.48 if wide else 0.,
                    diffusion=.14 if fine else .03, grain=.62 if fine else .96,
-                   halation=.62 if high else .88, scanner="Neutral", paper=False)
+                   halation=.62 if high else .88, scanner="Neutral", paper=False,
+                   print_mode="Standard")
 
     def stock(word, fallback):
         return next((i for i, name in enumerate(STOCKS) if word in name.casefold()), fallback)
@@ -263,6 +281,15 @@ def _response(picture, reference):
     desired = src.copy()
     for j in range(3):
         desired[:, j] += np.interp(src[:, 0], source_bins[:, 0], change[:, j])*.76
+    # Also approximate the target's chroma spread without changing hue signs
+    # aggressively on near-monochrome frames.
+    def transform(samples, exponent):
+        values, axes = np.linalg.eigh(np.cov(samples[:, 1:].T) + np.eye(2)*12)
+        return (axes * values**exponent) @ axes.T
+
+    mapping = transform(dst, .5) @ transform(src, -.5)
+    centered = src[:, 1:] - src[:, 1:].mean(axis=0)
+    desired[:, 1:] += np.clip(centered @ (mapping-np.eye(2)).T, -8, 8)*.62
     x, y = (cv2.cvtColor(c[:, None], cv2.COLOR_Lab2LRGB).reshape(-1, 3) for c in (src, desired))
     matrix = basis(x).astype(np.float64)
     rhs = matrix.T / len(x)
@@ -275,11 +302,17 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
     locked = set(locked)
     if locked.difference(LOCKS):
         raise ValueError("Unknown parameter lock")
-    if set(LOCKS).difference(locked) <= {"paper", "calibration"}:
-        raise ValueError("Unlock a stock, scanner or slider to generate three distinct recipes.")
+    if settings.invert:
+        locked.update({"stock", "push", "grain", "halation"})
+    if set(LOCKS).difference(locked) <= {"calibration"}:
+        raise ValueError("Unlock an active stock, paper, scanner or slider to generate three distinct recipes.")
+    for group, fields in GROUPS.items():
+        if group in locked:
+            locked.update(fields)
     meter = engine.meter(image)
     keep = {k: getattr(settings, k) for k in locked}
     source = _small(image, 120)
+    source_id = engine.cache_id()
     ref = _descriptor(_small(target, 120))
     aligned = _similar(_descriptor(engine.crop(source, settings)), ref)
     choices = {}
@@ -289,9 +322,10 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
             progress(frac)
 
     def evaluate(s, detail=False):
-        key = s.dump()
+        key = s
         if key not in choices:
-            result = engine.render(source, s, meter_ev=meter, max_size=max(source.shape[:2]))
+            result = engine.render(source, s, meter_ev=meter, max_size=max(source.shape[:2]),
+                                   source_id=source_id)
             cost = _score(_descriptor(result), ref, aligned, detail)
             choices[key] = cost, s
         return choices[key]
@@ -299,7 +333,7 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
     def best(items, count, different=False):
         ranked, seen = [], set()
         for score, candidate in sorted(items, key=lambda pair: pair[0]):
-            key = candidate.stock if different else candidate.dump()
+            key = candidate.stock if different else candidate
             if key not in seen:
                 ranked.append((score, candidate))
                 seen.add(key)
@@ -309,7 +343,8 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
 
     update(0.)
     base = replace(settings, exposure=0., wb=0., push=0., balance=0., contrast=1.,
-                   scanner="Neutral", grain=1., halation=1., diffusion=0., calibration=())
+                   scanner="Neutral", grain=1., halation=1., diffusion=0., calibration=(),
+                   print_mode="Standard", grade=2., print_ev=0., bleach=0., cross_process=0.)
     base = replace(base, **keep)
     stocks = [settings.stock] if "stock" in locked else range(len(STOCKS))
     papers = [settings.paper] if "paper" in locked else [False, True]
@@ -319,10 +354,17 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
             evaluate(replace(base, stock=stock, paper=paper))
         update(.3 * (j+1) / len(stocks))
     finalists = best(choices.values(), 6, "stock" not in locked)
-    if "scanner" not in locked:
+    if "scanner" not in locked or "paper" not in locked:
+        from .darkroom import PRINTS
         for j, (_, s) in enumerate(finalists):
-            for scanner in SCANNERS:
-                evaluate(replace(s, scanner=scanner))
+            if "paper" not in locked:
+                for mode in PRINTS[1:]:
+                    evaluate(replace(s, print_mode=mode, paper=mode != "Slide projection"))
+            if "scanner" not in locked:
+                preferred = min((c for c in choices.values() if c[1].stock == s.stock),
+                                key=lambda c: c[0])[1]
+                for scanner in SCANNERS:
+                    evaluate(replace(preferred, scanner=scanner))
             update(.30 + .12 * (j+1)/len(finalists))
 
     # If the discrete controls are locked, seed additional starting points
@@ -352,13 +394,15 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
         return winner
 
     for j, (_, s) in enumerate(seeds):
-        refine(s, ("exposure", "contrast", "wb", "balance", "push"), (1.5, .65, .25))
+        refine(s, ("exposure", "contrast", "wb", "balance", "push", "grade",
+                   "print_ev", "bleach", "cross_process"), (1.5, .65, .25))
         update(.42 + .28*(j+1)/len(seeds))
     starts = best(choices.values(), 3, "stock" not in locked)
     if len(starts) < 3:
         starts = best(choices.values(), 3)
 
     source = _small(image, 460 if engine.device() == "cuda" else 288)
+    source_id = engine.cache_id()
     ref = _descriptor(_small(target, max(source.shape[:2])))
     choices.clear()
     for j, (_, s) in enumerate(starts):
@@ -367,6 +411,17 @@ def match(image, target, settings, progress=None, *, locked=()) -> list[Choice]:
             plain = replace(tuned, calibration=())
             preview = engine.render(source, plain, meter_ev=meter, max_size=max(source.shape[:2]))
             evaluate(replace(plain, calibration=_response(preview, target)), True)
+            if aligned:
+                # A same-image reference contains pixel correspondences unavailable
+                # from a palette. Re-score the residual on the complete proof.
+                from .advisor_profile import _fit
+                x = _small(preview, 128)
+                y = cv2.resize(target, (x.shape[1], x.shape[0]), interpolation=cv2.INTER_AREA)
+                left, right = (im @ LUMA for im in (x, y))
+                if (left.size >= 12 and min(left.std(), right.std()) > .015
+                        and np.corrcoef(left.ravel(), right.ravel())[0, 1] > .9):
+                    residual = _fit([(x.reshape(-1, 3), y.reshape(-1, 3), None)])
+                    evaluate(replace(plain, calibration=residual), True)
         update(.70 + .30*(j+1)/len(starts))
     top = best(choices.values(), 3, "stock" not in locked)
     if len(top) < 3:

@@ -99,6 +99,8 @@ def test_chart_in_perspective():
     fit = profiles.calibrate([profiles.Pair(chart, scan, chart=True)], Settings(), auto_base=False)
     assert not fit.independent and "24 color patches" in fit.report
     assert "Internal spatial check" in fit.summary
+    silver = engine.render(chart, Settings(stock=5, grain=0.), max_size=840)
+    assert profiles.detect_chart(silver, allow_mono=True) is not None
 
 
 def test_brackets_and_independent_check_never_leak(photos):
@@ -134,3 +136,35 @@ def test_cancel_stops_match(photos):
             raise InterruptedError
     with pytest.raises(InterruptedError):
         advisor.match(*photos, Settings(), stop)
+
+
+def test_studio_locks_and_existing_inversion(photos):
+    settings = Settings(stock=5, print_mode="Cinema print", grade=3., print_ev=.18,
+                        cross_process=.35, bleach=.29, invert=True)
+    suggestions = advisor.suggest(photos[0], settings)
+    assert len({c.settings.scanner for c in suggestions}) == 5
+    assert all(c.settings.invert and c.settings.stock == 5 for c in suggestions)
+    matches = advisor.match(*photos, settings, locked=set(advisor.LOCKS)-{"scanner"})
+    assert len(matches) == 3
+    assert all(replace(c.settings, scanner=settings.scanner) == settings for c in matches)
+
+
+def test_automatic_base_checks_bracket_and_clears_local_sources(monkeypatch, photos):
+    a, b = photos
+    model = Settings(stock=4, grain=0., paper=True)
+    wrong = Settings(stock=5, grain=0.)
+
+    def alternatives(*args, **kwargs):
+        return [advisor.Choice("Mono", "", wrong), advisor.Choice("Color", "", model)]
+
+    monkeypatch.setattr(profiles, "match", alternatives)
+    def capture(src, ev):
+        return engine.render(src, model, meter_ev=engine.meter(src)+ev, max_size=840)
+
+    pairs = [profiles.Pair(a, capture(a, 0)), profiles.Pair(a, capture(a, .5), .5),
+             profiles.Pair(b, capture(b, 0), holdout=True)]
+    local = Settings(invert=True, double_path="missing.jpg", depth_map="missing.png")
+    result = profiles.calibrate(pairs, local)
+    assert result.settings.stock == 4 and not result.settings.invert
+    assert result.settings.double_path == result.settings.depth_map == ""
+    assert result.independent and result.validation < .05
