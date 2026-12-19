@@ -277,4 +277,3 @@ def test_oblique_transport_framebuffer(surface):
     density = np.trapezoid(np.where((pos[2]>=8.7)&(pos[2]<=10.5), profile, 0.), t)
     green = 255.*(1.055*10.**(-density/2.4)-.055)
     np.testing.assert_allclose(pixel(surface), [255, green, 255], atol=2.)
-

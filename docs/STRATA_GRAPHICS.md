@@ -66,4 +66,3 @@ Remove-Item Env:QT_SCALE_FACTOR
 ```
 
 The tests compare framebuffer values with analytic transmission and a finely sampled reference integral. They also check oblique silhouettes, depth ordering, clipped plate corners, deterministic revisits, subcell positioning on a large gate, CPU request coalescing and cancellation. A machine without desktop OpenGL skips the native cases. A graphics test checks the renderer against the specified model. Physical film comparisons require independent measurements.
-
