@@ -173,4 +173,3 @@ def test_inverted_scan_retains_photo_only(workspace):
     w.change(Settings(invert=True,seed=4))
     wait(lambda:p.field is not None and p.field.settings.invert and not p.overview.isNull())
     assert p.flat and p.batch is None and not p.surface.isVisible()
-
