@@ -1,4 +1,5 @@
 // One continuous film coordinate system. All distances in micrometres, pitch in µm/CSS px.
+import {viewport,covers,paint} from './print.js';
 import {Renderer} from './client.js';
 import {Strata,ORIGIN,SECTION,reach,orbit} from '../scope/strata.js';
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
@@ -40,7 +41,7 @@ export class Workspace{
     const move=e=>{
       if(!nav.hasPointerCapture(e.pointerId)||!this.map) return;
       const r=nav.getBoundingClientRect(),{x,y,w,h}=this.map;
-      this.stop();this.cam.x=clamp((e.clientX-r.x-x)/w);this.cam.y=clamp((e.clientY-r.y-y)/h);this.schedule();
+      this.stop();this.lastGesture=performance.now();this.cam.x=clamp((e.clientX-r.x-x)/w);this.cam.y=clamp((e.clientY-r.y-y)/h);this.schedule();
     };
     nav.onpointerdown=e=>{nav.setPointerCapture(e.pointerId);move(e);};
     nav.onpointermove=move;
@@ -71,7 +72,7 @@ export class Workspace{
     if(on)this.render(1);
     else{
       this.cancel(b);b.renderer?.close();b.renderer=null;
-      b.scope?.dispose();b.scope=null;b.batch=b.image=b.info=b.input=b.source=null;
+      b.scope?.dispose();b.scope=null;b.batch=b.image=b.info=b.input=b.source=b.details=null;
       if(!this.original)this.views[0].input=null;
       this.active=0;
       if(this.selection?.v===b)this.clearSelection();
@@ -238,15 +239,19 @@ export class Workspace{
     if(mode==='section'&&c.mode!=='section'){this.pose=c.rotation;c.rotation=SECTION;c.depth=.5;}
     else if(mode!=='section'&&c.mode==='section'){c.rotation=this.pose||ORIGIN;c.depth=.5;}
     c.mode=mode;
-    if(!['auto','photo'].includes(mode)&&this.pitch>this.cell*.13)this.microscope();
+    if(!['auto','photo'].includes(mode)&&this.pitch>this.cell*this.transition)this.microscope();
     this.schedule();
   }
   get cell(){return Math.min(...this.visible().map(v=>v.info?.cell??3));}
+  // A given grain already spans more physical pixels on a dense display.
+  // Limit the earlier handoff so the 3D renderer stays within its site budget.
+  get transition(){return .135*Math.min(4/3,Math.sqrt(ratio()));}
   get blend(){
     if(this.cam.native||this.original||this.negative||this.cam.mode==='photo'||this.views[0].failed)return 0;
-    return smooth(clamp((.135-this.pitch/this.cell)/.08));
+    return smooth(clamp((1-this.pitch/(this.cell*this.transition))*(.135/.08)));
   }
   pan(dx,dy){
+    this.lastGesture=performance.now();
     const c=this.cam,a=this.views[0].info;
     if(!a)return;
     const r=this.blend>.5?c.rotation:ORIGIN,p=this.pitch;
@@ -426,45 +431,55 @@ export class Workspace{
   }
 
   requestDetail(v,x,y,pitch,w,h){
-    const a=v.info,sp=a.frameWidth/a.sourceWidth,c=this.cam;
     clearTimeout(v.regionTimer);
-    if(v.busy||this.original||pitch>sp*1.55&&!c.native||v.pending||this.blend===1)return;
-    const cpu=v.renderer.backend==='WebAssembly';
-    // Fill the gap between the full print texture and individual 3D sites.
-    // One bounded aperture render can be in flight. Resolve again after motion.
-    const moving=!c.native&&(this.motion||performance.now()-this.lastGesture<95);
-    if(moving){
-      const prior=v.details;
-      if(cpu||pitch>sp*.65||this.blend>0||prior&&prior.pitch<=pitch*1.85&&
-        Math.abs(prior.x-x)+w*pitch*.47<prior.width*prior.pitch*.5&&
-        Math.abs(prior.y-y)+h*pitch*.47<prior.height*prior.pitch*.5){
-        if(!this.motion)v.regionTimer=setTimeout(()=>this.schedule(),100);
-        return;
+    if(v.busy)return;
+    const c=this.cam,now=performance.now();
+    const moving=!c.native&&(this.motion||now-this.lastGesture<100);
+    // One in flight per pane. Always revisit the final camera, even if no
+    // further pointer events arrive or the moving pass was already adequate.
+    if(moving&&!this.motion)v.regionTimer=setTimeout(()=>this.schedule(),105);
+    const needed=(c.native||c.pitch)&&!this.original&&v.alpha<1&&
+      !(this.blend===1&&v.loading);
+    const region=needed&&viewport(v,x,y,pitch,w,h,c.native,moving,mobile());
+    const old=v.pending;
+    if(old){
+      if(!old.discarded&&(!needed||Math.abs(old.x-x)>old.width*old.pitch ||
+         Math.abs(old.y-y)>old.height*old.pitch || region&&old.pitch>region.pitch*4)){
+        old.discarded=true;v.renderer.discardViewport();
       }
+      return;
     }
-    const overscan=moving?1.14:1;
-    const budget=moving?(mobile()?500:820):cpu?530:1600;
-    const sample=c.native?sp:Math.max(.001,pitch/Math.min(ratio(),budget/Math.max(w,h)));
-    const width=c.native?v.photo.width:Math.max(1,Math.round(w*pitch*overscan/sample));
-    const height=c.native?v.photo.height:Math.max(1,Math.round(h*pitch*overscan/sample));
-    if(c.native){x=(Math.round(x/sp-width/2)+width/2)*sp;y=(Math.round(y/sp-height/2)+height/2)*sp;}
-    const region={x,y,width,height,pitch:sample};
-    const key=JSON.stringify(region);
+    if(!region)return;
+    const key=JSON.stringify([c.native,region]);
     if(v.lastRegion===key)return;
-    clearTimeout(v.regionTimer);
-    v.regionTimer=setTimeout(async()=>{
-      const rev=v.revision;
-      v.pending=true;this.progress();
+    // Request the next tile before the visible area runs off the current
+    // one. Waiting for the last covered pixel flashes the overview while
+    // panning at high magnification or reversing a pinch.
+    const guard=pitch*(v.renderer.backend==='WebAssembly'?1.10:1.19);
+    if(moving&&v.details?.some(z=>z.pitch<=region.pitch*1.25&&covers(z,x,y,w*guard,h*guard)))return;
+    const rev=v.revision,native=c.native;
+    const start=async()=>{
+      v.pending={...region};this.progress();
       try{
-        const img=await v.renderer.run(this.frame,v.settings,{region,...this.options(v)});
-        if(rev!==v.revision)return;
-        v.details={...region,bitmap:surface(img)};v.lastRegion=key;
-      }catch(e){if(rev===v.revision){v.lastRegion=key;this.failed(e);}}
-      finally{
+        const opts={region,viewport:!native,...this.options(v)};
+        const img=await v.renderer.run(this.frame,v.settings,opts);
+        if(rev!==v.revision||v.pending.discarded)return;
+        const layer={...region,bitmap:surface(img),native};
+        // Retain at most three views for reversing a pinch. Release the
+        // evicted canvas immediately on memory-constrained browsers.
+        v.details??=[];
+        v.details.unshift(layer);
+        if(v.details.length>3)v.details.pop().bitmap.width=1;
+        v.lastRegion=key;
+      }catch(e){
+        if(rev===v.revision&&e.name!=='AbortError'){v.lastRegion=key;this.failed(e);}
+      }finally{
         if(rev===v.revision)v.pending=false;
         this.progress();this.schedule();
       }
-    },moving?0:c.native?30:95);
+    };
+    if(native)v.regionTimer=setTimeout(start,30);
+    else start();
   }
 
   draw(now){
@@ -485,7 +500,11 @@ export class Workspace{
       const left=w/2-x/pitch,top=h/2-y/pitch,fw=a.frameWidth/pitch,fh=a.frameHeight/pitch;
       const need=reach(w,h,pitch,a.cell);
       const lightLimit=!v.source&&c.mode==='light'&&(2*(need+2*a.cell)*1.2/a.cell+6)**2*a.layers>(mobile()?116000:225000);
-      if(alpha>0&&!v.source&&!lightLimit)this.requestSites(v,x,y,pitch,w,h);
+      // Fetch grains before they become visible, without advancing the
+      // blend or changing the point under the fingers.
+      const approaching=pitch<this.cell*this.transition*1.2&&!c.native&&!this.original&&!this.negative&&c.mode!=='photo';
+      if((alpha>0||approaching)&&!v.source&&!lightLimit)
+        this.requestSites(v,x,y,Math.min(pitch,this.cell*this.transition),w,h);
       v.alpha=0;
       if(alpha>0&&!lightLimit&&v.batch&&!v.failed&&v.batch.radius>=need+Math.max(Math.abs(v.batch.x-x),Math.abs(v.batch.y-y))
         &&(c.mode!=='light'||v.batch.stride===1)){
@@ -511,21 +530,24 @@ export class Workspace{
         const orig=(this.original||v.source)&&this.views[0].input;
         if(orig){
           const d=orig.width-a.sourceWidth,e=orig.height-a.sourceHeight;
-          ctx.drawImage(orig,Math.floor(d/2),Math.floor(e/2),a.sourceWidth,a.sourceHeight,l,b,fw*r,fh*r);
+          const dx=fw*r/a.sourceWidth,dy=fh*r/a.sourceHeight;
+          paint(ctx,orig,l-Math.floor(d/2)*dx,b-Math.floor(e/2)*dy,orig.width*dx,orig.height*dy);
         }else{
-          ctx.drawImage(v.image,l,b,fw*r,fh*r);
-          const z=v.details;
+          // A tile is useful only while it covers the view. A stale patch
+          // must never sit over Fit or obscure a more detailed sample.
+          const z=(c.pitch||c.native)&&v.details?.find(z=>c.native?
+            z.native&&covers(z,x,y,(v.photo.width-1)*z.pitch,(v.photo.height-1)*z.pitch):
+            covers(z,x,y,w*pitch,h*pitch));
           if(z){
-            ctx.imageSmoothingEnabled=!c.native;
             const sx=w*r/2+(z.x-x-z.width*z.pitch/2)/pitch*r;
             const sy=h*r/2+(z.y-y-z.height*z.pitch/2)/pitch*r;
-            if(c.native&&z.pitch===a.frameWidth/a.sourceWidth)ctx.drawImage(z.bitmap,Math.round(sx),Math.round(sy));
-            else ctx.drawImage(z.bitmap,sx,sy,z.width*z.pitch/pitch*r,z.height*z.pitch/pitch*r);
-          }
+            if(c.native)ctx.drawImage(z.bitmap,Math.round(sx),Math.round(sy));
+            else paint(ctx,z.bitmap,sx,sy,z.width*z.pitch/pitch*r,z.height*z.pitch/pitch*r);
+          }else paint(ctx,v.image,l,b,fw*r,fh*r);
         }
         ctx.restore();
-        if(!v.source)this.requestDetail(v,x,y,pitch,w,h);
-      }else{clearTimeout(v.regionTimer);}
+      }
+      if(!v.source)this.requestDetail(v,x,y,pitch,w,h);
       const target=v.target,sel=this.selection;
       target.hidden=!sel||v.alpha>.4||this.original;
       if(!target.hidden){

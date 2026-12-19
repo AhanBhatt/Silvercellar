@@ -6,7 +6,7 @@ import {signature,applyLens} from '../optics/index.js';
 import {createEngine,meter} from '../engine/index.js';
 import {createCPU} from '../cpu/index.js';
 
-let image,maskedBy,optics,engine,latest=0,lastSettings,source,queue=Promise.resolve();
+let image,maskedBy,optics,engine,latest=0,discarded=0,lastSettings,source,queue=Promise.resolve();
 async function decode(blob){
   if(blob.data instanceof Uint8ClampedArray) return blob;
   if(isRaw(blob))return decodeRaw(blob);
@@ -25,7 +25,7 @@ async function decode(blob){
 }
 const notify=(id,update)=>postMessage({id,...update});
 async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,depthMap,cpu}){
-  const cancel=()=>latest>rev;
+  const cancel=()=>latest>rev||!!opts.viewport&&id<=discarded;
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');
   if(!engine){
     if(!cpu) try{engine=await createEngine();}catch(err){console.warn('WebGPU unavailable',err.message);}
@@ -129,6 +129,7 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
   postMessage({id,result,backend},[dst.buffer]);
 }
 onmessage=({data})=>{
+  if(data.discardViewport){discarded=Math.max(discarded,data.discardViewport);return;}
   latest=Math.max(latest,data.rev);
   queue=queue.then(()=>handle(data)).catch(e=>notify(data.id,{error:e.message,aborted:e.name==='AbortError'}));
 };

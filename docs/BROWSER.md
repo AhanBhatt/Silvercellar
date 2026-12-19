@@ -13,12 +13,26 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 ## First photograph
 
 1. Use **Open**, drop files or paste a photograph. The first print develops automatically. The stock above the controls opens all 55 films. Double-click a slider or tap its value to restore the default.
-2. Use the mouse wheel or spread two fingers over the detail you want. Between the whole print and the microscope, Silvercellar renders smaller film areas at a finer pitch. On the GPU this starts during the gesture. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
+2. Use the mouse wheel or spread two fingers over the detail you want. Silvercellar [develops the area under your fingers](#zooming-into-the-print) at progressively finer scales. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
 5. **Compare** keeps both views at the same position and scale. Tap **A** or **B** to edit that film. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
 
 The emulsion covers the whole photograph. Site addresses come from the frame seed, film dimensions, layer and cell coordinates. The app requests only the sites around the camera. It reuses the same exposure and density calculation for the 3D view and the print. An optical view depicts the simulated objects. The scan includes aperture, printing and scanner effects. Morphology and depth remain estimated. See [Strata science](STRATA_SCIENCE.md) and [the aperture study](APERTURE_STUDY.md).
+
+## Zooming into the print
+
+| Previous browser view | Updated browser view |
+| --- | --- |
+| [![Enlarged overview of the Hamburg waterfront](gallery/zoom-before.png)](gallery/zoom-before.png) | [![New grain detail around the windows on the same building](gallery/zoom-after.png)](gallery/zoom-after.png) |
+
+Both are 700 × 510 display pixels from the same saved [Hamburg photograph](gallery/harbor-source.jpg) on Arc 640T. Two presses of **+** give 3.24× fit. These are center crops from the print canvas in Edge at 393 × 852 CSS pixels and 3× device scale. The earlier view used [0010528](https://github.com/AhanBhatt/Silvercellar/tree/0010528).
+
+The [viewer](../web/ui/print.js) compares the overview's film aperture to the resolution needed on screen. It requests a new region with a margin for panning and refines it after the gesture. At wide scales, the worker integrates camera samples in linear light before development. Close views use the full camera grid. Exposure, film coordinates and the grain seed stay fixed. On dense screens the 3D handoff begins earlier.
+
+Fast gestures can briefly look soft while the next region develops, especially on the WebAssembly fallback. **1:1** still aligns the print to the source grid. **Original** has no simulated grain. Zoom cannot restore detail absent from the camera file.
+
+The [zoom test](../web/tests/zoom.cjs) uses a high-frequency stripe chart at 1.35× and 2.7× fit. It checks the actual canvas, 1:1 inspection, exact restoration of Fit and agreement between a regional render and the same area of a full print at matching pitch.
 
 ## Compare on a phone
 
@@ -203,6 +217,8 @@ node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
 node web/tests/phone.cjs
 node web/tests/phone.cjs --cpu
+node web/tests/zoom.cjs
+node web/tests/zoom.cjs --cpu
 node web/tests/tungsten.cjs
 node web/tests/tungsten.cjs --cpu
 node web/tests/lamplight.cjs

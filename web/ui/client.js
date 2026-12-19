@@ -67,6 +67,9 @@ export class Renderer {
     }).then(result=>type==='encode'&&!(result instanceof Blob)?encode(result,opts):result)
       .catch(e=>{if(input&&e.name!=='AbortError')this.last=null;throw e;});
   }
+  // Interrupt only obsolete viewport tiles. Other work on the same
+  // revision (export, RGB measurement and site requests) must survive.
+  discardViewport(){this.worker.postMessage({discardViewport:this.id});}
   invalidate(){this.rev++;this.last=null;}
   close(error=new DOMException('Closed','AbortError')){
     this.worker.terminate();

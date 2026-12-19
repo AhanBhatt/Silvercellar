@@ -78,7 +78,7 @@ export async function createCPU() {
     });
   }
   let preview;
-  function sampled(image,a) {
+  function sampled(image,a,window) {
     const {sampledWidth:w,sampledHeight:h,sourceX:ox,sourceY:oy,sourceWidth,sourceHeight}=a;
     if(w===sourceWidth&&h===sourceHeight) return {...image,ox,oy};
     if(preview?.source===image&&preview.width===w&&preview.height===h&&preview.crop===sourceWidth)
@@ -86,11 +86,14 @@ export async function createCPU() {
     // Integrate source light before the response curves. Filtering an sRGB
     // preview in a canvas is biased at edges and clips to eight bits.
     const rx=sourceWidth/w,ry=sourceHeight/h;
-    const data=new Float32Array(w*h*3);
+    // For an intermediate zoom only integrate the padded camera tile. A
+    // full-frame float pyramid can exceed the memory of a phone by itself.
+    const {x:x0,y:y0,width,height}=window??{x:0,y:0,width:w,height:h};
+    const data=new Float32Array(width*height*3);
     const src=image.data;
-    for(let j=0;j<h;j++){
+    for(let j=y0;j<y0+height;j++){
       const top=oy+j*ry,bottom=Math.min(oy+sourceHeight,oy+(j+1)*ry);
-      for(let i=0;i<w;i++){
+      for(let i=x0;i<x0+width;i++){
         const left=ox+i*rx,right=Math.min(ox+sourceWidth,ox+(i+1)*rx);
         let r=0,g=0,b=0;
         for(let y=Math.floor(top);y<bottom;y++){
@@ -103,21 +106,22 @@ export async function createCPU() {
             b+=srgb[src[k+2]]*weight;
           }
         }
-        const dst=(j*w+i)*3;
+        const dst=((j-y0)*width+i-x0)*3;
         data[dst]=r/(rx*ry);
         data[dst+1]=g/(rx*ry);
         data[dst+2]=b/(rx*ry);
       }
     }
+    if(window)return {width,height,ox:-x0,oy:-y0,reduced:true,data};
     return preview={source:image,width:w,height:h,ox:0,oy:0,crop:sourceWidth,reduced:true,data};
   }
 
   async function develop(image,settings,opts={}){
     const a=await plan(image,settings,opts);
-    const src=sampled(image,a);
+    const src=opts.viewport&&opts.region&&a.sampledWidth<a.sourceWidth?null:sampled(image,a);
     const side=Math.min(512,Math.max(32,Math.floor(760*a.sourcePitch/a.pitch)));
     const result=await compose(a,opts,side,async job=>{
-      const block=process(src,a,job);
+      const block=process(src??sampled(image,a,sourceBounds(a,job)),a,job);
       if(a.width>side||a.height>side) await new Promise(r=>setTimeout(r,0));
       return block;
     });

@@ -104,7 +104,13 @@ export async function plan(image,settings={},opts={}) {
   const framePitch=square ? 56000/n : Math.min(1000*gate[0]/Math.max(w,h),1000*gate[1]/n);
   const frameWidth=framePitch*sourceWidth, frameHeight=framePitch*sourceHeight;
   const max=Math.max(sourceWidth,sourceHeight);
-  const scale=!region && opts.maxSize>0 && opts.maxSize<max ? opts.maxSize/max : 1;
+  // Only the interactive viewport can request a reduced camera grid for
+  // a region. Choose a level no coarser than its aperture. Grains stay
+  // addressed in film space. Native, probes, sites and exports use level 0.
+  const viewport=region&&opts.viewport;
+  const level=viewport ? Math.max(0,Math.floor(2*Math.log2(region.pitch/framePitch))) : 0;
+  const scale=viewport ? 2**(-level/2) :
+    !region && opts.maxSize>0 && opts.maxSize<max ? opts.maxSize/max : 1;
   const sampledWidth=Math.max(1,nearest(sourceWidth*scale)), sampledHeight=Math.max(1,nearest(sourceHeight*scale));
   const sourcePitch=framePitch*max/Math.max(sampledWidth,sampledHeight);
   const pitch=region ? region.pitch : sourcePitch;
@@ -138,6 +144,6 @@ export async function plan(image,settings={},opts={}) {
   return {s,stock,p,ev,exposure,wb,balance,push,grain,halation,fog,paper,print_blur,table,
     sourceWidth,sourceHeight,sourceX,sourceY,sampledWidth,sampledHeight,sourcePitch,framePitch,
     frameWidth,frameHeight,width,height,pitch,x0,y0,cell:stock.cell,layers:stock.mono?1:3,
-    preview:!!((opts.maxSize&&!region)||opts.preview||pitch>1000), negative:!!opts.negative && layer<0,layer,
+    preview:!!((opts.maxSize&&!region)||level>0||opts.preview||pitch>1000), negative:!!opts.negative && layer<0,layer,
     scanner:library.devices[s.scanner]};
 }

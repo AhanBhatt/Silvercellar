@@ -2,6 +2,8 @@
 
 ## Browser preview after the 2.2.0 Windows release
 
+The [zoomed print](BROWSER.md#zooming-into-the-print) now resolves film detail during a pinch and refines it when you pause. Panning requests the next region before you reach the edge. Fit clears the enlarged view, and high-density screens enter Strata sooner.
+
 [Arc and Ember 640T](STOCKS.md#arc-and-ember-640t) join the browser and Windows source as films 54 and 55. Arc scatters blue light around bright edges. Ember gives lamps a red halo and keeps the shadows dark. Both support comparison, editable frames, Strata and reference matching. The first 53 stock IDs are unchanged.
 
 Phone users can [scroll the whole editor and drag a comparison line](BROWSER.md#compare-on-a-phone). B starts on the original. Pick a film for either side and save the comparison with the frame.
