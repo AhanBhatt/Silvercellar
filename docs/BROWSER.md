@@ -12,7 +12,7 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 
 ## First photograph
 
-1. Use **Open**, drop files or paste a photograph. The first print develops automatically. The stock above the controls opens all 55 films. Double-click a slider or tap its value to restore the default.
+1. Use **Open**, drop files or paste a photograph. New imports start on **Portrait 400**. The film name above the controls opens all 56 films. Double-click a slider or tap its value to restore the default.
 2. Use the mouse wheel or spread two fingers over the detail you want. Silvercellar [develops the area under your fingers](#zooming-into-the-print) at progressively finer scales. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
@@ -46,6 +46,12 @@ Tap either film name to change just that film. To bring back the source, tap B�
 
 Swipe vertically over the fitted picture or the controls to scroll the whole page. Pinch to zoom. Once zoomed in, drag the image to navigate, or use **Fit** to resume page scrolling over the print.
 
+## Picking a film
+
+**Portrait 400**, **Arc 640T**, **Ember 640T** and **[Disposable](STOCKS.md#disposable)** carry Recommended ribbons and appear first. Tap **ⓘ** beside the current film for a guide. In the library, press **ⓘ** on desktop or hold a film for about half a second on a phone. With a keyboard, focus a film and press **Shift+F10**. Close the guide to return to the same list and search. A short tap selects a film.
+
+The **Export** panel can stay open. Changing the format or switching between print and negative clears the last file and cancels any pending save. Press **Develop and save** for the new file. **Save again** repeats an unchanged export. If your browser cannot encode WebP, choose JPEG or PNG.
+
 ## Arc and Ember 640T
 
 Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and cool light around screens, or **Ember 640T** for copper tones and a soft red glow around lamps. Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos.
@@ -54,7 +60,7 @@ Choosing either film on A immediately after an automatic Lamplight print starts 
 
 ## Warm light after dark
 
-When a small bright source lights an otherwise dark scene in warm tones, a new import can open with **Lamplight**. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Portrait 400 print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
+Turn on **… → Auto-apply Lamplight to warm night photos on import** if you want an automatic night print. The browser remembers this preference locally when storage is available. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Portrait 400 print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
 
 The [lighting check](../web/ui/lamplight.js) samples the unedited image for deep shadows, bright areas and amber midtones. It adapts exposure, white balance, paper contrast and falloff around a [16 mm Night 640T recipe](../silvercellar/data/Lamplight.silver). The smaller gate makes optical spread and grain more visible at a given print size. This is an artistic interpretation. The thresholds are estimates. Reopening a saved frame preserves the choice you made. Offline, the standard print remains available if the tungsten film table has yet to download.
 
@@ -93,7 +99,7 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 
 | Experiment | Observed result | Scope |
 | --- | --- | --- |
-| [WebGPU](../validation/browser-gpu.json) and [WebAssembly](../validation/browser-wasm.json) vs native | All 55 RGB8 windows matched. 16,477 site identities and states agreed per backend. | 20 × 14 windows on a synthetic 384 × 272 chart. No assertion of whole-image equality on arbitrary devices. |
+| [WebGPU](../validation/browser-gpu.json) and [WebAssembly](../validation/browser-wasm.json) vs native | All 56 RGB8 windows matched. 16,630 site identities and states agreed per backend. | 20 × 14 windows on a synthetic 384 × 272 chart. No assertion of whole-image equality on arbitrary devices. |
 | [Extended GPU](../web/engine/tests/gpu.json) and [CPU](../web/engine/tests/cpu.json) comparisons | Maximum absolute linear errors of 0.00001821 and 0.00000114 | 30,579 sampled channel values across eleven cases. |
 | [Projection](../web/scope/tests/README.md) | [Per-mode differences](../web/scope/tests/results.json) | Same 8,526 sites supplied to Qt OpenGL and WebGL 2, including the reduced-precision path. |
 | [Camera decoding](../web/tests/raw.json) | Peak difference of one 8-bit code, p99 of zero on each file | 990,735 sampled channels on five RAWs, compared with native display conversion. |
@@ -107,6 +113,8 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 - The [calibration experiment](BROWSER_CALIBRATION.md) used synthetic scans. Its independent second scene tests whether the fitter can recover a known change. It supplies no real-film accuracy claim.
 
 ### Public deployment
+
+The [56-film build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50544974696) at [1f51a53](https://github.com/AhanBhatt/Silvercellar/tree/1f51a53) passed the [film guide](../web/tests/film-guide.cjs), [same-dialog export](../web/tests/export-switch.cjs) and [phone comparison](../web/tests/phone.cjs) checks on GitHub Pages in Edge. After Ember gained ambient compensation, the [wedge test](../web/tests/tungsten.cjs) measured a mean blue minus red of +48.21 for Arc and −15.84 for Ember on WebGPU, +48.20 and −15.84 on WebAssembly (8-bit sRGB codes). The WebKit tests use simulated holds and sharing. Physical iPhone testing is still open.
 
 The [55-film build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50533837989) at [0cfdc77](https://github.com/AhanBhatt/Silvercellar/tree/0cfdc77) passed the [640T comparison](../web/tests/tungsten.cjs) in Edge with a 390 × 844 touch viewport. Each backend exported both films, saved the pair and reproduced its own PNG files byte for byte after a reload. On the synthetic wedge, the preview's mean blue minus red was +48.22 for Arc and −49.88 for Ember with WebGPU, +48.22 and −49.95 with WebAssembly (8-bit sRGB codes). This checks the direction of the color shifts. It does not measure fidelity to another camera or test an iPhone.
 
@@ -219,6 +227,11 @@ node web/tests/phone.cjs
 node web/tests/phone.cjs --cpu
 node web/tests/zoom.cjs
 node web/tests/zoom.cjs --cpu
+node web/tests/film-guide.cjs
+node web/tests/film-guide.cjs --webkit --cpu
+node web/tests/export-switch.cjs
+node web/tests/export-switch.cjs --fallback
+node web/tests/export-switch.cjs --webkit --cpu
 node web/tests/tungsten.cjs
 node web/tests/tungsten.cjs --cpu
 node web/tests/lamplight.cjs

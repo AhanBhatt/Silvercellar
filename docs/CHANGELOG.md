@@ -2,6 +2,12 @@
 
 ## Browser preview after the 2.2.0 Windows release
 
+New imports start with Portrait 400. The recommended films lead the [56-film picker](BROWSER.md#picking-a-film). Every film has a guide. On phones, hold a film in the list to read it. Automatic Lamplight imports are now optional.
+
+[Disposable](STOCKS.md#disposable) adds soft optics, olive shadows and cool daylight. Ember now keeps bright rooms closer to neutral while preserving the copper glow around isolated lamps. These updates apply to the browser and Windows source.
+
+Changing format or print type in the browser clears the previous export and cancels pending saves. Releasing Space after viewing the original keeps Compare active.
+
 The [zoomed print](BROWSER.md#zooming-into-the-print) now resolves film detail during a pinch and refines it when you pause. Panning requests the next region before you reach the edge. Fit clears the enlarged view, and high-density screens enter Strata sooner.
 
 [Arc and Ember 640T](STOCKS.md#arc-and-ember-640t) join the browser and Windows source as films 54 and 55. Arc scatters blue light around bright edges. Ember gives lamps a red halo and keeps the shadows dark. Both support comparison, editable frames, Strata and reference matching. The first 53 stock IDs are unchanged.

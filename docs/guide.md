@@ -21,7 +21,7 @@ Drop multiple files or a folder to fill the strip. Folder import includes subfol
 
 ## Choose film and exposure
 
-**Contact sheet** holds the meter reading constant across six films at a time. Page with the chevrons and click a tile to use it. The canister menu groups further choices by maker. The [55-film library](STOCKS.md) identifies 42 fitted profiles, seven estimates and six artistic interpretations. The browser and current source include Arc and Ember 640T. The 2.2.0 Windows packages contain the earlier 53 films. RGB photographs cannot recover clipped highlights or uniquely determine the original spectrum.
+**Contact sheet** holds the meter reading constant across six films at a time. Page with the chevrons and click a tile to use it. The browser and current Windows source open new photographs on Portrait 400. Select the canister for the [56-film library](STOCKS.md) with 42 fitted profiles, seven estimates and seven artistic interpretations. Use the information button for shooting suggestions. On a phone, hold a film in the list. The 2.2.0 Windows packages contain the earlier 53 films. RGB photographs cannot recover clipped highlights or uniquely determine the original spectrum.
 
 | Key | Film | Try it for |
 | --- | --- | --- |

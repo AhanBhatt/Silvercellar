@@ -14,9 +14,19 @@ Scroll into the lights above the street, or spread two fingers on a phone. Keep 
 
 The **browser preview** runs on your own device with WebGPU or a WebAssembly fallback. Photographs stay local. Choose **Save frame with original** before closing a tab to keep your edits. Strata needs WebGL 2. Physical phone performance remains unverified.
 
-On a phone, tap **[Compare](docs/BROWSER.md#compare-on-a-phone)** and drag the line to reveal the original. Tap **Original** beside B to try a second film. For portraits lit by a single warm lamp, the [Lamplight print](docs/BROWSER.md#warm-light-after-dark) can open automatically. One undo returns to Portrait 400.
+On a phone, tap **[Compare](docs/BROWSER.md#compare-on-a-phone)** and drag the line to reveal the original. Tap **Original** beside B to try a second film. Touch and hold any film in the library for a shooting tip. Tap the **ⓘ** next to the active film to read its guide.
 
 You can [invert a negative](docs/BROWSER.md#darkroom-tools), choose a lens and [calibrate a look against two film scans](docs/BROWSER_CALIBRATION.md). The browser accepts 8-bit sRGB at the film engine, even for RAW. Save the computed result as a 16-bit PNG, float TIFF or OpenEXR for further editing. Use Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations.
+
+## Choosing a film
+
+New photographs start on **Portrait 400**. Its restrained contrast gives you room to adjust faces and backlit scenes. The four recommended films come first. Open the **ⓘ** on a desktop film card for advice on when to use it.
+
+**[Disposable](docs/STOCKS.md#disposable)** pairs soft edges and visible grain with cool daylight and olive shadows. On a night out, use flash with your subjects close to the camera. Here are two prints made with the same settings.
+
+| [Hamburg harbor](docs/gallery/harbor-source.jpg) | [Hansaplatz](docs/gallery/night-source.jpg) |
+| --- | --- |
+| [![Cool, soft sky and warm brick reflected in the harbor](docs/gallery/proofs/56-disposable.jpg)](docs/gallery/proofs/56-disposable.jpg) | [![Streetlights over the olive shadows of the square at night](docs/gallery/disposable-print.jpg)](docs/gallery/disposable-print.jpg) |
 
 ## Two films after dark
 
@@ -27,7 +37,7 @@ Open the film picker in the [browser darkroom](https://ahanbhatt.github.io/Silve
 | [![Cool blue shadows and cyan spill around shop windows](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) | [![Amber paving and a red halo around the streetlamp](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) |
 | Try it with neon, screens and fluorescent strips. | Try it with a face lit by a lamp or a single window. |
 
-These [two artistic stocks](docs/STOCKS.md#arc-and-ember-640t) are in the live browser and current source. The Windows 2.2.0 downloads predate them.
+[Ember](docs/STOCKS.md#arc-and-ember-640t) keeps the warm glow of a small light in a dark room. In brighter surroundings it softens the grain and keeps whites closer to neutral. The new library and film guides are in the browser and current Windows source. The 2.2.0 downloads predate these changes.
 
 ## First exposure on Windows
 
@@ -87,11 +97,11 @@ In the Hamburg photograph, look at the fading light on the windows. In Hansaplat
 Download **Silvercellar-2.2.0-Gallery.zip** from the [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) and open `index.html` to slide between the photographs offline. Open `library.html` to search all 53 proofs and compare any two at the same exposure. The [gallery notes](docs/gallery.md) include settings, credits and the commands used to reproduce these images.
 
 <details>
-<summary><strong>View all 55 stocks at a single exposure</strong></summary>
+<summary><strong>View all 56 stocks at a single exposure</strong></summary>
 
-![Contact sheet of all 55 developments of Hamburg](docs/gallery/sheet.jpg)
+![Contact sheet of all 56 developments of Hamburg](docs/gallery/sheet.jpg)
 
-[42 fitted profiles, seven estimates and six artistic interpretations](docs/STOCKS.md). The stock browser shows the evidence behind each entry.
+[42 fitted profiles, seven estimates and seven artistic interpretations](docs/STOCKS.md). The stock browser shows the evidence behind each entry.
 
 </details>
 
