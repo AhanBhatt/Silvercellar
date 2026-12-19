@@ -50,12 +50,25 @@ class Viewer(QWidget):
 
     def clear(self):
         self.anim.stop()
-        self.original=self.positive=self.negative=self.detail=self.micro=QImage()
+        self.original=self.positive=self.negative=self.micro=QImage()
+        self.clear_detail()
         self.msg="Developing…"
         self.alpha=1.
         self.zoom=1.
         self.center=QPointF(.5,.5)
+        self.darkroom_center=QPointF(.5,.5)
         self.update()
+
+    def set_scope(self,active):
+        if active and not self.scope:
+            self.darkroom_center=QPointF(self.center)
+        elif self.scope and not active:
+            self.center=QPointF(self.darkroom_center)
+        self.scope=active
+        self.update()
+
+    def clear_detail(self):
+        self.detail=self.detail_original=self.detail_negative=QImage()
 
     def fade(self,x):
         self.alpha=x
@@ -83,7 +96,7 @@ class Viewer(QWidget):
         return (self.center.x(),self.center.y(),max(2,round(bw*factor)),max(2,round(bh*factor)),scale/factor)
 
     def update_region(self):
-        self.detail=QImage()
+        self.clear_detail()
         self.changed.emit()
         self.update()
 
@@ -103,7 +116,10 @@ class Viewer(QWidget):
         self.update_region()
 
     def reset(self):
-        self.zoom=self.um=1.
+        if self.scope:
+            self.um=1.
+        else:
+            self.zoom=1.
         self.center=QPointF(.5,.5)
         self.update_region()
 
@@ -183,26 +199,30 @@ class Viewer(QWidget):
         r=self.bounds()
         w,h=r.width()*self.zoom,r.height()*self.zoom
         frame=QRectF(r.center().x()-w*self.center.x(),r.center().y()-h*self.center.y(),w,h)
+        def draw(preview,detail):
+            if detail.isNull():
+                p.drawImage(frame,preview)
+                return
+            p.save()
+            p.setClipRect(frame,Qt.IntersectClip)
+            p.drawImage(self.rect(),detail)
+            p.restore()
+
         if self.original_held or self.positive.isNull():
-            p.drawImage(frame,self.original)
+            draw(self.original,self.detail_original)
         elif self.negative_mode:
-            p.drawImage(frame,self.negative)
+            draw(self.negative,self.detail_negative)
         else:
             if self.alpha<1:
-                p.drawImage(frame,self.negative)
+                draw(self.negative,self.detail_negative)
                 p.setOpacity(self.alpha)
-            p.drawImage(frame,self.positive)
+            draw(self.positive,self.detail)
             p.setOpacity(1.)
-            if not self.detail.isNull():
-                p.save()
-                p.setClipRect(frame)
-                p.drawImage(self.rect(),self.detail)
-                p.restore()
         if self.split and not self.original_held:
             x=self.width()*self.divider
             p.save()
             p.setClipRect(QRectF(0,0,x,self.height()))
-            p.drawImage(frame,self.original)
+            draw(self.original,self.detail_original)
             p.restore()
             p.setPen(QPen(QColor("#edeeee"),1.5))
             p.drawLine(QPointF(x,0),QPointF(x,self.height()))

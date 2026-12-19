@@ -19,6 +19,29 @@ def bitmap(rgb):
     h, w = data.shape[:2]
     return QImage(data.data, w, h, data.strides[0], QImage.Format.Format_RGB888).copy()
 
+def original_region(source, region, pitch, check):
+    """Sample the cropped original at the scan's pixel centers in linear light."""
+    import numpy as np
+    cx, cy, w, h, spacing = region
+    def axis(center, count, length):
+        position = center*length + (np.arange(count)+.5-count*.5)*(spacing/pitch) - .5
+        position = np.clip(position, 0, length-1)
+        index = position.astype(np.intp)
+        return index, np.minimum(index+1, length-1), (position-index).astype(np.float32)
+
+    x0, x1, ax = axis(cx, w, source.shape[1])
+    y0, y1, ay = axis(cy, h, source.shape[0])
+    output = np.empty((h, w, 3), np.float32)
+    for start in range(0, h, 64):
+        check()
+        rows = slice(start, start+64)
+        def interpolate(y):
+            left = source[y[rows, None], x0]
+            return left + (source[y[rows, None], x1] - left) * ax[None, :, None]
+        top = interpolate(y0)
+        output[rows] = top + (interpolate(y1)-top)*ay[rows, None, None]
+    return output
+
 class Lane(QObject):
     """One running task and at most one latest preview request."""
     reply = Signal(object)
@@ -46,12 +69,14 @@ class Lane(QObject):
                 self.reply.emit((ticket, topic, data))
         def run():
             try:
-                fn(emit, event, *args)
+                return fn(emit, event, *args)
             except Interrupted:
-                pass
+                return 'halted', None
             except Exception as exc:
                 traceback.print_exc()
-                emit('error', str(exc) or type(exc).__name__)
+                error = str(exc) or type(exc).__name__
+                emit('error', error)
+                return 'error', error
         self.future = self.pool.submit(run)
         return self.future
 
@@ -106,7 +131,10 @@ class Developer:
         elif mode == 4:
             emit('scope', (region, bitmap(render(settings, region=region, layer=layer))))
         elif mode == 5:
-            emit('detail', (region, bitmap(render(settings, region=region))))
+            neg, pos = render(settings, region=region, negative='both')
+            original = original_region(crop, region, engine.pitch(source, settings), check)
+            check()
+            emit('detail', (region, bitmap(pos), bitmap(original), bitmap(neg)))
         elif mode == 6:
             emit('overview', bitmap(render(settings, max_size=340)))
 
@@ -146,6 +174,8 @@ def export_job(emit, stop, job, control):
         with atomic_output(destination(job)) as (temp, result):
             imaging.write(temp, output, kind, source=path, strip_gps=bool(job['strip']))
             progress(.99)
-        emit('done', str(result[0]))
+        outcome = ('done', str(result[0]))
     except Interrupted:
-        emit('halted', None)
+        outcome = ('halted', None)
+    emit(*outcome)
+    return outcome

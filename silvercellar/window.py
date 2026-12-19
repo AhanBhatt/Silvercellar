@@ -236,6 +236,7 @@ class Window(QMainWindow):
 
     def select(self,key,rebuild=False):
         self.commit()
+        self.ensure_thumbnail()
         f=self.catalog.frame(key)
         if not f:
             return
@@ -274,9 +275,14 @@ class Window(QMainWindow):
     def schedule_thumbs(self,frames):
         for f in frames:
             k=f['id']
-            if k not in self.originals and k not in self.pending:
+            if (k not in self.originals or k not in self.thumbs) and k not in self.pending:
                 self.pending.add(k)
                 self.thumbnails.submit(thumbnail,k,f['path'],f['edits'],latest=False)
+
+    def ensure_thumbnail(self):
+        # Leaving the darkroom can cancel the render that normally fills the roll.
+        if self.key is not None and self.key not in self.thumbs and self.key not in self.pending:
+            self.schedule_thumbs([self.catalog.frame(self.key)])
 
     def receive_thumb(self,event):
         _,topic,data=event
@@ -295,12 +301,16 @@ class Window(QMainWindow):
         key,edits,im=data
         f=self.catalog.frame(key)
         if not f:
+            self.pending.discard(key)
             return
         if edits is None:
             self.originals[key]=im
         else:
             self.pending.discard(key)
-            if f['edits']!=edits or key in self.thumbs:
+            if key in self.thumbs:
+                return
+            if f['edits']!=edits:
+                self.schedule_thumbs([f])
                 return
             self.thumbs[key]=im
         self.roll.viewport().update()
@@ -342,6 +352,10 @@ class Window(QMainWindow):
         self.settings=settings
         if commit:
             self.commit()
+            self.render.stop()
+            self.thumbs.pop(self.key,None)
+            if self.mode in (1,2,4):
+                self.ensure_thumbnail()
             self.rail.load(settings)
             self.roll.setdata(self.roll.currentItem(),self.catalog.frame(self.key))
         if settings.format!=old.format:
@@ -358,12 +372,14 @@ class Window(QMainWindow):
 
     def switch(self,mode):
         self.mode=mode
+        if mode!=0:
+            self.ensure_thumbnail()
         self.debounce.stop()
         self.viewport_timer.stop()
         self.render.stop()
         self.scope.setChecked(mode==4)
         self.scope.setText(" Close microscope" if mode==4 else " Microscope")
-        self.viewer.scope=mode==4
+        self.viewer.set_scope(mode==4)
         self.nav.select(mode if mode<4 else 0)
         for ctl in (self.negative,self.split,self.grid):
             ctl.setVisible(mode==0)
@@ -391,7 +407,7 @@ class Window(QMainWindow):
             names=STOCKS if self.mode==1 else ["−2 EV","−1 EV","0 EV","+1 EV","+2 EV"]
             self.comparison.setup(names,self.settings.stock if self.mode==1 else self.settings.exposure+2)
         self.loading=True
-        self.viewer.detail=QImage()
+        self.viewer.clear_detail()
         self.status.setText("Developing…")
         mode=6 if self.mode==4 else self.mode
         self.render.submit(self.developer.process,self.path,self.settings,mode,1600 if mode==0 else 640)
@@ -442,7 +458,7 @@ class Window(QMainWindow):
                 if topic=="scope":
                     v.micro=data[1]
                 else:
-                    v.detail=data[1]
+                    v.detail,v.detail_original,v.detail_negative=data[1:]
                 v.update()
                 self.status.clear()
 

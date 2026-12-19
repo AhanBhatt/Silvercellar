@@ -108,11 +108,11 @@ Windows 11 · 16 logical processors · 31.1 GiB usable RAM · NVIDIA GeForce RTX
 
 | Source (px) | Backend | Original (s) | Open (s) | Edit (s) | JPEG (s) | Peak RSS (MiB) | Total VRAM, base → peak (MiB) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 4242 × 2828 | CUDA | 0.300 | 0.381 | 0.065 | 0.969 | 806 | 1830 → 2129 |
-| 6000 × 4000 | CUDA | 0.530 | 0.609 | 0.063 | 2.136 | 1221 | 1835 → 2139 |
-| 8484 × 5656 | CUDA | 1.102 | 1.190 | 0.070 | 4.102 | 2060 | 1835 → 2151 |
+| 4242 × 2828 | CUDA | 0.369 | 0.476 | 0.082 | 0.998 | 806 | 1831 → 2126 |
+| 6000 × 4000 | CUDA | 0.561 | 0.647 | 0.073 | 2.120 | 1220 | 1826 → 2136 |
+| 8484 × 5656 | CUDA | 1.049 | 1.133 | 0.068 | 4.294 | 2059 | 1831 → 2146 |
 
-**Full-resolution development alone at 12 MP** took CPU 8.831 s and CUDA 0.199 s (44.4× speedup). The two backends use the same decoded frame, meter reading and grain seed. A small crop warms up the chosen backend before timing.
+**Full-resolution development alone at 12 MP** took CPU 9.208 s and CUDA 0.205 s (44.9× speedup). The two backends use the same decoded frame, meter reading and grain seed. A small crop warms up the chosen backend before timing.
 
 One fresh Python worker process per size. The input is an upscaled crop of the bundled Hansaplatz demo saved as a quality 95 JPEG. The first two timings both start at the same open request. “Original” ends when the original display bitmap is ready. “Open” includes decoding, metering, the negative, and the first monitor-managed positive QImage at a 1600 px long edge. “Edit” changes exposure by +1 EV on the same loaded photograph. “JPEG” includes a second full decode, full-resolution development at default Night 640T settings with grain on, encoding, ICC tagging and atomic file publication. The harness checks the exported dimensions and ICC presence.
 

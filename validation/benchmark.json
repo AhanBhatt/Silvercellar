@@ -23,7 +23,7 @@
     "silvercellar/engine.py": "334b50a126492eaf58532685e7bf9951ed9bfc1620992897afff5a5d21444768",
     "silvercellar/model.py": "d890051027616a1aae896e7c29075cd5c14fbf064ad0e9bb439286114efbff66",
     "silvercellar/physical/renderer.cu": "759580f2d2d8a59d3ca4b946789ab527e8e31d08d1682247e75348434b53b19f",
-    "silvercellar/workers.py": "6e7dd6d59a9ca1d3b33a2a7944fd5dbd3f7e37975d563508b1507827264187c8",
+    "silvercellar/workers.py": "beb744c0ce23242e97c320f7dc170b4dcc8bdb651a391e7002f12f31a2710463",
     "silvercellar/imaging.py": "60b8559c9f745c20932325f63d226da1106a5d74d09a3528174b2ba49c759f9d",
     "silvercellar/catalog.py": "ade5e04cdea93c00ab597ac6894d68c96e7c0f94cd33147c4e4f2ce007548701",
     "silvercellar/data/demos/Hansaplatz.jpg": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba"
@@ -35,23 +35,23 @@
         2828
       ],
       "device": "cuda",
-      "original_s": 0.3005,
-      "open_s": 0.381,
+      "original_s": 0.3691,
+      "open_s": 0.476,
       "preview_px": [
         1600,
         1067
       ],
-      "edit_s": 0.0651,
-      "export_s": 0.9687,
+      "edit_s": 0.0821,
+      "export_s": 0.9981,
       "output_px": [
         4242,
         2828
       ],
-      "rss_base_mib": 83.2188,
-      "rss_peak_mib": 806.1211,
-      "vram_base_mib": 1829.6367,
-      "vram_peak_mib": 2129.4219,
-      "samples": 92,
+      "rss_base_mib": 82.875,
+      "rss_peak_mib": 806.0781,
+      "vram_base_mib": 1830.7617,
+      "vram_peak_mib": 2126.1094,
+      "samples": 103,
       "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
       "driver": "621.47"
     },
@@ -61,23 +61,23 @@
         4000
       ],
       "device": "cuda",
-      "original_s": 0.5299,
-      "open_s": 0.609,
+      "original_s": 0.5607,
+      "open_s": 0.647,
       "preview_px": [
         1600,
         1067
       ],
-      "edit_s": 0.0628,
-      "export_s": 2.1358,
+      "edit_s": 0.0735,
+      "export_s": 2.1201,
       "output_px": [
         6000,
         4000
       ],
-      "rss_base_mib": 83.2617,
-      "rss_peak_mib": 1220.6484,
-      "vram_base_mib": 1834.5742,
-      "vram_peak_mib": 2138.9844,
-      "samples": 175,
+      "rss_base_mib": 83.1289,
+      "rss_peak_mib": 1220.082,
+      "vram_base_mib": 1826.1992,
+      "vram_peak_mib": 2136.1094,
+      "samples": 179,
       "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
       "driver": "621.47"
     },
@@ -87,29 +87,29 @@
         5656
       ],
       "device": "cuda",
-      "original_s": 1.1016,
-      "open_s": 1.1898,
+      "original_s": 1.0493,
+      "open_s": 1.1335,
       "preview_px": [
         1600,
         1067
       ],
-      "edit_s": 0.0703,
-      "export_s": 4.102,
+      "edit_s": 0.0678,
+      "export_s": 4.2941,
       "output_px": [
         8484,
         5656
       ],
-      "rss_base_mib": 83.0156,
-      "rss_peak_mib": 2059.6758,
-      "vram_base_mib": 1835.0742,
-      "vram_peak_mib": 2150.8594,
-      "samples": 324,
+      "rss_base_mib": 83.1641,
+      "rss_peak_mib": 2058.9883,
+      "vram_base_mib": 1830.8867,
+      "vram_peak_mib": 2145.9844,
+      "samples": 338,
       "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
       "driver": "621.47"
     }
   },
   "render_s": {
-    "cpu": 8.8314,
-    "cuda": 0.19885
+    "cpu": 9.20804,
+    "cuda": 0.20519
   }
 }

@@ -87,6 +87,7 @@ class Queue(QDialog):
         self.paused=self.db.get("paused",False)
         self.worker=Lane(self.receive,"export")
         self.current=None
+        self.closed=False
         self.control=Event()
         self.percent=0
         self.eta=0
@@ -135,6 +136,8 @@ class Queue(QDialog):
         self.pump()
 
     def pump(self):
+        if self.closed:
+            return
         if not self.paused and not self.current:
             job=self.db.claim()
             if job:
@@ -217,7 +220,13 @@ class Queue(QDialog):
         self.scroll.setWidget(root)
 
     def shutdown(self):
+        self.closed=True
         self.control.set()
         self.worker.close()
         if self.current:
-            self.db.update(self.current,"queued")
+            # The atomic rename may already have succeeded while the result
+            # signal was still waiting for the GUI thread. Commit it exactly once.
+            future=self.worker.future
+            state,result=("halted",None) if future.cancelled() else future.result()
+            self.db.update(self.current,self.interrupt if state=="halted" else state,result or "")
+            self.current=None
