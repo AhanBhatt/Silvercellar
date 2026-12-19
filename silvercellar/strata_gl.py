@@ -1,14 +1,16 @@
 """Native interactive Strata microscope. The GPU consumes the emulsion record ABI directly."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import ctypes as C
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import os
+import threading
 
 import numpy as np
-from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QGuiApplication, QImage, QPainter, QSurfaceFormat
+from PySide6.QtCore import QObject, QEvent, QRectF, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QSurfaceFormat
 from PySide6.QtWidgets import QWidget
 
 from .emulsion import GRAIN
@@ -29,20 +31,118 @@ class _Scene:
     mono: bool = False
     slab: float = 4.
     halide: bool = False
+    cell: float = 0.
 
 
 _EMPTY = np.empty(0, dtype=GRAIN)
 _MODES = {"grains": 0, "section": 1, "light": 2}
 
 
+_cpu_pool = ThreadPoolExecutor(2, thread_name_prefix="strata-raster")
+
+
+class _Frames(QObject):
+    """One raster in progress. The widget owns the most recent camera state.
+
+    The worker receives only immutable input, dimensions and a cancellation
+    flag. Qt timers poll the result on the GUI thread. There is no worker
+    callback into Qt after a widget has been destroyed.
+    """
+    image = None
+    completed = None
+    future = None
+    fresh = False
+    quick = False
+
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.poll = QTimer(self)
+        self.poll.setInterval(8)
+        self.poll.timeout.connect(self.finish)
+        self.stop = threading.Event()
+        owner.installEventFilter(self)
+        owner.destroyed.connect(self.stop.set)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Hide:
+            self.stop.set()
+            self.image = self.completed = None
+            self.poll.stop()
+        return False
+
+    def key(self):
+        w = self.parent()
+        ratio = w.devicePixelRatioF()
+        return w.revision, max(1,round(w.width()*ratio)), max(1,round(w.height()*ratio))
+
+    def camera(self, width):
+        w = self.parent()
+        return replace(w.scene, pitch=w.scene.pitch * w.width() / width)
+
+    def finish(self):
+        if self.future is None or not self.future.done():
+            return
+        self.poll.stop()
+        future,self.future = self.future,None
+        if not self.stop.is_set():
+            try:
+                self.image = future.result()
+            except Exception as exc:
+                self.parent().diagnostic = str(exc)
+                self.image = None
+            self.completed = self.running
+            self.fresh = self.image is not None
+        self.parent().update()
+
+    def request(self):
+        if self.future is not None:
+            # A completed preview remains available while refining. Cancel a
+            # superseded refinement at its next block to keep motion responsive.
+            if self.completed==self.running and self.running!=self.key():
+                self.stop.set()
+            if not self.poll.isActive():
+                self.poll.start()
+            return
+        current = self.key()
+        if current==self.completed and not self.quick:
+            return
+        from .strata_gl_cpu import raster
+        # While moving, draw a lower-sample frame. Only issue the expensive
+        # refinement if this pose is still current after the preview returns.
+        _, width, height = current
+        self.quick = current!=self.completed and width*height > 100_000
+        self.stop.clear()
+        self.running = current
+        self.future = _cpu_pool.submit(raster, self.camera(width), width, height,
+                                       stop=self.stop, budget=85_000 if self.quick else 600_000)
+        self.poll.start()
+
+    def sync(self):
+        """An explicit capture always resolves the exact latest frame."""
+        from .strata_gl_cpu import raster
+        current = self.key()
+        if self.future is not None:
+            exact = self.running==current and not self.quick and not self.stop.is_set()
+            if not exact:
+                self.stop.set()
+            self.future.result()
+            self.finish()
+        if current!=self.completed or self.quick:
+            self.image = raster(self.camera(current[1]), *current[1:])
+            self.completed = current
+            self.fresh,self.quick = True,False
+
+
 class _Viewport:
     scene = _Scene(_EMPTY, np.zeros(3), np.eye(3), 1.)
     backend = "CPU"
     diagnostic = ""
+    frames = None
+    revision = 0
 
     def present(self, particles, center, rotation, pitch, *, mode="grains", scientific=False,
                 separation=0., clip=(0., 100.), layer=-1, selected=-1, mono=False,
-                section_um=8., precursors=None):
+                section_um=8., precursors=None, cell=0.):
         """Set a snapshot. The caller retains immutable grain buffers until replaced."""
         if particles is None:
             particles = _EMPTY
@@ -52,7 +152,9 @@ class _Viewport:
                             np.array(rotation, float), float(pitch), _MODES[mode],
                             bool(scientific), 0. if mono else float(separation),
                             tuple(clip), int(layer), int(selected), bool(mono),
-                            section_um * .5, scientific if precursors is None else precursors)
+                            section_um * .5, scientific if precursors is None else precursors,
+                            float(cell))
+        self.revision += 1
         self.update()
 
     def pick(self, x, y):
@@ -60,13 +162,26 @@ class _Viewport:
         from .strata_gl_cpu import pick
         return pick(self.scene, x-self.width()*.5, y-self.height()*.5)
 
+    def _frames(self):
+        if self.frames is None:
+            self.frames = _Frames(self)
+        return self.frames
+
     def _software(self):
-        from .strata_gl_cpu import raster
-        self.last = raster(self.scene, self.width(), self.height())
+        frames = self._frames()
+        frames.request()
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawImage(self.rect(), self.last)
+        if frames.image is None:
+            p.fillRect(self.rect(), QColor("#0b0d13"))
+        else:
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            _, width, height = frames.key()
+            scale = self.devicePixelRatioF()
+            p.drawImage(QRectF(0., 0., width/scale, height/scale), frames.image)
         p.end()
+        if frames.fresh:
+            frames.fresh = False
+            self.painted.emit()
 
 
 class _Software(QWidget, _Viewport):
@@ -74,9 +189,9 @@ class _Software(QWidget, _Viewport):
 
     def paintEvent(self, event):
         self._software()
-        self.painted.emit()
 
     def capture(self):
+        self._frames().sync()
         return self.grab().toImage()
 
 
@@ -158,7 +273,8 @@ class _Functions:
         bind("BindTexture", u, u)
 
 
-def _gl_widget(parent):
+@lru_cache(maxsize=1)
+def _gl_widget_type():
     from PySide6.QtOpenGLWidgets import QOpenGLWidget
     from PySide6.QtOpenGL import QOpenGLFramebufferObject as FBO, QOpenGLShader, QOpenGLShaderProgram
     from . import strata_gl_shader as shaders
@@ -171,8 +287,8 @@ def _gl_widget(parent):
         uploaded = None
         dims = None
 
-        def __init__(self):
-            super().__init__(parent)
+        def __init__(self, owner):
+            super().__init__(owner)
             self.setFormat(_format())
 
         def _link(self, vertex, fragment, names):
@@ -203,7 +319,7 @@ def _gl_widget(parent):
             self.grain_prog, self.locations = self._link(
                 shaders.VERTEX, shaders.FRAGMENT,
                 "screen center rightAxis downAxis forward pitch mode selected layerFilter "
-                "zClip slab gap scientific halide mono")
+                "zClip slab gap scientific halide mono cellSize originCell originFraction")
             self.resolve_prog, self.resolve = self._link(
                 shaders.QUAD, shaders.COMPOSITE,"lightTex mediumTex mode scientific")
             self.vao = C.c_uint()
@@ -214,7 +330,8 @@ def _gl_widget(parent):
             gl.BindBuffer(0x8892,self.vbo.value)  # ARRAY_BUFFER
             for slot, (field, n, fmt) in enumerate((
                     ("x",4,0x1406),("ry",4,0x1406),("layer",2,0x1404),
-                    ("exposure",4,0x1406),("seed",1,0x1405),("radius",1,0x1406))):
+                    ("exposure",4,0x1406),("seed",1,0x1405),("radius",1,0x1406),
+                    ("cell_x",2,0x1404))):
                 offset = GRAIN.fields[field][1]
                 if fmt == 0x1406:
                     gl.VertexAttribPointer(slot,n,fmt,0,GRAIN.itemsize,offset)
@@ -243,7 +360,8 @@ def _gl_widget(parent):
                     self.fallback(exc)
             if not self.gpu:
                 self._software()
-            self.painted.emit()
+            else:
+                self.painted.emit()
 
         def render_view(self):
             gl = self.gpu
@@ -284,6 +402,14 @@ def _gl_widget(parent):
             gl.Uniform3f(loc["center"],*view.center)
             for key,v in zip(("rightAxis","downAxis","forward"),view.axes):
                 gl.Uniform3f(loc[key],*v)
+            gl.Uniform1f(loc["cellSize"], view.cell)
+            if view.cell:
+                # Subtract the integral part first, before single precision
+                # rounds the camera position to several pixels on sheet film.
+                coordinate = view.center[:2] / view.cell
+                origin = np.floor(coordinate)
+                gl.Uniform2f(loc["originCell"], *origin)
+                gl.Uniform2f(loc["originFraction"], *(coordinate-origin))
             gl.Uniform1f(loc["pitch"],view.pitch)
             gl.Uniform1f(loc["gap"],view.gap)
             gl.Uniform1f(loc["slab"],view.slab)
@@ -316,9 +442,11 @@ def _gl_widget(parent):
             self.resolve_prog.release()
 
         def capture(self):
+            if self.backend=="CPU":
+                self._frames().sync()
             return self.grabFramebuffer()
 
-    return Surface()
+    return Surface
 
 
 def create_surface(parent=None):
@@ -328,7 +456,7 @@ def create_surface(parent=None):
             and QGuiApplication.platformName() not in ("offscreen","minimal")):
         try:
             if _supported():
-                return _gl_widget(parent)
+                return _gl_widget_type()(parent)
         except (ImportError, RuntimeError, OSError) as exc:
             problem = str(exc)
     widget = _Software(parent)
