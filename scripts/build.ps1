@@ -37,7 +37,7 @@ try {
     Get-Content "$out\smoke.json"
     if ($proc.ExitCode -ne 0) { throw 'Portable self-test failed' }
     $env:PATH=$oldPath
-    & $python -c "import shutil;shutil.make_archive('release/Silvercellar-2.0.0-Portable-x64','zip','dist','Silvercellar')"
+    & $python -c "import shutil;shutil.make_archive('release/Silvercellar-2.1.0-Portable-x64','zip','dist','Silvercellar')"
     if ($LASTEXITCODE) { throw 'ZIP creation failed' }
     Get-ChildItem release
 } finally {

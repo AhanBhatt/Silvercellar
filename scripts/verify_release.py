@@ -1,4 +1,4 @@
-"""Read-only cross-check of a packaged private release. Run at its source commit."""
+"""Read-only cross-check of a packaged release. Run at its source commit."""
 import argparse
 from pathlib import Path
 from zipfile import ZipFile
@@ -11,7 +11,7 @@ import subprocess
 REPO="AhanBhatt/Silvercellar"
 ROOT=Path(__file__).resolve().parent.parent
 RELEASE=ROOT/"release"
-TAG="v2.0.0"
+TAG="v2.1.0"
 NAME="Silvercellar-"+TAG[1:]
 
 
@@ -78,23 +78,21 @@ def main():
         check(digest(path)==sha,"Digest mismatch for "+filename)
         if path.suffix=='.zip':archive(path,rev)
         print("Checked",filename,flush=True)
-    guide=(ROOT/"docs/QA.md").read_text(encoding="utf-8-sig")
-    guest=(ROOT/"docs/offline-install.txt").read_text(encoding="ascii")
+    guide=(ROOT/"docs/STRATA_QA.md").read_text(encoding="utf-8-sig")
     for suffix in ("Setup-x64.exe","Portable-x64.zip","ThirdPartySources.zip"):
         key=NAME+"-"+suffix
         check(sums[key] in guide,"Missing current QA digest for "+key)
-    check("SHA256 "+sums[NAME+"-Setup-x64.exe"].upper() in guest,"Wrong offline build")
-    check("Final result True" in guest and "Removed app directory: True" in guest,"Installer verification")
-    for record,backend in (("windows","CUDA"),("portable","OPENCL"),("offline","CPU")):
-        results=json.loads((ROOT/"docs"/(record+"-smoke.json")).read_text(encoding="utf-8-sig"))
-        check(results["passed"] and results["reopened"] and backend in results["device"],record)
+    for record in ("installed","portable"):
+        results=json.loads((ROOT/"docs"/("strata-"+record+".json")).read_text(encoding="utf-8-sig"))
+        check(results["passed"] and results["reopened"] and results["strata_sites"]>0,record)
         check(results["additional"]["stocks"]==53 and results["additional"]["frames"]==3,record)
-    print("Current installer, portable and guest evidence matches")
+    print("Current installer, portable and microscope evidence matches")
     if not args.remote: return
     meta=api("")
-    check(meta["private"] and meta["full_name"]==REPO,"Wrong repository")
+    check(not meta["private"] and meta["id"]==1502701079 and meta["full_name"]==REPO,"Wrong repository")
     releases=api("/releases?per_page=100")
     check(any(r['tag_name']=='v1.0.0' and not r['draft'] for r in releases),"Missing original release")
+    check(any(r["tag_name"]=="v2.0.0" and not r["draft"] for r in releases),"Missing version 2")
     item,=[r for r in releases if r["tag_name"]==TAG]
     check(item["draft"]==(args.remote=="draft") and not item["prerelease"],"Publication state")
     check(len(item["assets"])==len(sums),"Remote asset count")
@@ -106,7 +104,7 @@ def main():
     if args.remote=="published":
         check(api("/commits/"+TAG)["sha"]==rev,"Release tag differs from source")
         check(api("/releases/latest")["id"]==item["id"],"Latest release differs")
-    print(REPO,"private",args.remote,rev,len(sums),"matching digests")
+    print(REPO,"public",args.remote,rev,len(sums),"matching digests")
 
 
 if __name__=="__main__":

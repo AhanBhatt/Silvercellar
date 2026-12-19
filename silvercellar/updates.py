@@ -1,4 +1,4 @@
-"""Private, opt-in updates for the per-user Silvercellar installation."""
+"""Offline and opt-in updates for the per-user Silvercellar installation."""
 from contextlib import closing
 from dataclasses import dataclass
 import hashlib
@@ -16,13 +16,15 @@ import uuid
 from . import __version__
 
 REPOSITORY = 'AhanBhatt/Silvercellar'
+REPOSITORY_ID = 1502701079
 API = f'repos/{REPOSITORY}'
 VERSION = r'(?:0|[1-9][0-9]{0,4})'
 VERSION = rf'{VERSION}\.{VERSION}\.{VERSION}'
 INSTALLER = re.compile(rf'Silvercellar-({VERSION})-Setup-x64\.exe')
 HEX = re.compile(r'[0-9a-fA-F]{64}')
 # Verified against both the original tested artifact and its private release.
-PINNED = {'1.0.0': 'd529ae763faf086a6cf1b8fef2a35c1ee0847876eacbc7565516e0a64505f44c'}
+PINNED = {'2.0.0': 'dfb472f3161b5147f74cfbb34220d0338cdfeccca6538633f61f28673a253518',
+          '1.0.0': 'd529ae763faf086a6cf1b8fef2a35c1ee0847876eacbc7565516e0a64505f44c'}
 UNINSTALL = (r'Software\Microsoft\Windows\CurrentVersion\Uninstall'
              r'\{A56DF3AF-1C81-452F-9517-9B793256083D}_is1')
 MAX_SIZE = 2_000_000_000
@@ -116,15 +118,15 @@ def _api(suffix='', target=None):
                               check=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         return json.loads(done.stdout) if target is None else None
     except (subprocess.SubprocessError, ValueError) as exc:
-        raise OSError('GitHub could not fetch this release. Check your network and private '
+        raise OSError('GitHub could not fetch this release. Check your network and '
                       'repository access with gh auth status.') from exc
 
 
 def github_releases():
-    """Use only the fixed private repository and published, non-preview tags."""
+    """Use only the fixed repository and published, non-preview tags."""
     metadata = _api()
-    if metadata.get('private') is not True or metadata.get('full_name') != REPOSITORY:
-        raise ValueError('The private repository identity could not be verified.')
+    if metadata.get('id') != REPOSITORY_ID or metadata.get('full_name') != REPOSITORY:
+        raise ValueError('The repository identity could not be verified.')
     found = []
     for release in _api('/releases?per_page=100'):
         tag = release.get('tag_name', '')

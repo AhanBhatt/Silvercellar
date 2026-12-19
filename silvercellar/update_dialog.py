@@ -40,13 +40,13 @@ class UpdateDialog(QDialog):
         layout = box(self, True, 22, 12)
         layout.addWidget(label(f'INSTALLED   /   {__version__}', 'kicker'))
         layout.addWidget(label('Updates and rollback', 'title'))
-        description = label('Choose a local release folder or connect to the private repository '
+        description = label('Choose a local release folder or connect to the Silvercellar repository '
                             'using your signed-in GitHub CLI.', 'dim')
         description.setWordWrap(True)
         layout.addWidget(description)
         choices = box()
         self.local = button('Open folder', 'folder-open', self.browse, style='rim')
-        self.online = button('Check private GitHub', action=lambda: self.search('github'), style='rim')
+        self.online = button('Check GitHub', action=lambda: self.search('github'), style='rim')
         choices.addWidget(self.local)
         choices.addWidget(self.online)
         layout.addLayout(choices)

@@ -1,6 +1,6 @@
-# Building Silvercellar 2.0.0 on Windows
+# Building Silvercellar 2.1.0 on Windows
 
-The packaged app and its film tables work offline. A new development checkout needs network access for its locked dependencies, build tools and any optional validation data. The private release includes the installer, portable app, companion sources and validation material.
+The packaged app and its film tables work offline. A new development checkout needs network access for its locked dependencies, build tools and any optional validation data. The release includes the installer, portable app, companion sources and validation material.
 
 ## Set up the checkout
 
@@ -110,12 +110,12 @@ The build recompiles the native renderer, runs tests, builds the external editor
 
 The [installer harness](../scripts/verify-install.ps1) refuses to replace an existing Silvercellar installation. It installs a disposable copy, checks `smoke.json` and runs that copy's uninstaller. The normal installer defaults to the current user's local Programs folder. For a separate portable check, extract the ZIP into a new directory and run `Silvercellar.exe --self-test <new-output-directory>`. The isolated catalog exercise covers edits, views, exports and reopening. Additional checks include subject masking, an EXR round trip, a recipe, a stock from the extended catalog and a three-frame movie. A `samples` subfolder enables extra camera decoding checks.
 
-The [Windows regression workflow](../.github/workflows/windows.yml) runs CPU build and Qt smoke checks without large camera downloads. The [offline installer workflow](../.github/workflows/clean.yml) takes a private release asset ID and SHA-256 and requires Windows containers. Record hosted, local and commercial host results separately.
+The [Windows regression workflow](../.github/workflows/windows.yml) runs CPU build and Qt smoke checks without large camera downloads. The [offline installer workflow](../.github/workflows/clean.yml) takes a release asset ID and SHA-256 and requires Windows containers. Record hosted, local and commercial host results separately.
 
-## Assemble the private release
+## Assemble the release
 
-Check the branch, private remote and clean working tree at the intended release commit. If a signing identity is available, follow [the signing instructions](UPDATES.md) before final testing and hashing. The ordinary build does not sign the binaries.
+Check the branch, remote and clean working tree at the intended release commit. If a signing identity is available, follow [the signing instructions](UPDATES.md) before final testing and hashing. The ordinary build does not sign the binaries.
 
-Run `./scripts/release-files.ps1` to archive tracked sources and assemble the release report and checksums. Check that the v2 installer, portable ZIP, source ZIP, third-party source ZIP, gallery and integration materials, validation report and `SHA256SUMS.txt` correspond to the tested revision. Keep the integrations folder hierarchy intact and pair the integrations with the matching version of Silvercellar. Verify the listed digests against the private release assets. The local release script does not upload or publish anything.
+Run `./scripts/release-files.ps1` to archive tracked sources and assemble the release report and checksums. Check that the v2 installer, portable ZIP, source ZIP, third-party source ZIP, gallery and integration materials, validation report and `SHA256SUMS.txt` correspond to the tested revision. Keep the integrations folder hierarchy intact and pair the integrations with the matching version of Silvercellar. Verify the listed digests against the release assets. The local release script does not upload or publish anything.
 
-Run `.venv/Scripts/python.exe scripts/verify_release.py` after packaging. This checks local hashes and ZIP CRCs, compares archive inventories against Git and verifies that the standalone integrations match the portable distribution byte for byte. At the release commit, add `--remote draft` to check the private draft or `--remote published` immediately after publication to compare all eight GitHub asset digests, verify the latest tag and confirm the original release is still present. The remote options require an authenticated GitHub CLI on PATH or the path in `SILVERCELLAR_GH`. These checks are read-only.
+Run `.venv/Scripts/python.exe scripts/verify_release.py` after packaging. This checks local hashes and ZIP CRCs, compares archive inventories against Git and verifies that the standalone integrations match the portable distribution byte for byte. At the release commit, add `--remote draft` to check the draft or `--remote published` immediately after publication to compare all eight GitHub asset digests, verify the latest tag and confirm the original release is still present. The remote options require an authenticated GitHub CLI on PATH or the path in `SILVERCELLAR_GH`. These checks are read-only.

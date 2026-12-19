@@ -1,10 +1,10 @@
 [Setup]
 AppId={{A56DF3AF-1C81-452F-9517-9B793256083D}
 AppName=Silvercellar
-AppVersion=2.0.0
+AppVersion=2.1.0
 AppPublisher=Silvercellar
 AppPublisherURL=https://github.com/AhanBhatt/Silvercellar
-VersionInfoVersion=2.0.0.0
+VersionInfoVersion=2.1.0.0
 VersionInfoDescription=Silvercellar Film Darkroom Installer
 DefaultDirName={localappdata}\Programs\Silvercellar
 DefaultGroupName=Silvercellar
@@ -15,7 +15,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 PrivilegesRequired=lowest
 OutputDir=..\release
-OutputBaseFilename=Silvercellar-2.0.0-Setup-x64
+OutputBaseFilename=Silvercellar-2.1.0-Setup-x64
 UninstallDisplayIcon={app}\Silvercellar.exe
 SetupIconFile=..\silvercellar\data\Silvercellar.ico
 Compression=lzma2/fast

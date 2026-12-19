@@ -56,8 +56,8 @@ def test_rollback_pin_and_conflict(tmp_path):
         u.local_releases(tmp_path)
 
 
-def test_private_assets_and_refusals(monkeypatch, tmp_path):
-    repo = dict(full_name=u.REPOSITORY, private=True)
+def test_published_assets_and_refusals(monkeypatch, tmp_path):
+    repo = dict(full_name=u.REPOSITORY, private=False, id=1502701079)
     asset = dict(id=42, name=FILE, size=len(PAYLOAD), digest='sha256:'+SHA, state='uploaded',
                  browser_download_url=f'https://github.com/{u.REPOSITORY}/releases/download/v2.4.1/{FILE}')
     release = dict(tag_name='v2.4.1', draft=False, prerelease=False, assets=[asset])
@@ -72,7 +72,7 @@ def test_private_assets_and_refusals(monkeypatch, tmp_path):
     asset['browser_download_url'] = 'https://example.com/malicious'
     with pytest.raises(ValueError, match='source'):
         u.github_releases()
-    repo['private'] = False
+    repo['id'] = 123456
     with pytest.raises(ValueError, match='identity'):
         u.github_releases()
 
