@@ -19,15 +19,27 @@ def smoke(app,folder):
             app.processEvents()
             if predicate():
                 return
+            if w.status.text()=="Could not develop":
+                raise RuntimeError(w.status.toolTip())
             time.sleep(.015)
         raise RuntimeError("Timed out. "+w.status.text()+" "+w.status.toolTip())
 
     def capture(name):
         for _ in range(3):
             app.processEvents()
-        if not w.grab().save(str(output/(name+".png"))):
+        target=w.queue if name=="queue" else w
+        if not target.grab().save(str(output/(name+".png"))):
             raise RuntimeError("Screenshot failed")
     try:
+        from . import imaging
+        import rawpy
+        import pillow_heif
+        result["codecs"]=[rawpy.__version__,pillow_heif.__version__]
+        imaging.read(DEMOS[0],max_side=256)
+        samples=output/"samples"
+        if samples.is_dir():
+            result["inputs"]={p.name:list(imaging.read(p).shape) for p in samples.iterdir()
+                              if p.is_file() and p.suffix.lower() in imaging.EXTENSIONS}
         root=output/"local"
         test=output/"Test photograph.jpg"
         shutil.copyfile(DEMOS[0],test)

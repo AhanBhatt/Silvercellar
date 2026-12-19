@@ -55,3 +55,38 @@ The three 53³ transfer tables integrate spectral transmittance T(λ) = 10^(−D
 ## Computational limits
 
 A common C++ source implements CPU threads and CUDA kernels. The optional CUDA library contains native SM 120 code and virtual compute 7.5 code for compatible drivers. Unsupported devices use the CPU path. No CUDA SDK is needed after packaging. The output plane resides in host memory. Overlapping tiles start at 1536 pixels per side. The engine backs off by bisecting tiles after memory failure, with CPU fallback in automatic mode. This cannot recover a failure to allocate the original input or full output plane. Gaussian kernels cover roughly three standard deviations, capped at 128 source pixels per direction. This truncates wide halos for source sampling near or below 1 µm. Camera correction, grain and scanning run on the chosen device. Decode, downscaling, metering and encoding use the CPU.
+
+## Checks against the numerical reference
+
+The [reference check](../scripts/check_reference.py) runs the calibrated profiles through spektrafilm’s `simulate` API in double precision. The same 2,197 linear sRGB patches per stock go through the CUDA paper path. It uses a 13³ grid with channel levels evenly spaced from 0.025 to 0.98 before raising to 2.2. Both paths use zero metering compensation, standard processing, no grain and no halation. A 1 mm simulation pixel makes the finite blur kernels effectively point samples. Both paths use the identical calibrated spectral profiles and enlarger filters. All reference outputs were in gamut. Colour computes CIEDE2000 from D65 Lab.
+
+| Film and positive stock | Mean ΔE00 | 95th percentile | Maximum |
+|---|---|---|---|
+| 5219 and 2383 | 0.0634 | 0.1348 | 0.3635 |
+| 5203 and 2383 | 0.0635 | 0.1330 | 0.3025 |
+| Portra 400 and Portra Endura | 0.0550 | 0.1125 | 0.2726 |
+
+The [recorded scores](reference.json) meet the requested p95 below 1 for this test. They measure numerical agreement of the accelerated approximation to the calibrated reference. Distinct viewing curves, real-world spectral ambiguity, grain morphology and physical print accuracy fall outside this check. The [separate CPU and CUDA comparison](measurements.md) tests the production scan path.
+
+On the RTX 5070 Laptop GPU, the [bottleneck test](../scripts/profile_engine.py) times the bundled 2.16 MP Hansaplatz photograph with Night 640T. Each cell reports median milliseconds for three full renders after a warm-up. It includes tiling and device transfers, excluding load, metering and file writing.
+
+| Backend | Grain off | Grain on |
+|---|---|---|
+| 16-thread host, up to 14 render threads | 263.79 | 2920.33 |
+| CUDA | 31.18 | 41.22 |
+
+The grain stage accounts for most CPU time on this photograph. The [recorded measurements](bottleneck.json) show a 70.8× speedup for a complete grain-enabled render. Timing changes with power limits and other work on the laptop. The larger-image export and memory tests are in the [main report](measurements.md).
+
+## Reproducing the checks
+
+With the locked development environment active, run these from the project root. Regenerating the tables is optional because the repository includes the derived numerical data. Upstream code stays in the development environment. The application reads the baked profiles without starting a Python scientific stack or contacting any server.
+
+```powershell
+python scripts/bake_engine.py
+./scripts/build-engine.ps1
+python -m pytest tests/test_engine.py
+python scripts/check_reference.py
+python scripts/profile_engine.py
+```
+
+Use Visual Studio Build Tools with the C++ desktop workload and Windows SDK. The measured build used MSVC 14.44 and CUDA Toolkit 13.2.1. The build script accepts `-CpuOnly` for machines without a CUDA toolkit. Keep the [profile changelog](../silvercellar/data/profiles/CHANGELOG.txt) and [original license](../silvercellar/data/licenses/SPEKTRAFILM_LICENSE.txt) with any copies of the derived profiles.

@@ -1,0 +1,101 @@
+name: Offline Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      asset_id:
+        description: Numeric release asset ID of the Silvercellar installer
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of the tested installer
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    if: github.event.repository.private
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/clean.ps1
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Fetch only the requested installer from this private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.asset_id }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:ASSET_ID -notmatch '^[1-9][0-9]*$' -or $env:EXPECTED -notmatch '^[A-Fa-f0-9]{64}$') {
+              throw 'Supply a numeric release asset ID and 64 hex digits'
+          }
+          $source = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\package"
+          $setup = Join-Path $source.FullName 'setup.exe'
+          Copy-Item -LiteralPath scripts\clean.ps1 -Destination $source.FullName
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET_ID"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/octet-stream' }
+          try {
+              Invoke-WebRequest -Uri $url -Headers $headers -OutFile $setup -MaximumRedirection 5
+          }
+          catch {
+              throw 'Could not download the specified asset with repository read permission'
+          }
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash -ne $env:EXPECTED) {
+              throw 'Release asset SHA-256 mismatch'
+          }
+          Write-Host "Verified installer SHA-256 $env:EXPECTED"
+
+      - name: Pull the Windows Server 2022 image with the full Windows API
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((Get-Service docker).Status -ne 'Running') { Start-Service docker }
+          docker version
+          if ($LASTEXITCODE) { throw 'Windows Docker engine unavailable' }
+          Get-PSDrive C,D | Select-Object Name,Free
+          docker pull mcr.microsoft.com/windows/server:ltsc2022
+          if ($LASTEXITCODE) { throw 'Windows Server image download failed' }
+
+      - name: Install, develop, export, reopen and uninstall without a network
+        env:
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\evidence"
+          $image = 'mcr.microsoft.com/windows/server:ltsc2022'
+          docker image inspect --format '{{index .RepoDigests 0}}' $image |
+              Set-Content -LiteralPath "$env:RUNNER_TEMP\evidence\image.txt"
+          $options = @(
+              'run', '--rm', '--isolation=process', '--network=none',
+              '--user=ContainerAdministrator', '--env=SILVERCELLAR_DISPOSABLE=1',
+              '--mount', "type=bind,source=$env:RUNNER_TEMP\package,target=C:\input,readonly",
+              '--mount', "type=bind,source=$env:RUNNER_TEMP\evidence,target=C:\evidence",
+              $image, 'powershell.exe', '-NoLogo', '-NonInteractive', '-NoProfile',
+              '-ExecutionPolicy', 'Bypass', '-File', 'C:\input\clean.ps1', '-Sha256', $env:EXPECTED
+          )
+          docker @options
+          if ($LASTEXITCODE) { throw 'Offline installer verification failed' }
+          $summary = Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP\evidence\verification.json" | ConvertFrom-Json
+          foreach ($key in 'offline','noDeveloperPython','installed','smoke','uninstalled') {
+              if ($summary.$key -ne $true) { throw "Missing proof of $key" }
+          }
+          if ($summary.installerSha256 -ne $env:EXPECTED) { throw 'Unexpected installer' }
+
+      - name: Keep test evidence inside this private repository
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 14
+          if-no-files-found: warn
+

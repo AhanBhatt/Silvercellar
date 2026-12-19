@@ -249,7 +249,8 @@ class Window(QMainWindow):
             self.roll.populate(frames,key)
             self.schedule_thumbs(frames)
         sample="Sample    ·    " if Path(self.path) in DEMOS else ""
-        self.filename.setText(sample+Path(self.path).name+f"    ·    V{f['version']}")
+        self.filename.setText(sample+Path(self.path).name+f"    ·    V{f['version']}"+
+                              ("      Drop a photo or folder anywhere" if sample else ""))
         self.filename.setToolTip(self.path)
         self.info.clear()
         self.count.setText(f"{self.roll.currentRow()+1}   /   {self.roll.count()}")
@@ -406,6 +407,7 @@ class Window(QMainWindow):
             v.pitch=pitch
             gate="6 × 6  ·  Center crop" if self.settings.format=="6x6" else "35 mm"
             self.info.setText(f"{w} × {h}    ·    {gate}    ·    {device.upper()}")
+            self.info.setToolTip(f"Meter correction {ev:+.2f} EV    ·    {pitch:.2f} µm per source pixel")
         elif topic=="error":
             self.status.setText("Could not develop")
             self.status.setToolTip(data)

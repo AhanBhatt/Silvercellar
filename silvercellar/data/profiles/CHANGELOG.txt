@@ -15,7 +15,8 @@ curves, inhibitor coefficients, fitted optical spreads, estimates of density
 variance, a Status M densitometer transform, D65 lightbox response and print
 response. The source stocks are kodak_vision3_500t, kodak_vision3_50d and
 kodak_portra_400. The first two use kodak_2383 for print simulation. The last
-uses kodak_portra_endura. The 640T variants change the camera and scan
+uses kodak_portra_endura. 5219 uses an explicit 3200 K blackbody calibrated
+to the original neutral response. The 640T variants change the camera and scan
 settings at render time and share 5219.npz.
 
 hp5.npz adds a monochrome profile based on the ILFORD HP5 Plus technical
