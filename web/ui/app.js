@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {catalog} from '../engine/profile.js';
+import {Workspace} from './view.js';
+import {Renderer,save} from './client.js';
+
+const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
+const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
+const paths={
+ folder:'M2 18V5h7l2 3h11v10z M2 11h20',camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ strip:'M2 5h20v14H2zM9 5v14M15 5v14M4 8h1m-1 8h1m13-8h1m-1 8h1',
+ undo:'M9 5L3 11l6 6M4 11h10q7 0 7 8',redo:'M15 5l6 6-6 6M20 11H10q-7 0-7 8',
+ export:'M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5',more:'M4 12h.5m7 0h.5m7 0h.5',
+ scope:'M10 2h5v11h-5z M12.5 13v2M7 5a8 8 0 0 0 4 15h6M4 22h16M15 17h6',
+ negative:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20v20M12 6h7m-7 4h9m-9 4h9m-9 4h7',
+ split:'M9 4H2v16h7m6-16h7v16h-7M12 2v20',eye:'M2 12c5-10 15-10 20 0-5 10-15 10-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ plus:'M4 12h16M12 4v16',minus:'M4 12h16',expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+ reset:'M4 3v6h6M4 9a8.6 8.6 0 1 1 0 7',chevron:'M5 9l7 7 7-7',close:'M5 5l14 14M19 5 5 19',
+ copy:'M8 8h13v13H8zM16 5V3H3v13h2',pan:'M12 2v20M2 12h20M8 6l4-4 4 4m0 12-4 4-4-4M6 8l-4 4 4 4m12-8 4 4-4 4'
+};
+for(const node of all('[data-icon]')){
+  const id=node.dataset.icon;
+  if(node.title)node.setAttribute('aria-label',node.title);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','16');svg.setAttribute('height','16');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  for(const [key,val] of Object.entries({d:paths[id],fill:'none',stroke:'currentColor','stroke-width':id==='more'?3.6:1.7,
+    'stroke-linecap':'round','stroke-linejoin':'round'}))path.setAttribute(key,val);
+  svg.append(path);node.prepend(svg);
+}
+const action=(label,handler,cls='rim')=>{
+  const b=el('button',label,cls);
+  b.onclick=async()=>{try{await handler();}catch(e){failed(e);}};
+  return b;
+};
+const press=(node,on)=>node.setAttribute('aria-pressed',String(!!on));
+let toast;
+function notice(msg,ms=3600){
+  clearTimeout(toast);$('notice').hidden=false;$('notice').textContent=msg;
+  toast=setTimeout(()=>$('notice').hidden=true,ms);
+}
+function failed(e){
+  if(e.name==='AbortError')return;
+  console.error(e);
+  if($('sheet').open)$('content').append(el('p',e.message));
+  else notice(e.message||'Could not complete edit',6500);
+}
+
+let aux,dialogVersion=0;
+function dismiss(){
+  aux?.close();aux=null;dialogVersion++;
+}
+function show(title,large=false){
+  dismiss();
+  const sheet=$('sheet');
+  sheet.classList.toggle('large',large);
+  sheet.querySelector('h2').textContent=title;
+  $('content').replaceChildren();
+  if(!sheet.open)sheet.showModal();
+  return $('content');
+}
+function close(){dismiss();$('sheet').close();}
+$('close').onclick=close;$('sheet').oncancel=dismiss;
+$('sheet').onclick=e=>{if(e.target===$('sheet')&&e.clientX<$('sheet').getBoundingClientRect().left)close();};
+function render(frame,settings,opts={},type='develop'){
+  aux??=new Renderer();
+  return aux.run(frame,settings,opts,type);
+}
+let recorder,library,work,current,tab='Film',id=0;
+const frames=[];
+const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff;
+const choices=()=>work.active?'b':'settings';
+const settings=()=>current?.[choices()];
+const defaults=()=>({...library.defaults,stock:4,seed:seed()});
+const describe=f=>[f.brand,'ISO '+f.iso,f.process].join(' · ');
+function can(f){
+  const node=el('span',undefined,'can');
+  node.style.setProperty('--can',f.color);
+  node.dataset.speed=f.iso;return node;
+}
+function histogram(img){
+  const c=$('hist'),ctx=c.getContext('2d'),counts=new Float32Array(768),data=img.data;
+  const step=4*Math.max(1,Math.floor(data.length/500000));
+  for(let i=0;i<data.length;i+=step)for(let k=0;k<3;k++)counts[k*256+data[i+k]]++;
+  const top=Math.max(...counts.slice().sort().slice(-9,-8),1);
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.globalCompositeOperation='lighter';
+  for(let k=0;k<3;k++){
+    ctx.fillStyle=['#bf4835ab','#43ac72b8','#4163bcca'][k];ctx.beginPath();ctx.moveTo(0,130);
+    for(let j=0;j<256;j++)ctx.lineTo(j*2,130-121*Math.sqrt(counts[k*256+j]/top));
+    ctx.lineTo(510,130);ctx.closePath();ctx.fill();
+  }
+}
+function photoReady(v){
+  if(!v.id){
+    $('dimensions').textContent=v.info.sourceWidth+' × '+v.info.sourceHeight;
+    $('device').textContent=v.renderer.backend;
+    $('export').disabled=false;
+    if(!work.negative&&work.cam.layer===-1){
+      const thumb=document.createElement('canvas');thumb.width=192;thumb.height=128;
+      const scale=Math.max(192/v.image.width,128/v.image.height);
+      const w=v.image.width*scale,h=v.image.height*scale;
+      thumb.getContext('2d').drawImage(v.image,(192-w)/2,(128-h)/2,w,h);
+      current.thumb.src=thumb.toDataURL('image/jpeg',.86);
+      current.caption.textContent=library.stocks[current.settings.stock].name;
+    }
+  }
+  if(work.active===v.id)histogram(v.info);
+}
+function drawStatus(){
+  const micro=work.views[0].alpha>.45;
+  press($('strata'),micro);press($('one'),work.cam.native);
+  press($('negative'),work.negative);press($('original'),work.original);
+  $('guide').textContent=micro?'Drag to orbit  ·  Shift to pan  ·  Click a grain':
+    work.original?'Original photograph':'Scroll to explore the emulsion  ·  Hold Space for original';
+  if(micro&&!work.wasMicro)mode('Strata');
+  work.wasMicro=micro||work.wasMicro&&work.blend>.25;
+  $('mode').value=work.cam.mode;
+  recorder?.drawn();
+}
+function mode(name){
+  if(name!==tab)$('panel').scrollTop=0;
+  tab=name;
+  for(const b of all('[data-tab]'))press(b,b.dataset.tab===name);
+  for(const s of all('#panel section'))s.hidden=s.id!==(name==='Strata'?'micro':name.toLowerCase());
+  work.schedule();
+}
+const controls=[];
+function range(parent,key,title,min,max,step=0.01,unit='',micro=false){
+  const group=el('div',undefined,'control'),line=el('label'),input=el('input');
+  input.type='range';input.id=(micro?'micro-':'track-')+key;line.htmlFor=input.id;
+  input.min=min;input.max=max;input.step=step;
+  const target=()=>micro?work.cam:settings();
+  let initial;
+  function update(){
+    const value=+input.value;
+    input.style.setProperty('--fill',(100*(value-min)/(max-min))+'%');
+    valueBox.textContent=(min<0&&value>0?'+':'')+value.toFixed(step===1?0:step===.1?1:2)+unit;
+  }
+  const set=()=>{
+    const v=Number(input.value);update();
+    if(micro){
+      work.cam[key]=v;
+      if(key==='near'&&v>work.cam.far)work.cam.far=v;
+      if(key==='far'&&v<work.cam.near)work.cam.near=v;
+      if(key==='near'||key==='far')sync();
+      work.schedule();
+    }else{
+      remember(key);target()[key]=v;
+      work.render(work.active,work.views[work.active].renderer?.backend==='WebAssembly'?180:24);
+    }
+  };
+  const reset=()=>{input.value=initial;set();};
+  const valueBox=action('',reset,'');valueBox.title='Restore default';
+  input.oninput=set;input.ondblclick=reset;
+  line.append(title,valueBox);group.append(line,input);$(parent).append(group);
+  controls.push(()=>{const v=target()[key];initial??=micro?v:library.defaults[key];input.value=v;update();});
+}
+function choice(parent,key,title,options,micro=false){
+  const line=el('label',title,'choice'),input=el('select');
+  input.id='choice-'+key;
+  for(const o of options) input.add(new Option(...(Array.isArray(o)?o:[o,o])));
+  input.onchange=()=>{
+    if(micro){work.cam[key]=+input.value;work.clearSelection();work.render();}
+    else apply({...settings(),[key]:input.value});
+  };
+  line.append(input);$(parent).append(line);controls.push(()=>input.value=(micro?work.cam:settings())[key]);
+}
+function buildControls(){
+  for(const spec of [['exposure','Exposure',-4,4,.05,' EV'],['wb','White balance',-1,1],
+    ['push','Push / pull',-2,2,.05],['contrast','Contrast',.5,1.5],['grain','Grain',0,2],['halation','Halation',0,2]])
+    range('filmControls',...spec);
+  choice('filmControls','format','Film gate',Object.keys(library.gates));
+  $('process').append(el('h3','Exposure & optics'));
+  for(const spec of [['diffusion','Diffusion',0,1],['flash','Pre-flash',0,1],['seconds','Exposure time',.01,7200,.01,' s'],
+   ['age','Years expired',0,80,1],['storage_c','Storage',-20,45,1,' °C'],['temperature','Developer Δ',-10,10,.25,' °C'],
+   ['exhaustion','Exhaustion',0,1],['bleach','Bleach bypass',0,1],['cross_process','Cross-process',0,1]]){
+    if(spec[0]==='age')$('process').append(el('h3','Chemistry'));
+    range('process',...spec);
+  }
+  choice('print','print_mode','Print path',library.prints);
+  const line=el('label','Print on paper','choice'),paper=el('input');
+  paper.type='checkbox';paper.onchange=()=>apply({...settings(),paper:paper.checked});
+  controls.push(()=>{paper.checked=settings().paper;line.hidden=settings().print_mode!=='Standard';});
+  line.append(paper);$('print').append(line);
+  choice('print','scanner','Scanner',library.scanners);
+  for(const spec of [['balance','Color balance',-1,1],['print_ev','Brightness',-4,4,.05,' EV'],
+   ['grade','Paper grade',0,5,.25],['enlarger_f','Enlarger ƒ',2,32,.5],['enlargement','Magnification',1,50,.5],
+   ['hdr_ev','Input gain',-8,8,.1,' EV'],['highlights','Compress highlights',0,2],['hdr_gain','Headroom',0,4,.1,' EV']])
+    range('print',...spec);
+  choice('volumeControls','layer','Record',[['All',-1],['Red',0],['Green',1],['Blue',2]],true);
+  for(const spec of [['near','Near cut',0,100,1,'%'],['far','Far cut',0,100,1,'%'],['gap','Separation',0,12,.1,' µm'],
+    ['slice','Y slice',.2,48,.1,' µm'],['lightAngle','Light direction',0,360,1,'°'],
+    ['aperture','Objective aperture',0,.6,.01,''],['focus','Focus depth',-10,10,.1,' µm'],['exposure','Illumination',-4,4,.1,' EV']]){
+    if(spec[0]==='lightAngle')$('volumeControls').append(el('h3','Microscope optics'));
+    range('volumeControls',...spec,true);
+  }
+  $('volumeControls').append(el('small','Optical controls affect the microscope view. Light transport shows site attenuation. A site represents a modeled grain or cluster.'));
+}
+function sync(){
+  if(!current)return;
+  const f=library.stocks[settings().stock];
+  const b=$('stock');
+  b.querySelector('.can').replaceWith(can(f));b.querySelector('strong').textContent=f.name;
+  b.querySelector('small').textContent=describe(f);b.title=f.description+' · '+f.evidence;
+  $('side').hidden=!work.pair;$('side').textContent='AB'[work.active];
+  $('undo').disabled=!current.undo.length;$('redo').disabled=!current.redo.length;
+  $('filename').textContent=current.name;$('count').textContent=(frames.indexOf(current)+1)+' / '+frames.length;
+  press($('compare'),work.pair);press($('scientific'),work.cam.scientific);
+  press($('optical'),!work.cam.scientific);press($('pan'),work.cam.pan);
+  for(const fn of controls)fn();
+  if(work.views[work.active].info)histogram(work.views[work.active].info);
+}
+function snapshot(){return {settings:{...current.settings},b:{...current.b}};}
+function remember(key){
+  if(!key||current.lastKey!==key||Date.now()-current.lastChange>550){
+    current.undo.push(snapshot());if(current.undo.length>60)current.undo.shift();
+    current.redo=[];$('redo').disabled=true;$('undo').disabled=false;
+  }
+  current.lastKey=key;current.lastChange=Date.now();
+}
+function history(from,to){
+  if(!current?.[from].length)return;
+  current[to].push(snapshot());
+  Object.assign(current,current[from].pop());current.lastKey=null;
+  work.clearSelection();work.render();sync();
+}
+function apply(s){
+  if(!current)return;
+  remember();
+  const gate=settings().format!==s.format;
+  current[choices()]={...s,seed:current.settings.seed};
+  if(gate){current.b.format=current.settings.format=s.format;work.fit();work.clearSelection();}
+  work.render(gate?undefined:work.active);sync();
+}
+function switchFrame(f){
+  if(current===f)return;
+  if(current)current.camera={...work.cam};
+  current=f;work.active=0;
+  for(const frame of frames)press(frame.button,frame===f);
+  f.button.scrollIntoView({block:'nearest',inline:'nearest'});
+  $('export').disabled=true;work.resetFrame(f);sync();
+}
+function add(blob,name,s=defaults(),thumbURL){
+  const f={name,blob,settings:{...s},b:{...s,stock:s.stock===5?4:5},undo:[],redo:[],id:++id};
+  const b=action('',()=>switchFrame(f),'thumb');
+  f.thumb=el('img');f.thumb.alt='';f.caption=el('span',name);
+  b.title=name;b.setAttribute('aria-label',name);f.button=b;
+  if(thumbURL)f.thumb.src=thumbURL;
+  else if(blob.size<12500000&&frames.length<12){
+    const url=URL.createObjectURL(blob);f.thumb.onload=f.thumb.onerror=()=>URL.revokeObjectURL(url);f.thumb.src=url;
+  }
+  b.append(f.thumb,f.caption);$('frames').append(b);frames.push(f);return f;
+}
+function accept(files){
+  const images=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic)$/i.test(f.name));
+  if(!images.length){notice('Choose an image your browser can decode.');return;}
+  const first=frames.length;
+  for(const f of images)add(f,f.name);
+  switchFrame(frames[first]);
+}
+
+function librarySheet(){
+  const body=show('Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
+  query.type='search';query.id='search';query.placeholder='Search film, brand or process';
+  for(const tag of new Set(['All films',...library.stocks.map(s=>s.category)]))category.add(new Option(tag,tag));
+  filters.append(query,category);
+  const grid=el('div',undefined,'grid'),note=el('small');
+  function update(){
+    grid.replaceChildren();let n=0;
+    library.stocks.forEach((f,i)=>{
+      if(category.value!=='All films'&&f.category!==category.value)return;
+      if(![f.name,f.brand,f.description,f.process,f.iso].join(' ').toLowerCase().includes(query.value.toLowerCase()))return;
+      const b=action('',()=>{apply({...settings(),stock:i});close();},'stock');
+      const t=el('span');t.append(el('strong',f.name),el('small',f.brand+' · '+f.process));
+      b.append(can(f),t);b.title=f.description+' · '+f.evidence;press(b,settings().stock===i);grid.append(b);n++;
+    });
+    note.textContent=n+' films · '+library.stocks[settings().stock].description;
+  }
+  category.onchange=query.oninput=update;
+  body.append(filters,note,grid);update();
+}
+async function proofs(bracket=false){
+  const base=settings(),shelf=show(bracket?'Exposure test strip':'Contact sheet',true),version=dialogVersion;
+  const strip=bracket?[-2,-1,0,1,2].map(ev=>({...base,exposure:Math.max(-4,Math.min(4,base.exposure+ev))})):
+    Array.from(new Set([base.stock,4,6,3,2,5,14,1,0])).slice(0,8).map(stock=>({...base,stock}));
+  const hint=el('small','Choose a proof to edit its development.'),grid=el('div',undefined,'grid');
+  shelf.append(hint,grid);
+  const cards=strip.map(s=>{
+    const b=action('',()=>{apply(s);close();},'proof');
+    press(b,bracket?s.exposure===base.exposure:s.stock===base.stock);
+    const canvas=el('canvas'),name=bracket?s.exposure.toFixed(2)+' EV':library.stocks[s.stock].name;
+    b.append(canvas,el('span',name));grid.append(b);
+    return canvas;
+  });
+  for(let i=0;i<strip.length&&version===dialogVersion;i++){
+    const img=await render(current,strip[i],{maxSize:350});
+    if(version!==dialogVersion)return;
+    const c=cards[i];c.width=img.width;c.height=img.height;
+    c.getContext('2d').putImageData(new ImageData(img.data,img.width,img.height),0,0);
+  }
+}
+const stem=()=>current.name.replace(/\.[^.]+$/,'').replace(/[^\w. -]/g,'_');
+function recipe(){
+  const preset={...settings(),seed:0},film=library.stocks[preset.stock];
+  save(new Blob([JSON.stringify({silvercellar:2,film:film.key,settings:preset},null,2)],{type:'application/json'}),
+      stem()+'-'+film.key+'.silver');
+}
+async function loadRecipe(file){
+  if(file.size>2e6)throw new Error('Recipe exceeds two megabytes.');
+  const raw=JSON.parse(await file.text());
+  const stock=library.stocks.findIndex(f=>f.key===raw.film);
+  if(raw.silvercellar!==2||stock<0||!raw.settings)throw new Error('Unknown recipe.');
+  const values={...library.defaults,stock};
+  const strings={format:Object.keys(library.gates),scanner:library.scanners,print_mode:library.prints};
+  for(const [key,val] of Object.entries(raw.settings)){
+    if(key==='stock'||key==='seed'||JSON.stringify(val)===JSON.stringify(values[key]))continue;
+    const input=$('track-'+key);
+    if(input&&typeof val==='number'&&Number.isFinite(val)&&val>=+input.min&&val<=+input.max||
+      strings[key]?.includes(val)||key==='paper'&&typeof val==='boolean')values[key]=val;
+    else if(key==='calibration'&&Array.isArray(val)&&val.length===30&&val.every(n=>Number.isFinite(n)&&Math.abs(n)<=16))values[key]=val;
+    else throw new Error('This recipe needs the desktop app for '+key+'.');
+  }
+  apply(values);close();notice('Recipe applied');
+}
+async function exportPhoto(){
+  const v=work.views[work.active],s=settings(),f=library.stocks[s.stock];
+  const body=show('Export photograph'),size=v.info;
+  if(!size)return;
+  body.append(el('p',f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
+  const format=el('select');
+  for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp']])format.add(new Option(title,value));
+  const side=el('select');
+  for(const option of [['Developed print','print'],['Negative','negative']])side.add(new Option(...option));
+  const controls=el('div',undefined,'row');controls.append(format,side);
+  const status=el('small','Full resolution · saved on this device');
+  const download=action('Develop and save',async()=>{
+    download.disabled=true;status.textContent='Developing…';
+    const rev=dialogVersion,name=stem()+'-'+f.key;
+    try{
+      aux??=new Renderer();
+      const blob=await aux.run(current,s,{negative:side.value==='negative',mime:'image/'+format.value},
+        'encode',n=>status.textContent=n===1?'Encoding…':Math.round(n*100)+'% developed');
+      if(rev!==dialogVersion)return;
+      const filename=name+'.'+(blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1]);
+      save(blob,filename);status.textContent=filename+' · '+(blob.size/1048576).toFixed(2)+' MB';
+      download.hidden=true;
+      body.append(action('Save again',()=>save(blob,filename)));
+      if(navigator.canShare?.({files:[new File([blob],filename,{type:blob.type})]})){
+        body.append(action('Share photo',()=>navigator.share({files:[new File([blob],filename,{type:blob.type})]})));
+      }
+    }finally{download.disabled=false;}
+  },'primary');
+  body.append(controls,status,download,action('Save .silver recipe',recipe));
+}
+async function offline(){
+  const body=show('Offline library'),rev=dialogVersion;
+  const specs=Object.values(library.profiles),total=specs.reduce((a,b)=>a+b.compressed,0);
+  body.append(el('p','Save all 53 films for offline use on this device. A full download is about '+Math.ceil(total/1048576)+' MB. Browsers may remove cached films when space runs low.'));
+  const mark=el('small');
+  const b=action('Download all films',async()=>{
+    if(!navigator.serviceWorker?.controller)throw new Error('Reload the page to finish setting up the offline cache.');
+    b.disabled=true;
+    try{
+      for(const [i,s] of specs.entries()){
+        if(dialogVersion!==rev)return;
+        mark.textContent='Loading '+(i+1)+' of '+specs.length+' tables';
+        const r=await fetch('profiles/'+s.file);
+        if(!r.ok)throw new Error('Could not load '+s.file);
+        await r.arrayBuffer();
+      }
+      const r=await fetch('demos/day.jpg');await r.arrayBuffer();
+      mark.textContent='All film tables loaded.';
+    }finally{b.disabled=false;}
+  },'primary');body.append(b,mark);
+}
+async function menu(){
+  const body=show('Darkroom tools');
+  const options=el('div',undefined,'grid');
+  if(current){
+    const {tools}=await import('./tools.js');
+    if(!body.isConnected||!$('sheet').open)return;
+    options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)));
+    for(const t of tools({show,close,frames,current,render,apply,save,catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev}))
+      options.append(action(t.name,t.run));
+    const capture=async video=>{
+      const {recording}=await import('./record.js');
+      recorder??=recording({work,save,notice,onChange:active=>$('stopRecording').hidden=!active});
+      close();
+      if(video)await recorder.toggle();
+      else await recorder.still();
+    };
+    options.append(action('Save view as PNG',()=>capture(false)),action(recorder?.active()?'Finish recording':'Record view',()=>capture(true)));
+    if(settings().calibration?.length) options.append(action('Remove fitted color response',()=>{apply({...settings(),calibration:[]});close();}));
+    const file=el('input');file.type='file';file.accept='.silver,application/json';
+    file.onchange=()=>{if(file.files.length)loadRecipe(file.files[0]).catch(failed);};
+    options.append(action('Save recipe',recipe),action('Load recipe',()=>file.click()),action('Offline library',offline),
+      action('Remove frame',()=>{
+        if(frames.length<2)throw new Error('Open a second frame first.');
+        const idx=frames.indexOf(current);current.button.remove();frames.splice(idx,1);
+        switchFrame(frames[Math.min(idx,frames.length-1)]);close();
+      }));
+  }
+  body.append(options,el('h3','Explore the film'),
+    el('p','Scroll or pinch to zoom into any point. At grain scale, drag to orbit, Shift-drag or use two fingers to pan. Tap a grain for its development record.'),
+    el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
+    el('h3','Silvercellar for the web · Preview'),
+    el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached.'),
+    el('small','Use Silvercellar for Windows for RAW, high-bit-depth workflows, motion, local masks and editor integrations. Browser color is sRGB. Desktop and browser previews can differ.'));
+  const nav=el('div',undefined,'row');
+  for(const [title,url] of [['Download Windows','https://github.com/AhanBhatt/Silvercellar/releases/latest'],
+    ['Source code','https://github.com/AhanBhatt/Silvercellar/tree/__RELEASE_REF__'],['Runtime licences','licences/WASM-NOTICES.txt'],['Profile credits','licences/STOCKS.txt'],['GPL v3','licences/GPL-3.0.txt']]){
+    const a=el('a',title);a.href=url;a.target='_blank';a.rel='noopener';nav.append(a);
+  }
+  body.append(nav,el('small','Film data adapted from spektrafilm by Andrea Volpato and spectral_film_lut by Jan Lohse. See the source for individual credits and licences. Demo scenes from Poly Haven.'));
+}
+function controlsInit(){
+  buildControls();
+  for(const b of all('[data-tab]'))b.onclick=()=>mode(b.dataset.tab);
+  $('file').onchange=e=>{accept(e.target.files);e.target.value='';};
+  const actions={
+    stopRecording:()=>recorder?.toggle(),open:()=>$('file').click(),add:()=>$('file').click(),stock:librarySheet,
+    undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
+    copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src)),
+    reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
+    fit:()=>work.fit(),home:()=>work.home(),strata:()=>work.microscope(),one:()=>work.native(),
+    in:()=>work.zoom(1.8),out:()=>work.zoom(1/1.8),wide:()=>document.body.classList.toggle('wide'),
+    compare:()=>{work.compare(!work.pair);sync();},side:()=>{work.active=1-work.active;sync();},
+    negative:()=>{work.negative=!work.negative;work.render();work.schedule();},
+    optical:()=>{work.cam.scientific=false;sync();work.schedule();},
+    scientific:()=>{work.cam.scientific=true;sync();work.schedule();},pan:()=>{work.cam.pan=!work.cam.pan;sync();},
+    contact:()=>proofs(),test:()=>proofs(true),darkroom:()=>{work.fit();mode('Film');}
+  };
+  for(const [key,fn] of Object.entries(actions))$(key).onclick=async()=>{
+    if(!current&&!['open','add','more'].includes(key))return;
+    try{await fn();}catch(e){failed(e);}
+  };
+  $('mode').onchange=e=>work.setMode(e.target.value);
+  $('original').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);work.reveal(true);};
+  $('original').onlostpointercapture=()=>work.reveal(false);
+  document.addEventListener('dragover',e=>e.preventDefault());
+  document.addEventListener('drop',e=>{e.preventDefault();close();accept(e.dataTransfer.files);});
+  document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!$('sheet').open)accept(e.clipboardData.files);});
+  document.addEventListener('keydown',e=>{
+    if($('sheet').open||!current)return;
+    if(e.target.matches('input,select')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))return;
+    const k=e.key.toLowerCase();
+    const cmd=e.ctrlKey||e.metaKey;
+    if(cmd&&k==='z'){$(e.shiftKey?'redo':'undo').click();e.preventDefault();return;}
+    if(cmd&&!['e','o'].includes(k))return;
+    if(k===' '){e.preventDefault();if(!e.repeat)work.reveal(true);return;}
+    const key=cmd?{e:'export',o:'open'}[k]:{m:'strata','0':'fit',r:'home',n:'negative',c:'compare','+':'in','=':'in','-':'out',escape:'fit'}[k];
+    if(key){e.preventDefault();$(key).click();}
+    if(k==='tab'&&e.target===$('views')){e.preventDefault();$('wide').click();$('views').blur();}
+  });
+  document.addEventListener('keyup',e=>{if(e.key===' ')work.reveal(false);});
+  window.onblur=()=>{if(work.original)work.reveal(false);};
+}
+
+async function boot(){
+  library=await catalog();
+  work=new Workspace(library,{done:photoReady,drawn:drawStatus,sync,notice,mode});
+  controlsInit();
+  if('serviceWorker' in navigator && !location.search.includes('nosw'))
+    navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notice('Offline storage unavailable.'));
+  const sample='demos/night.jpg';
+  try{
+    const r=await fetch(sample);if(!r.ok)throw new Error('Demo photograph unavailable');
+    const f=add(await r.blob(),'Hansaplatz', {...defaults(),seed:417},sample);
+    if(!current)switchFrame(f);
+    const day=await fetch('demos/day.jpg');if(!day.ok)return;
+    add(await day.blob(),'Urban Street',{...defaults(),stock:3,seed:829},'demos/day.jpg');sync();
+  }catch(e){notice('Open a photo to begin.');}
+}
+boot().catch(failed);

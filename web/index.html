@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#191a1c">
+<meta name="description" content="Develop a photograph locally and zoom into the emulsion with Strata. An offline film darkroom for your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Silvercellar · Film darkroom</title>
+<link rel="icon" href="mark.svg"><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="ui/darkroom.css">
+<script type="module" src="ui/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="mark.svg" width="28" height="28" alt="">Silvercellar</div>
+  <button id="open" class="rim" data-icon="folder" title="Open photos (Ctrl O)">Open</button>
+  <input type="file" id="file" hidden accept="image/*" multiple>
+  <div class="center switches">
+    <button id="darkroom" data-icon="camera" aria-pressed="true">Darkroom</button>
+    <button id="contact" data-icon="grid">Contact sheet</button>
+    <button id="test" data-icon="strip">Test strip</button>
+  </div>
+  <div class="end">
+    <button id="undo" data-icon="undo" title="Undo" disabled></button><button id="redo" data-icon="redo" title="Redo" disabled></button>
+    <button id="export" data-icon="export" class="primary" disabled>Export</button>
+    <button id="more" data-icon="more" title="Tools and help"></button>
+  </div>
+</header>
+<main>
+ <div class="workspace">
+  <nav>
+    <button id="strata" data-icon="scope" title="Follow this point into the emulsion (M)">Strata</button>
+    <button id="negative" data-icon="negative" title="View the negative (N)">Negative</button>
+    <button id="compare" data-icon="split" title="Compare two developments (C)">Compare</button>
+    <button id="original" data-icon="eye" title="Hold for original (Space)"></button>
+    <div class="end">
+      <button id="out" data-icon="minus" title="Zoom out"></button><button id="fit" title="Fit photograph (0)">Fit</button>
+      <button id="one" title="One source pixel per display pixel">1:1</button>
+      <button id="in" data-icon="plus" title="Zoom in"></button>
+      <button id="wide" data-icon="expand" title="Expand work area (Tab)"></button>
+    </div>
+  </nav>
+  <div class="stage">
+   <div id="views" tabindex="0" aria-label="Developed photograph. Scroll or pinch to zoom through the film, drag to pan.">
+    <div class="pane" id="a"></div><div class="pane" id="b" hidden></div>
+   </div>
+   <button id="stopRecording" hidden>Stop recording</button>
+   <div id="notice" role="status" hidden></div>
+   <div id="progress" hidden></div>
+   <div id="empty"><strong>Open a photograph</strong><span>Choose a file or drop it here</span></div>
+  </div>
+  <div class="info">
+    <span id="filename"></span><span id="dimensions"></span>
+    <span id="guide"></span>
+    <span id="device">Starting…</span>
+  </div>
+ </div>
+ <aside id="rail">
+  <div id="stockRow">
+    <button id="side" hidden title="Edit other side">A</button>
+    <button id="stock" class="stock" title="Choose a film stock">
+      <span class="can"></span><span><strong></strong><small></small></span><i data-icon="chevron"></i>
+    </button>
+    <button id="reset" data-icon="reset" title="Reset development"></button>
+  </div>
+  <div id="tabs" class="switches">
+   <button data-tab="Film" aria-pressed="true">Film</button><button data-tab="Process">Process</button>
+   <button data-tab="Print">Print</button><button data-tab="Strata">Strata</button>
+  </div>
+  <div id="panel">
+    <section id="film">
+      <canvas width="510" height="130" id="hist" title="RGB histogram"></canvas>
+      <div id="filmControls"></div>
+    </section>
+    <section hidden id="process"></section>
+    <section hidden id="print"></section>
+    <section hidden id="micro">
+      <div class="navBox"><canvas id="navmap" aria-label="Full-frame navigator. Drag to move."></canvas></div>
+      <div class="coordinates"><span id="location"></span><button id="home" data-icon="reset" title="Reset view at current position (R)"></button></div>
+      <label class="choice">View<select id="mode"><option value="auto">Auto · Photo to grains</option><option value="photo">Photo</option><option value="grains">Grains</option><option value="section">Cross-section</option><option value="light">Light transport</option></select></label>
+      <div id="microActions" class="switches"><button id="optical" aria-pressed="true">Optical</button><button id="scientific">Scientific</button><button id="pan" data-icon="pan" title="Pan instead of orbit"></button></div>
+      <div id="reading" hidden></div>
+      <div id="volumeControls"></div>
+    </section>
+  </div>
+ </aside>
+ <div class="roll">
+   <button id="add" class="rim" data-icon="plus" title="Add photographs"></button>
+   <div id="frames"></div>
+   <div class="end"><span id="count"></span><button id="copy" data-icon="copy" title="Create a new version">New copy</button></div>
+ </div>
+</main>
+<dialog id="sheet"><div class="dialogHead"><h2></h2><button id="close" data-icon="close" title="Close"></button></div><div id="content"></div></dialog>
+<template id="view">
+  <canvas class="photo"></canvas><canvas class="volume"></canvas>
+  <div class="badge"></div><div class="scale"><i></i><span></span></div>
+  <div class="target" hidden></div>
+</template>
+<noscript>Silvercellar needs JavaScript and WebAssembly for on-device processing.</noscript>
+</body></html>

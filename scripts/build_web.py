@@ -39,19 +39,24 @@ def main():
     copy(DATA/'demos/Hansaplatz.jpg','demos/night.jpg')
     copy(DATA/'demos/Urban Street 02.jpg','demos/day.jpg')
     copy(ROOT/'LICENSE','licences/GPL-3.0.txt')
+    copy(WEB/'WASM-NOTICES.txt','licences/WASM-NOTICES.txt')
     for item in ['licenses/SpectralFilmLUT.txt','licenses/SPEKTRAFILM_LICENSE.txt','profiles/CHANGELOG.txt',
                  'profiles/STOCKS_CHANGELOG.txt','enlarger/NOTICE.txt']:
         copy(DATA/item,'licences/'+Path(item).name)
     copy(ROOT/'docs/STOCKS.md','licences/STOCKS.txt')
+    ref=os.environ.get("GITHUB_SHA","main")
+    ui=SITE/'ui/app.js'
+    if ui.exists():
+        ui.write_text(ui.read_text(encoding="utf-8").replace("__RELEASE_REF__",ref),encoding="utf-8",newline="\n")
     if (SITE/'sw.js').is_file():
         # Include hash-named profiles only on demand. The app shell is atomic.
         items={p.relative_to(SITE).as_posix():sha256(p.read_bytes()).hexdigest()
                for p in sorted(SITE.rglob('*')) if p.is_file() and p.name!='sw.js'
-               and p.suffix not in {'.gz','.txt'} and p.name!='day.jpg'}
+               and p.suffix not in {'.gz'}}
         sw=SITE/'sw.js'
         body=sw.read_text(encoding='utf8')
         digest=sha256((body+json.dumps(items)).encode()).hexdigest()[:16]
-        sw.write_text(body.replace('__REVISION__',digest).replace('/* SHELL */',json.dumps(list(items))),
+        sw.write_text(body.replace('__REVISION__',digest).replace('/* SHELL */ []',json.dumps(list(items))),
                       encoding='utf8',newline='\n')
     print('Built',SITE,'with',len(list(SITE.rglob('*'))),'entries')
 
