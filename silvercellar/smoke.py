@@ -151,8 +151,21 @@ def smoke(app,folder):
         w.queue.pump()
         w.show_jobs()
         capture("queue")
-        wait(lambda: w.queue.current is None)
+        # pump() starts the next queued item synchronously on completion.
+        # A slow CPU can take over 90 seconds to encode the entire batch.
+        # Apply the existing watchdog separately to each serial export.
+        result["export_wait_seconds"]={}
+        while w.queue.current is not None:
+            current=w.queue.current
+            kind=next(j["kind"] for j in db.jobs() if j["id"]==current)
+            started=time.monotonic()
+            try:
+                wait(lambda: w.queue.current!=current)
+            except RuntimeError as exc:
+                raise RuntimeError(f"Export {kind} stalled at {w.queue.percent:.1%}") from exc
+            result["export_wait_seconds"][kind]=round(time.monotonic()-started,3)
         jobs=db.jobs()
+        assert len(jobs)==5
         result["exports"]={j["kind"]:j["state"] if j["state"]=="done" else j["result"] for j in jobs}
         assert all(j["state"]=="done" and Path(j["result"]).stat().st_size>1000 for j in jobs)
         assert test.read_bytes()==DEMOS[0].read_bytes()
