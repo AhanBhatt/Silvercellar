@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// From the repo root with a built site on localhost, run node web/tests/phone-gallery.cjs.
+// Capture the real editor in a fresh browser context using only the bundled demo.
+const {chromium} = require('playwright-core');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const out = '.cache/phone-gallery';
+const site = 'http://127.0.0.1:7142/';
+
+async function main() {
+  fs.mkdirSync(out, {recursive:true});
+  const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'msedge'});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844},
+      deviceScaleFactor:2, isMobile:true, hasTouch:true});
+    const errors = [];
+    page.on('pageerror', e=>errors.push(e.message));
+    const ready = async () => {
+      await page.waitForFunction(()=>document.querySelector('#progress').hidden &&
+        !document.querySelector('#export').disabled);
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.waitForTimeout(350);
+    };
+    const shoot = async name => {
+      await ready();
+      assert.match(await page.innerText('#filename'),/Hansaplatz/);
+      await page.screenshot({path:path.join(out, name+'.png')});
+    };
+    await page.goto(site+'?nosw');
+    await ready();
+    assert.equal(await page.innerText('#stock strong'),'Equinox 640T');
+    await shoot('phone-equinox');
+    await page.tap('#stock');
+    assert.deepEqual(await page.locator('.filmCard .ribbon').evaluateAll(labels=>
+      labels.map(r=>r.parentElement.querySelector('strong').textContent)),
+      ['Equinox 640T','Arc 640T','Disposable']);
+    await shoot('phone-library');
+    await page.tap('#close');
+    await page.tap('#compare');
+    await shoot('compare-original');
+    await page.tap('#stockB');
+    await page.tap('button.stock[data-key="hp5"]');
+    await shoot('compare-film');
+    await page.tap('#stockB');
+    await page.tap('button.stock[data-key="arc"]');
+    await shoot('phone-split');
+    await page.tap('#compare');
+    await ready();
+    assert.equal(await page.innerText('#stock strong'),'Equinox 640T');
+    const dev = await page.context().newCDPSession(page);
+    const frames = [];
+    dev.on('Page.screencastFrame', ({sessionId,data,metadata})=>{
+      const file = frames.length+'.jpg';
+      frames.push([metadata.timestamp,file]);
+      fs.writeFileSync(path.join(out,file),Buffer.from(data,'base64'));
+      dev.send('Page.screencastFrameAck',{sessionId}).catch(()=>{});
+    });
+    const touch = (type,points=[])=>dev.send('Input.dispatchTouchEvent',{
+      type,touchPoints:points.map(([x,y],id)=>({x,y,id}))
+    });
+    await dev.send('Page.startScreencast',{format:'jpeg',quality:91,everyNthFrame:1});
+    await page.waitForTimeout(850);
+    await page.tap('#strata');
+    await page.waitForFunction(()=>Number(document.querySelector('#a .volume').style.opacity)>.98);
+    await ready();
+    await page.tap('#scientific');
+    await ready();
+    await touch('touchStart',[[104,231]]);
+    for(let i=1;i<=56;i++){
+      const t=(1-Math.cos(i*Math.PI/56))/2;
+      await touch('touchMove',[[104+180*t,231+105*t]]);
+      await page.waitForTimeout(20);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(700);
+    await page.selectOption('#mode','section');
+    await shoot('phone-section');
+    await page.waitForTimeout(1050);
+    await page.selectOption('#mode','light');
+    await ready();
+    await page.waitForTimeout(1000);
+    await shoot('phone-transport');
+    await page.selectOption('#mode','auto');
+    await page.tap('#fit');
+    await ready();
+    await dev.send('Page.stopScreencast');
+    assert.ok(frames.length>20);
+    fs.writeFileSync(path.join(out,'frames.json'),JSON.stringify(frames));
+    console.log(frames.length,'frames over',frames.at(-1)[0]-frames[0][0],'s');
+    assert.deepEqual(errors,[]);
+    console.log('Captured Equinox, library, original, Silver, Arc and cross-section in',out);
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

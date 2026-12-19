@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="64" viewBox="0 0 408 64" role="img" aria-labelledby="title">
+  <title id="title">Open Silvercellar in your browser</title>
+  <rect x=".75" y=".75" width="406.5" height="62.5" rx="10" fill="#ffb462" stroke="#cd8036" stroke-width="1.5"/>
+  <g fill="none" stroke="#201810" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M39 21H20v11h19v11H20" stroke-width="3.5"/>
+    <path d="M375 39l14-14m-14 0h14v14" stroke-width="2.3"/>
+    <path d="M56 15v34" opacity=".32"/>
+  </g>
+  <text x="211" y="38.5" fill="#201810" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" text-anchor="middle">Open Silvercellar in your browser</text>
+</svg>

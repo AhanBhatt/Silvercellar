@@ -6,7 +6,7 @@
 
 Choose **Browse 56 individual proofs** below the contact sheet or open [library.html](gallery/library.html) locally. Filter by maker, stock family or evidence, then choose two cards. The first selection stays active when changing filters. Use the two menus above the comparison to switch stock independently. Click a photograph for its 1280 px proof, or press Escape to return to the library. Each proof uses the same 35 mm gate, meter reading and seed. The printed speed is the catalog exposure index.
 
-The [Arc](gallery/arc-print.jpg), [Ember](gallery/ember-print.jpg) and [Disposable](gallery/disposable-print.jpg) prints use the same [Hansaplatz frame](gallery/night-source.jpg). The stock gallery script renders all three with the default settings and seed 212067. Look at the sky around the streetlamp and the light reflected on the paving. The original Windows 2.2.0 gallery contains 53 proofs and predates these additions.
+The [Arc](gallery/arc-print.jpg), [Equinox](gallery/ember-print.jpg) and [Disposable](gallery/disposable-print.jpg) prints use the same [Hansaplatz frame](gallery/night-source.jpg). The stock gallery script renders all three with the default settings and seed 212067. Look at the sky around the streetlamp and the light reflected on the paving. The original Windows 2.2.0 gallery contains 53 proofs and predates these additions.
 
 ## The photographs
 
@@ -31,6 +31,21 @@ The digital side is Silvercellar's decoded, display-encoded photograph. The deve
 - [Three exposures](gallery/motion.mp4) is a six-second development rendered through the [Motion dialog](gallery/motion.png). The input is a sequence of digital camera moves over Hamburg, Geranium and Lakeside. Each lasts two seconds. At frames 48 and 96, keyframes change film. The source and export use 1920 × 1080 at 24 fps. The [script](../scripts/motion_gallery.py) checks the two hard cuts and all 144 exported timestamps.
 - [Sixty proofs](gallery/roll.png) compares the first match, Portrait 400 and Night 640T. The roll contains two samples, three camera files and 15 reframed details made from the four digital images. The [review view](gallery/review.png) shows the lighting and exposure controls.
 - The [source curves](gallery/science.png) plot the [published chart readings](../validation/README.md). [Timing](gallery/timing.png) and [renderer comparison](gallery/comparison.png) use the committed JSON observations. The [film plate](gallery/process.png) uses a negative, a microscope region and a 2383 print of Hansaplatz. The [architecture](gallery/architecture.png) shows which stages stills and motion share.
+
+### Browser recordings
+
+The [desktop zoom](gallery/browser.mp4) and [phone microscope](gallery/phone-strata.mp4) show the browser editor developing the bundled Hansaplatz photograph with Equinox 640T. The phone view uses a 390 × 844 touch viewport in Edge. In scientific mode, the colors identify sensitivity records. The final light transport view shows estimated absorption through the coating. These are compositor recordings with the original frame timestamps and a short hold at the end. The MP4s preserve more detail than the looping GIFs.
+
+Serve the [browser build](BROWSER.md#reproduce) on port 7142. With Playwright Core, Edge and the Python environment installed, run these commands in a second terminal.
+
+```powershell
+node web/tests/tour.cjs
+.venv/Scripts/python.exe web/tests/tour.py
+node web/tests/phone-gallery.cjs
+.venv/Scripts/python.exe web/tests/tour.py --phone
+```
+
+The phone script also writes lossless screenshots under `.cache/phone-gallery`. Review the library, print, split, section and comparison captures before copying them to `docs/gallery`. The scripts use a fresh browser context and bundled photographs.
 
 ## Reproduction
 

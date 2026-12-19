@@ -32,7 +32,7 @@ The [viewer](../web/ui/print.js) compares the overview's film aperture to the re
 
 Fast gestures can briefly look soft while the next region develops, especially on the WebAssembly fallback. **1:1** still aligns the print to the source grid. **Original** has no simulated grain. Zoom cannot restore detail absent from the camera file.
 
-The [zoom test](../web/tests/zoom.cjs) uses a high-frequency stripe chart at 1.35× and 2.7× fit. It checks the actual canvas, 1:1 inspection, exact restoration of Fit and agreement between a regional render and the same area of a full print at matching pitch.
+The [zoom test](../web/tests/zoom.cjs) pinches to 1.35× and 2.7× fit on Equinox 640T and Portrait 400. Each film must paint its own 1:1 tile exactly in the sampled window, restore Fit exactly and agree with a crop of its full print at matching pitch. The stripe contrast check uses Portrait 400. Equinox’s 34 µm diffusion attenuates the 60 µm stripes.
 
 ## Compare on a phone
 
@@ -85,6 +85,12 @@ For a specific look, use **… → Match a reference**, choose a photograph and 
 
 The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 16-bit sRGB PNG or a linear 32-bit float TIFF or OpenEXR with sRGB primaries. These formats preserve more of the computed response. Input, including demosaiced RAW, has already passed through 8-bit sRGB. Extra output precision cannot recover clipped input highlights or missing color. A full-size float export needs considerably more working memory than a JPEG.
 
+## What leaves your device?
+
+Visiting the page requests app files, demo images and film tables from GitHub Pages. Silvercellar reads the file you choose into the browser. The app sends no photograph, filename or edit history to GitHub. The **Share photo** button opens the system share sheet. You choose whether to send a developed copy to another app. Your own photo library or download folder may have cloud sync enabled.
+
+A [browser test](../web/tests/local-files.cjs) loads the app in Edge with a fresh phone viewport, then imports a generated PNG and saves a developed print. It disconnects the browser, reloads, imports a second PNG and exports again. The test checks both saved files and rejects unexpected web requests during these steps. On [the deployed app](https://ahanbhatt.github.io/Silvercellar/) it observed only reads of static resources. It covers this workflow in a clean browser. It cannot check device backups, extensions or the behavior of apps chosen in the share sheet.
+
 ## Reopening work and working offline
 
 The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, active pane, choice of original or film for B, divider position, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
@@ -115,6 +121,8 @@ Use the [Windows app](guide.md) for the full precision of camera files, HDR work
 - The [calibration experiment](BROWSER_CALIBRATION.md) used synthetic scans. Its independent second scene tests whether the fitter can recover a known change. It supplies no real-film accuracy claim.
 
 ### Public deployment
+
+The [Equinox deployment](https://github.com/AhanBhatt/Silvercellar/actions/runs/50547717712) passed the [film picker](../web/tests/film-guide.cjs), [phone comparison](../web/tests/phone.cjs), [640T comparison](../web/tests/tungsten.cjs) and [export checks](../web/tests/export-switch.cjs) in Edge against GitHub Pages. The picker also passed in WebKit with the WebAssembly fallback. Existing recipes retain the `ember` key for Equinox.
 
 The [56-film build](https://github.com/AhanBhatt/Silvercellar/actions/runs/50544974696) at [1f51a53](https://github.com/AhanBhatt/Silvercellar/tree/1f51a53) passed the [film guide](../web/tests/film-guide.cjs), [same-dialog export](../web/tests/export-switch.cjs) and [phone comparison](../web/tests/phone.cjs) checks on GitHub Pages in Edge. After Ember gained ambient compensation, the [wedge test](../web/tests/tungsten.cjs) measured a mean blue minus red of +48.21 for Arc and −15.84 for Ember on WebGPU, +48.20 and −15.84 on WebAssembly (8-bit sRGB codes). The WebKit tests use simulated holds and sharing. Physical iPhone testing is still open.
 
@@ -253,6 +261,7 @@ node web/tests/calibrate.cjs
 node web/tests/calibrate.cjs --cpu
 node web/tests/invert.cjs --native
 node web/tests/invert.cjs --touch
+node web/tests/local-files.cjs
 node web/tests/library.cjs
 node web/tests/navigation.cjs
 node web/tests/record.cjs

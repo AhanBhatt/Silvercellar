@@ -1,43 +1,95 @@
-![Silvercellar · An offline film darkroom for Windows](docs/gallery/cover.jpg)
+[![Silvercellar · Film darkroom for the browser and Windows](docs/gallery/cover.jpg)](https://ahanbhatt.github.io/Silvercellar/)
 
-**Silvercellar is a local film darkroom.** Open a photograph, choose a film and follow a detail from the finished print down to an individual grain. The same exposure drives the print and the microscope.
+<p align="center">
+  <a href="https://ahanbhatt.github.io/Silvercellar/"><img src="docs/gallery/open-darkroom.svg" width="408" alt="Open Silvercellar in your browser"></a>
+</p>
 
-**[Develop a photo in your browser](https://ahanbhatt.github.io/Silvercellar/)** &nbsp; · &nbsp; [Download for Windows](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) &nbsp; · &nbsp; [Film library](docs/STOCKS.md) &nbsp; · &nbsp; [Darkroom guide](docs/guide.md) &nbsp; · &nbsp; [Measurements](docs/measurements.md)
+<p align="center">
+  <strong>Physics-based film simulation on your phone or computer. Your photos stay on your device.</strong><br>
+  <a href="docs/BROWSER.md">Browser guide</a> · <a href="https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0">Download for Windows</a> · <a href="docs/STOCKS.md">56 films</a> · <a href="#how-close-is-it-to-real-film">Measurements</a> · <a href="#why-i-built-silvercellar">Inspiration</a>
+</p>
 
-## From the street to the emulsion
+Start with the [street scene](https://ahanbhatt.github.io/Silvercellar/) or open your own photograph. Choose a film, compare the print with the original, then zoom in until you can turn the emulsion on its side and see the layers.
 
-Scroll into the lights above the street, or spread two fingers on a phone. Keep going until the image resolves into dye clouds. Drag to rotate the emulsion. Use the navigator to cross the street at the same magnification.
+**No account or installation required.** GitHub Pages delivers the app and film data. Silvercellar uses your device’s GPU through WebGPU, with a WebAssembly fallback. Your browser [develops the image locally](docs/BROWSER.md#what-leaves-your-device) without uploading it. You decide where to save or share an export. [Download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
 
-[![An actual browser session zooming into Hansaplatz, rotating the emulsion and comparing two cross-sections](docs/gallery/browser.gif)](docs/gallery/browser.mp4)
+## In your pocket
 
-[Watch the recording](docs/gallery/browser.mp4) &nbsp; · &nbsp; [See the phone layout](docs/BROWSER.md) &nbsp; · &nbsp; [Explore four corners](docs/BROWSER.md#four-corners-of-one-exposure) &nbsp; · &nbsp; [Inspect the tests](docs/BROWSER.md#evidence)
+<p align="center">
+  <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Phone library with Equinox, Arc and Disposable pinned first"></a>
+  <a href="docs/gallery/phone-split.png"><img width="248" src="docs/gallery/phone-split.png" alt="The same streetlamp on Equinox at left and Arc at right"></a>
+  <a href="docs/gallery/phone-strata.mp4"><img width="248" src="docs/gallery/phone-strata.gif" alt="Rotating the same photograph to see the emulsion in cross-section on a phone"></a>
+</p>
 
-The **browser preview** runs on your own device with WebGPU or a WebAssembly fallback. Photographs stay local. Choose **Save frame with original** before closing a tab to keep your edits. Strata needs WebGL 2. Physical phone performance remains unverified.
+Touch and hold a film for a shooting tip. In **Compare**, B starts with the original. Tap its name to try another stock. Drag the divider across the streetlamp, then pinch into the light to inspect the grain.
 
-On a phone, tap **[Compare](docs/BROWSER.md#compare-on-a-phone)** and drag the line to reveal the original. Tap **Original** beside B to try a second film. Touch and hold any film in the library for a shooting tip. Tap the **ⓘ** next to the active film to read its guide.
+[Phone editor](docs/gallery/phone-equinox.png) · [Cross-section](docs/gallery/phone-section.png) · [Watch the mobile microscope](docs/gallery/phone-strata.mp4) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
 
-You can [invert a negative](docs/BROWSER.md#darkroom-tools), choose a lens and [calibrate a look against two film scans](docs/BROWSER_CALIBRATION.md). The browser accepts 8-bit sRGB at the film engine, even for RAW. Save the computed result as a 16-bit PNG, float TIFF or OpenEXR for further editing. Use Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations.
+These are real browser captures in Edge’s phone layout with touch emulation. Performance on physical phones still needs testing.
+
+<a id="from-the-street-to-the-emulsion"></a>
+<a id="inside-the-darkroom"></a>
+
+## How light becomes a print
+
+**Two identical gray pixels can develop differently.** A color filter that remaps RGB values alone would treat them alike. Silvercellar also models the light that reaches each pixel from its neighbors. Light spreads in the coating, reflects back through the base and exposes nearby grains. The bright edge of a lamp can leave a halo in a shadow. The same shadow farther from the lamp stays dark.
+
+[![The same lamp with backing return disabled and at twice its normal setting](docs/gallery/halation.jpg)](docs/gallery/halation.jpg)
+
+Try this in the [browser](https://ahanbhatt.github.io/Silvercellar/). Choose **Night 640T** on the street scene and move **Halation** from 0 to 2. Watch the wall beside the lamp. For the pair above, only the amount of returning light changed.
+
+[![One exposure shown as incoming light, negative transmission, a microscopic sample of dye clouds and a cinema print](docs/gallery/process.png)](docs/ENGINE.md)
+
+The [film engine](docs/ENGINE.md) uses linear RGB and the film’s spectral response to estimate how much light reaches each layer. It simulates development, builds optical density from silver or dye, then samples the negative for scanning or printing. A saved grain seed keeps the same sites in place as you move between the print and **Strata**, the 3D microscope.
+
+[![Silvercellar in a desktop browser, zooming through the print, rotating the emulsion and comparing two sections](docs/gallery/browser.gif)](docs/gallery/browser.mp4)
+
+[Watch the full recording](docs/gallery/browser.mp4) · [Inspect the grain](docs/gallery/grain.jpg) · [Explore four corners](docs/BROWSER.md#four-corners-of-one-exposure) · [Read the physical model](docs/EMULSION.md)
+
+<a id="what-the-measurements-show"></a>
+
+## How close is it to real film?
+
+[![Kodak VISION3 500T green record, showing the manufacturer's chart readings alongside the simulation for density, contrast transfer and grain](docs/gallery/strata-response.png)](docs/STRATA_SCIENCE.md#agreement-with-published-charts)
+
+**The model follows Kodak’s published curves closely.** For VISION3 500T, the average difference in negative density was **0.0115 D** across the color records. The model’s contrast transfer, a measure of how much fine detail survives, differed by **1.33 percentage points** on average. Those checks use points between the ones used for fitting on the same [published charts](docs/STRATA_SCIENCE.md#agreement-with-published-charts).
+
+**Real scans are a harder test.** On three scenes from one roll of Kodak Gold 200, the browser’s stock profile averaged **13.73 ΔE00** in color difference. Applying a recipe learned from a different scene brought that to **11.98**, close to **12.06** with exposure adjustment alone. Lower is closer. Visible differences remain, and the scanner, inversion and framing all matter. [See the six comparisons](docs/REAL_FILM.md#results).
+
+**Two slide films came out finer than expected.** Through a simulated 48 µm aperture, the Velvia 100 and Ektachrome E100 profiles measured 6.66 and 6.92 on the RMS granularity scale. Both manufacturers report 8. The [test](docs/STRATA_SCIENCE.md#two-held-out-granularity-measurements) approximates the measuring instrument. Individual grain shapes and depths are estimates.
+
+The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Equinox, Arc and Disposable are creative films. The measurements above apply to the named stocks.
+
+[Source readings](docs/measurements.md) · [Real film and other renderers](docs/comparison.md) · [Blind comparison](docs/comparison.md#reproduction) · [Latency and memory](docs/performance.md)
 
 ## Choosing a film
 
-New photographs start on **Portrait 400**. Its restrained contrast gives you room to adjust faces and backlit scenes. The four recommended films come first. Open the **ⓘ** on a desktop film card for advice on when to use it.
+**[Equinox 640T](docs/gallery/proofs/55-ember.jpg)** opens on new photographs. Window light gives it quieter whites and cooler shadows. A small lamp in a dark room brings out copper tones. Earlier Ember recipes open as Equinox. **Arc 640T** takes the same light toward cobalt and cyan. **Disposable** pairs soft edges with visible grain and olive shadows.
 
-**[Disposable](docs/STOCKS.md#disposable)** pairs soft edges and visible grain with cool daylight and olive shadows. On a night out, use flash with your subjects close to the camera. Here are two prints made with the same settings.
+### Two films after dark
+
+Both prints use the same [Hansaplatz photograph](docs/gallery/night-source.jpg) and meter reading. Look at the paving below the streetlamp.
+
+| Equinox 640T | Arc 640T |
+| --- | --- |
+| [![Copper street light and illuminated windows on Equinox](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) | [![Blue shadows and cyan spill around shop windows on Arc](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) |
+| Try a single lamp or a portrait beside a window. | Try neon, screens and fluorescent strips. |
+
+### Disposable, day and night
+
+The same settings in two kinds of light. For a close portrait after dark, use flash when taking the picture.
 
 | [Hamburg harbor](docs/gallery/harbor-source.jpg) | [Hansaplatz](docs/gallery/night-source.jpg) |
 | --- | --- |
-| [![Cool, soft sky and warm brick reflected in the harbor](docs/gallery/proofs/56-disposable.jpg)](docs/gallery/proofs/56-disposable.jpg) | [![Streetlights over the olive shadows of the square at night](docs/gallery/disposable-print.jpg)](docs/gallery/disposable-print.jpg) |
+| [![Cool sky and brick reflected in the harbor](docs/gallery/proofs/56-disposable.jpg)](docs/gallery/proofs/56-disposable.jpg) | [![Streetlights over the olive shadows of the square at night](docs/gallery/disposable-print.jpg)](docs/gallery/disposable-print.jpg) |
 
-## Two films after dark
+[All 56 films at one exposure](docs/gallery/sheet.jpg) · [How the three recommended films work](docs/STOCKS.md#recommended-films)
 
-Open the film picker in the [browser darkroom](https://ahanbhatt.github.io/Silvercellar/) and search for **640T**. Compare the light around the streetlamp in these two prints of [Hansaplatz](docs/gallery/night-source.jpg). Both use the same meter reading.
+## Browser or Windows?
 
-| Arc 640T | Ember 640T |
-| --- | --- |
-| [![Cool blue shadows and cyan spill around shop windows](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) | [![Amber paving and a red halo around the streetlamp](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) |
-| Try it with neon, screens and fluorescent strips. | Try it with a face lit by a lamp or a single window. |
+The [browser preview](docs/BROWSER.md) works on a phone, tablet or desktop. You can [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) or export a 16-bit PNG, float TIFF or OpenEXR. The browser film engine receives 8-bit sRGB, including for RAW inputs. Strata needs WebGL 2. Choose **Save frame with original** to keep the photo and edits together, or **Save recipe** to share just the look.
 
-[Ember](docs/STOCKS.md#arc-and-ember-640t) keeps the warm glow of a small light in a dark room. In brighter surroundings it softens the grain and keeps whites closer to neutral. The new library and film guides are in the browser and current Windows source. The 2.2.0 downloads predate these changes.
+Choose Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations. The browser and current Windows source include the new films and guides. The [2.2.0 Windows release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) has the earlier 53-film library.
 
 ## First exposure on Windows
 
@@ -51,7 +103,7 @@ Run **Silvercellar-2.2.0-Setup-x64.exe** or extract the entire portable ZIP and 
 
 [Watch the full-size recording](docs/gallery/develop.mp4) &nbsp; · &nbsp; [Keyboard shortcuts](docs/guide.md#keyboard-shortcuts) &nbsp; · &nbsp; [Moving from version 1](docs/UPDATES.md#catalog-and-recovery)
 
-## Strata  /  Inside a photograph
+## Strata on Windows
 
 Scroll into the developed print or press **M** to recall the microscope. Start with a bright window in Hansaplatz. Zoom until the window disappears and you can pick out a single dye cloud. Click it to read its depth, exposure and contribution to the pixel. Switch back to **Photo**. A ring marks the same spot on the print. Choose **1:1** to see each export pixel on a single display pixel.
 
@@ -73,13 +125,11 @@ The microscope and the exported photograph use the same seeded positions and dev
 
 An independent calculation reconstructed 576 pixels from site records and film response tables. Its largest difference from the exported float TIFFs was below 3.23 × 10⁻⁷ in linear RGB. A [second test](docs/EMULSION.md) compared 49 windows with seven full TIFF exports, including the edges of the frame. The largest channel difference was below 1.20 × 10⁻⁷. These checks test agreement within the software. Physical agreement depends on the stock, process and measurements available. Depth, shape and coating thickness are estimates.
 
-![Kodak 5219 green-channel chart readings and simulated response](docs/gallery/strata-response.png)
-
 [Six films under different apertures](docs/APERTURE_STUDY.md) · [Model and sources](docs/EMULSION.md) · [Chart residuals and open questions](docs/STRATA_SCIENCE.md) · [Windows frame times](docs/STRATA_QA.md) · [Raw observations](validation/strata.json)
 
 </details>
 
-## Printing notes
+## Prints from the darkroom
 
 In the Hamburg photograph, look at the fading light on the windows. In Hansaplatz, follow the light from the lamp across the stonework. Each pair starts with the same decoded pixels. The links below open the full-size JPEG proofs.
 
@@ -105,18 +155,7 @@ Download **Silvercellar-2.2.0-Gallery.zip** from the [release](https://github.co
 
 </details>
 
-<details>
-<summary><strong>Inspect grain, halation and the Helios lens model</strong></summary>
-
-![Red-layer transmission, with and without grain](docs/gallery/grain.jpg)
-
-![Night 640T with the backing reflection turned off and then doubled](docs/gallery/halation.jpg)
-
-![Portrait 400 with and without estimated Helios optics](docs/gallery/lens.jpg)
-
-[Optics, chemistry and scanning](docs/PROCESS.md)
-
-</details>
+[Inspect the Helios lens](docs/gallery/lens.jpg) · [Optics, chemistry and scanning](docs/PROCESS.md)
 
 ## Carry a look across a roll
 
@@ -136,14 +175,6 @@ Watch the light change as the sequence moves from the harbor to a geranium, then
 
 [View the six-second export](docs/gallery/motion.mp4) · [How it was made](docs/gallery.md#experiments-and-recordings) · [Video test results](docs/MOTION.md)
 
-## Inside the darkroom
-
-Light that spreads across the emulsion changes the exposure of nearby grains. Printing through a developed negative changes how those grain clouds appear. Silvercellar keeps exposure, development and printing separate so you can inspect each step and change the size of the film gate without losing the physical scale of the grain.
-
-![Hansaplatz as incident light, a negative, a microscopic red-layer sample and a cinema print](docs/gallery/process.png)
-
-The engine works in extended linear RGB. It estimates layer exposures from spectral data, models scatter and inhibitor diffusion, develops a seeded grain field, then averages density over the pixel aperture before converting to transmission. The [rendering model](docs/ENGINE.md) describes the calibrated stages. The [process guide](docs/PROCESS.md) explains where lens, chemistry and scanner controls rely on estimates.
-
 <details>
 <summary><strong>From the desktop and OpenFX host to the renderer</strong></summary>
 
@@ -152,14 +183,6 @@ The engine works in extended linear RGB. It estimates layer exposures from spect
 CUDA, OpenCL and CPU paths share the film model. Local processing needs no service or sign-in. [Update checks](docs/UPDATES.md) are optional and disabled by default.
 
 </details>
-
-## What the measurements show
-
-![Digitized density, MTF and RMS granularity readings for Kodak VISION3 500T](docs/gallery/science.png)
-
-On four calibration stocks, the largest channel mean absolute error against held-out density readings was **0.0194 D**. The readings came from the same published charts used for fitting. In a separate test of real Gold 200 scans, mean color differences ranged from **10.39 to 14.65 ΔE00**. Scene alignment, exposure and inversion all affected the results. Matching a chart is a much narrower test than matching a photograph.
-
-[Source readings and residuals](docs/measurements.md) &nbsp; · &nbsp; [Transferring a match between photographs](docs/REAL_FILM.md) &nbsp; · &nbsp; [Real film and competing renderers](docs/comparison.md) &nbsp; · &nbsp; [Latency and memory](docs/performance.md) &nbsp; · &nbsp; [Blind comparison](docs/comparison.md#reproduction)
 
 ## Working with Silvercellar
 
@@ -172,8 +195,16 @@ On four calibration stocks, the largest channel mean absolute error against held
 | Other editors | [Lightroom Classic, Photoshop and Capture One](docs/EDITORS.md) · [Host verification limits](docs/QA.md) |
 | Development | [Build from source](docs/BUILD.md) · [OpenCL](docs/OPENCL.md) · [Research notebook](docs/RESEARCH.md) · [Change history](docs/CHANGELOG.md) |
 
+## Why I built Silvercellar
+
+My two biggest inspirations were [spektrafilm](https://github.com/andreavolpato/spektrafilm) and [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803). Thank you to Andrea Volpato and the spektrafilm contributors for sharing their research and code, and to Aanalog for making the grain itself part of the experience.
+
+AaronFilm’s Grain Microscope made me want to look inside every photograph. I found AaronFilm hard to use when I wanted to compare several ideas quickly. Waiting for each frame to develop broke my rhythm. I wanted to open a picture I already had, switch films, and keep looking at exactly the same patch of light.
+
+I learned from the way spektrafilm models light and film. I also wanted tools I missed in that workflow, so I built a darkroom I could open on my phone, reference matching with editable recipes, comparisons across a roll, and a microscope that follows the print down to a single simulated grain.
+
 ## Credits
 
-Silvercellar is an independent project released under [GPLv3](LICENSE). [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) inspired the drop-in workflow. Andrea Volpato’s [spektrafilm](https://github.com/andreavolpato/spektrafilm) and Jan Lohse’s [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut) provide foundations for the library. [Adapted data](silvercellar/data/profiles/CHANGELOG.txt) carries its own attribution and [CC BY-SA terms](silvercellar/data/licenses/SPEKTRAFILM_LICENSE.txt).
+Silvercellar is an independent project released under [GPLv3](LICENSE). The film library draws on [spektrafilm](https://github.com/andreavolpato/spektrafilm) and Jan Lohse’s [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut). [Adapted data](silvercellar/data/profiles/CHANGELOG.txt) carries its own attribution and [CC BY-SA terms](silvercellar/data/licenses/SPEKTRAFILM_LICENSE.txt).
 
 [Photographic credits](docs/gallery.md) · [Lucide icons](silvercellar/data/licenses/Lucide.txt) · [Third-party software](silvercellar/data/licenses/ThirdParty.txt) · [Licenses](silvercellar/data/licenses)
