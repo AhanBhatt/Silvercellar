@@ -52,10 +52,13 @@ def census(stock, ev, backend):
                            seed=4812), meter_ev=0., backend=backend)
     x, y = field.width/2, field.height/2
     rows = field.tile(x-190, y-190, x+190, y+190)
-    layers = []
+    layers, rays = [], []
     for c in range(field.layers):
         layer = rows[rows["layer"] == c]
         active = layer["state"] != 0
+        for mask in (active, ~active):
+            sub = layer[mask]
+            rays.append(sub[np.linspace(0, len(sub)-1, 48//field.layers, dtype=int)])
         depth = layer["z"] - (field.layers - 1 - c) * emulsion.LAYER_UM
         if (depth < 0).any() or (depth >= emulsion.LAYER_UM).any():
             raise ValueError("Site center escaped the physical layer")
@@ -75,11 +78,12 @@ def census(stock, ev, backend):
                            active_diameter_um=quantiles(2*layer["rx"][active]),
                            precursor_diameter_um=quantiles(2*layer["rx"][~active]),
                            precursor_thickness_um=quantiles(2*layer["rz"][~active]),
+                           orientation_resultant=abs(np.exp(2j*layer["angle"].astype(float)).mean()),
                            support_radius_um=quantiles(layer["radius"]),
                            delta_D=quantiles(layer["delta"]),
                            depth_bins=thirds))
     return dict(stock=STOCKS[stock], stops=ev, cell_um=field.cell, layers=layers,
-                z_integral=integrate_z(rows[:96]))
+                z_integral=integrate_z(np.concatenate(rays)))
 
 
 def weights(centers, radii, edges):
@@ -112,6 +116,10 @@ def reconstruct(field, region, base):
     # allows a site straddling a sharp edge to keep its original amplitude.
     ix = np.floor(sites["x"] / np.float32(field.pitch)).astype(int)
     iy = np.floor(sites["y"] / np.float32(field.pitch)).astype(int)
+    # Extend the nearest exposure at the film boundary, including any sites
+    # centered just outside the frame whose support intersects the aperture.
+    ix = np.clip(ix, 0, round(field.width/field.pitch)-1)
+    iy = np.clip(iy, 0, round(field.height/field.pitch)-1)
     x0, y0 = ix.min(), iy.min()
     sw, sh = int(np.ptp(ix))+1, int(np.ptp(iy))+1
     src, _ = field.region(((x0 + .5*sw) * field.pitch/field.width,
@@ -274,6 +282,45 @@ def holdouts():
     return readings
 
 
+def neutral_scan(field, smooth, projected):
+    """Independent float64 scan for the three fixed export recipes below."""
+    projected = projected.astype(float)
+    profile = engine._profile(field.stock.profile)
+    if field.stock.mono:
+        status = projected + profile["status"][0]
+    else:
+        residual = projected - smooth
+        common = residual @ [.28, .58, .14]
+        scan = smooth + common[..., None] + (residual - common[..., None]) * [.4, .4, .21]
+        # Trilinear Status M / paper interpolation in density space.
+        cube = profile["paper" if field.settings.paper else "status"].reshape(53, 53, 53, 3)
+        coord = np.clip((scan+.15)*20, 0., 51.99999)
+        index = coord.astype(int)
+        frac = coord-index
+        status = np.zeros_like(smooth, dtype=float)
+        for corner in np.ndindex(2, 2, 2):
+            weight = np.prod(np.where(corner, frac, 1-frac), axis=-1)
+            status += weight[..., None]*cube[tuple(np.moveaxis(index+corner, -1, 0))]
+        if field.settings.paper:
+            # This fixture's 25 µm pitch is beyond the enlarger blur cutoff.
+            return status
+    linear = .215 * 10.**(profile["gamma"]*(status-profile["mid"]))
+    return .0011 + linear/(1 + .925*linear)
+
+
+def from_sites(field, pixels, x, y, n=8):
+    """Predict a saved TIFF crop using sites, pre-grain density and scan tables."""
+    h, w = pixels.shape[:2]
+    window = ((x+n/2)/w, (y+n/2)/h, n, n, field.pitch)
+    smooth, _ = field.region(window, _probe=2)
+    (predicted, _), count = reconstruct(field, window, smooth)
+    crop = pixels[y:y+n, x:x+n]
+    error = np.abs(neutral_scan(field, smooth, predicted)-crop)
+    control = np.abs(neutral_scan(field, smooth, smooth[..., :field.layers])-crop)
+    return dict(x=x, y=y, pixels=n*n, sites=count, mae=error.mean(), max_abs=error.max(),
+                without_sites_mae=control.mean())
+
+
 def exports():
     """Exercise the actual offline export queue worker, including disk I/O."""
     from silvercellar import imaging, workers
@@ -299,16 +346,22 @@ def exports():
             h, w, _ = image.shape
             if pixels.shape != image.shape or pixels.dtype != np.float32:
                 raise ValueError("Unexpected export format")
-            patches = []
+            patches, rays = [], []
             size = 64
             for x, y in ((0, 0), (w//2-size//2, h//2-size//2), (w-size, h-size)):
                 region = ((x+size/2)/w, (y+size/2)/h, size, size, field.pitch)
                 sampled = field.region(region)
                 err = np.abs(sampled - pixels[y:y+size, x:x+size])
                 patches.append(dict(x=x, y=y, pixels=size*size, mae=err.mean(), max_abs=err.max()))
+            for x, y in ((0, 0), (w//2, h//2), (w-1, h-1)):
+                ray = field.ray((x+.5)*field.pitch, (y+.5)*field.pitch)
+                rays.append(dict(x=x, y=y, density=ray["density"], transmission=ray["transmission"],
+                                 max_abs=np.abs(ray["positive"]-pixels[y, x]).max()))
             results.append(dict(source=source.name, stock=STOCKS[settings.stock], gate=settings.format,
                                 source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-                                size=[w, h], pitch_um=field.pitch, patches=patches))
+                                size=[w, h], pitch_um=field.pitch, patches=patches, rays=rays,
+                                from_sites=[from_sites(field, pixels, x, y)
+                                            for x, y in ((0, 0), (w//2-4, h//2-4), (w-8, h-8))]))
     return results
 
 
@@ -330,6 +383,8 @@ def run(backend):
         census=[census(i, ev, backend) for i in (2, 3, 5, 17) for ev in (-3, 0, 3)],
         projection=[projection(i, p, backend, edge=edge)
                     for i in (2, 3, 5, 17) for p in (.15, 2., 10.) for edge in (False, True)],
+        profiles=[projection(i, 2., backend, edge=True, center=(x, .5))
+                  for i in (2, 3, 4, 5, 17) for x in (.1, .38, .65, .85)],
         gates=[projection(2, .5, backend, fmt=g, center=(.922, .835)) for g in GATES],
         spectrum=[power_test(i, backend) for i in (2, 3, 5)],
         chart=holdouts(), fuji_proxy=[fuji_proxy(i) for i in (14, 15)], exports=exports())
