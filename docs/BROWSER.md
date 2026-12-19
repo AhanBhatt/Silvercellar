@@ -16,7 +16,7 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 2. Use the mouse wheel or spread two fingers over the detail you want. Silvercellar [develops the area under your fingers](#zooming-into-the-print) at progressively finer scales. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
-5. **Compare** keeps both views at the same position and scale. Tap **A** or **B** to edit that film. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
+5. **Split** and **Compare** keep both views at the same position and scale. Tap **A** or **B** to edit that film. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
 
 The emulsion covers the whole photograph. Site addresses come from the frame seed, film dimensions, layer and cell coordinates. The app requests only the sites around the camera. It reuses the same exposure and density calculation for the 3D view and the print. An optical view depicts the simulated objects. The scan includes aperture, printing and scanner effects. Morphology and depth remain estimated. See [Strata science](STRATA_SCIENCE.md) and [the aperture study](APERTURE_STUDY.md).
 
@@ -34,9 +34,15 @@ Fast gestures can briefly look soft while the next region develops, especially o
 
 The [zoom test](../web/tests/zoom.cjs) pinches to 1.35× and 2.7× fit on Aura 640T and Portrait 400. Each film must paint its own 1:1 tile exactly in the sampled window, restore Fit exactly and agree with a crop of its full print at matching pitch. The stripe contrast check uses Portrait 400. Aura’s 34 µm diffusion attenuates the 60 µm stripes.
 
-## Compare on a phone
+<a id="compare-on-a-phone"></a>
 
-Tap **Compare**. A shows your print on the left and B shows the original on the right. Drag the vertical line across the photograph to uncover either side. With a keyboard, focus the divider and use the arrow keys, Home or End. Wider desktop layouts keep two panes.
+## Comparing photos on a phone or computer
+
+The same button changes its label after each press. You can also press **C** to cycle through the three views.
+
+1. **Split** puts your print on the left (A) and the original on the right (B). Drag the divider across the photograph. Double-click the handle to center it, or focus it and use the arrow keys, Home or End.
+2. **Compare** shows both photos side by side. Choose **Fit** to see the full frames if you’ve zoomed in.
+3. **Default view** returns to your developed photo on A. The app remembers B and the divider position for the next split.
 
 | Start with the original | Tap **Original** beside B and choose Silver 400 |
 | --- | --- |
@@ -45,6 +51,8 @@ Tap **Compare**. A shows your print on the left and B shows the original on the 
 Tap either film name to change just that film. To bring back the source, tap B’s film name and choose **Original photo**. The original stays photographic as you zoom. Choose a film on both sides to compare the grains. The two captures above use the bundled [Hansaplatz](gallery.md) photograph in Edge touch emulation.
 
 Swipe vertically over the fitted picture or the controls to scroll the whole page. Pinch to zoom. Once zoomed in, drag the image to navigate, or use **Fit** to resume page scrolling over the print.
+
+To remove a photo, touch and hold its thumbnail in the filmstrip, right-click it, or focus it and press **Shift+F10**. Choose **Delete photo** to discard that frame and its edits. The original file and other versions stay intact.
 
 ## Picking a film
 
@@ -59,7 +67,7 @@ The **Export** panel can stay open. Changing the format or switching between pri
 
 Tap the film name and search for **640T**. Try **Arc 640T** for cobalt shadows and a cyan halo. **Aura 640T** keeps blue light from screens alongside warm highlights, and gives a single lamp in a dark room a copper glow. The scan reads the whole frame, so zooming into a lamp leaves the surrounding color balance intact. Frames and recipes saved as Equinox or Ember open as Aura.
 
-Tap **Compare**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos. Aura keeps the original framing. A portrait from a 4:3 camera will include more at the sides than a 3:2 print of the same height.
+Tap **Split**, choose **Original** beside B and select the second film. Drag the divider across a bright edge to compare the halos. Aura keeps the original framing. A portrait from a 4:3 camera will include more at the sides than a 3:2 print of the same height.
 
 Choosing either film on A immediately after an automatic Lamplight print starts with clean development controls. If you adjusted the print first, the film change keeps those edits. For a bright night-mode capture, try reducing exposure while watching the darkest part of the frame. [How the two films work](STOCKS.md#arc-and-aura-640t)
 
@@ -96,7 +104,7 @@ A [browser test](../web/tests/local-files.cjs) loads the app in Edge with a fres
 
 ## Reopening work and working offline
 
-The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, active pane, choice of original or film for B, divider position, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
+The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, comparison layout, active pane, choice of original or film for B, divider position, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
 
 The first online visit loads the app, both demos and their film tables. Further films load on demand. Allow the first visit to complete, then use **… → Offline library** to fetch all films. Private browsing, storage limits, cleared site data or browser eviction can remove these files. Reopen online to refresh them. Save edits before closing old tabs to receive an updated app. A shared device can retain the downloaded library. The app cache excludes imported image data, projects and exports.
 
@@ -236,6 +244,8 @@ node web/engine/tests/validate.cjs --cpu
 node web/tests/app.cjs
 node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
+node web/tests/compare.cjs
+node web/tests/remove-frame.cjs
 node web/tests/phone.cjs
 node web/tests/phone.cjs --cpu
 node web/tests/zoom.cjs

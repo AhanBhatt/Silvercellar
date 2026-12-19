@@ -34,7 +34,9 @@ The digital side is Silvercellar's decoded, display-encoded photograph. The deve
 
 ### Browser recordings
 
-The [desktop zoom](gallery/browser.mp4) and [phone microscope](gallery/phone-strata.mp4) show the browser editor developing the bundled Hansaplatz photograph with Aura 640T. The phone view uses a 390 × 844 touch viewport in Edge. In scientific mode, the colors identify sensitivity records. The final light transport view shows estimated absorption through the coating. These are compositor recordings with the original frame timestamps and a short hold at the end. The MP4s preserve more detail than the looping GIFs.
+The [square zoom](gallery/grain-zoom.gif) follows the illuminated sign in the bundled Hansaplatz photograph into the dye clouds of Aura 640T. The browser renderer develops each progressively smaller area and Strata draws the individual sites. To reproduce it, run `node scripts/grain_zoom.cjs` with the local site running and `playwright-core` and `gifenc@1.0.3` available to Node.
+
+The [desktop zoom](gallery/browser.mp4) and [phone microscope](gallery/phone-strata.gif) show the same scene in the editor. The phone view uses a 390 × 844 touch viewport in Edge. In scientific mode, the colors identify sensitivity records. The final light transport view shows estimated absorption through the coating. These are compositor recordings with the original frame timestamps and a short hold at the end.
 
 Serve the [browser build](BROWSER.md#reproduce) on port 7142. With Playwright Core, Edge and the Python environment installed, run these commands in a second terminal.
 

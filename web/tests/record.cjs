@@ -23,7 +23,7 @@ async function inspectStill(page,png){
       const p=pane.getBoundingClientRect();
       const wipe=document.getElementById('divider').offsetWidth>0;
       let cx=(p.x+p.width/2-stage.x)/stage.width,cy=(p.y+p.height/2-stage.y)/stage.height;
-      // In the phone wipe the middle of a pane can fall entirely between
+      // In Split the middle of a pane can fall entirely between
       // grains. Pick a textured patch from the expected screenshot alone.
       if(wipe){
         const expected=images[1],{width,height}=expected.canvas;
@@ -129,6 +129,8 @@ async function playback(page,bytes,mime){
     await page.locator('#compare').click();
     await page.waitForFunction(()=>document.querySelector('#progress').hidden&&!document.querySelector('#b').hidden);
     await still('original-pair');
+    await page.click('#compare');
+    await still('side-by-side');
     await page.click('#stockB');await page.locator('#content button.stock[data-key=hp5]').click();
     await page.waitForFunction(()=>document.querySelector('#progress').hidden);
     await menu('Record view');

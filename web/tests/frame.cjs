@@ -47,8 +47,8 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   assert.ok(bytes.subarray(-source.length).equals(source));
   const json=JSON.parse(bytes.subarray(16,bytes.length-source.length));
   assert.equal(json.masks.length,1);assert.equal(json.a.settings.seed,json.b.settings.seed);
-  assert.equal(json.pair,true);assert.equal(json.active,1);
-  await page.click('#close');await page.click('#compare');await idle();
+  assert.equal(json.pair,true);assert.equal(json.layout,'split');assert.equal(json.active,1);
+  await page.click('#close');await page.click('#compare');await page.click('#compare');await idle();
   await (await download(()=>menu('Save frame with original'))).saveAs(solo);
   await page.reload();await idle();await page.setInputFiles('#file',name);
   const second=await check();
@@ -72,7 +72,7 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   assert.equal(await page.isVisible('#sides'),false);
   assert.equal(Number(await page.inputValue('#track-exposure')),.35);
   // A project written before the new field must still restore both recipes.
-  const legacy={...json};delete legacy.active;delete legacy.bOriginal;delete legacy.split;
+  const legacy={...json};delete legacy.active;delete legacy.bOriginal;delete legacy.split;delete legacy.layout;
   const header=Buffer.from(JSON.stringify(legacy)),prefix=Buffer.from(bytes.subarray(0,16));
   prefix.writeUInt32BE(header.length,12);
   await page.setInputFiles('#file',{name:'legacy.silverframe',mimeType:'application/octet-stream',

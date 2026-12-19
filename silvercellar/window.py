@@ -104,20 +104,19 @@ class Window(QMainWindow):
         bar.setObjectName("bar")
         bar.setFixedHeight(48)
         tools=box(bar,margin=(14,0,10,0),gap=4)
-        self.negative=button("Negative","film",self.compare,"Show the developed negative  ·  N",toggle=True)
-        self.split=button("Split","columns-2",self.compare,"Drag the divider  ·  B",toggle=True)
+        self.negative=button("Negative","film",self.update_view,"Show the developed negative  ·  N",toggle=True)
+        self.split=button("Split","columns-2",self.cycle_comparison,"Split with a draggable divider  ·  B",toggle=True)
         self.scope=button("Microscope","microscope",self.scope_mode,
                           "Open Strata  ·  M   or   zoom into the developed photograph",toggle=True)
         self.suggest=button("Suggest",action=lambda:self.advise("suggest"),tip="Five developments for this frame")
         self.strata=None
         self.modes=Segments(["Photo","Grains","Cross-section","Light transport"])
         self.modes.selected.connect(lambda i:self.strata.set_mode(i))
-        self.dual=button("Compare","columns-2",lambda:self.strata.compare(self.dual.isChecked()),
-                         "Compare two developments at the same film coordinates",toggle=True)
+        self.dual=button("Split","columns-2",self.cycle_comparison,"Split with a draggable divider  ·  B",toggle=True)
         self.hint=label("","dim")
         self.previous_sheet=button("‹", action=lambda:self.sheet_page(-1),tip="Previous six stocks")
         self.next_sheet=button("›", action=lambda:self.sheet_page(1),tip="Next six stocks")
-        self.grid=button("","grid-3x3",self.compare,"Preview the output crop  ·  G",toggle=True)
+        self.grid=button("","grid-3x3",self.update_view,"Preview the output crop  ·  G",toggle=True)
         self.fit=button("Fit",action=self.fit_view,tip="Fit photograph  ·  0")
         self.minus=button("","minus",lambda:self.magnify(1/1.4),"Zoom out")
         self.plus=button("","plus",lambda:self.magnify(1.4),"Zoom in")
@@ -276,16 +275,15 @@ class Window(QMainWindow):
         self.count.setText(f"{self.roll.currentRow()+1}   /   {self.roll.count()}")
         self.viewer.clear()
         self.grid.setChecked(self.settings.format=="6x6")
-        self.viewer.original_held=False
+        self.viewer.reveal(False)
         self.negative.setChecked(False)
-        self.compare()
+        self.update_view()
         self.switch(0 if rebuild or self.mode==3 else self.mode)
 
     def choose_from_table(self,key,original):
         self.select(key,True)
         if original:
-            self.split.setChecked(True)
-            self.compare()
+            self.set_comparison("split",self.viewer)
 
     def roll_changed(self,item,_):
         if item:
@@ -430,6 +428,9 @@ class Window(QMainWindow):
 
     def switch(self,mode,*,through=False):
         self.viewer.cancel_zoom()
+        # Space may be released in another workspace, outside the darkroom.
+        if mode!=0 and self.viewer.original_held:
+            self.viewer.reveal(False)
         if self.mode==4 and mode!=4:
             self.strata.end()
             self.panel.setChecked(self.old_rail)
@@ -564,8 +565,23 @@ class Window(QMainWindow):
         self.change(replace(self.settings,stock=sheet_offset(self.sheet_anchor)+index) if self.mode==1 else replace(self.settings,exposure=index-2))
         self.switch(0)
 
-    def compare(self):
-        self.viewer.split=self.split.isChecked()
+    def cycle_comparison(self):
+        if self.mode in (0,4):
+            view=self.strata if self.mode==4 else self.viewer
+            self.set_comparison({"single":"split","split":"compare","compare":"single"}[view.comparison],view)
+
+    def set_comparison(self,mode,view):
+        view.compare(mode)
+        ctl=self.dual if view is self.strata else self.split
+        label,tip={"single":("Split","Split with a draggable divider"),
+                   "split":("Compare","Compare side by side"),
+                   "compare":("Default view","Return to the default view")}[mode]
+        ctl.setText(" "+label)
+        ctl.setAccessibleName(label)
+        ctl.setToolTip(tip+"  ·  B")
+        ctl.setChecked(mode!="single")
+
+    def update_view(self):
         self.viewer.negative_mode=self.negative.isChecked()
         self.viewer.grid=self.grid.isChecked()
         if self.viewer.negative_mode and self.developer.positive_only:
@@ -695,7 +711,7 @@ class Window(QMainWindow):
         QMessageBox.information(self,"Keyboard shortcuts",
             "Open photo    Ctrl+O          Folder    Ctrl+Shift+O\nPaste    Ctrl+V          New copy    Ctrl+D\n"
             "Export    Ctrl+E          Queue    Ctrl+J\nUndo    Ctrl+Z          Redo    Ctrl+Y\n\n"
-            "Select film    1–6          Previous / next    ← / →\nOriginal    Hold Space          Split    B\n"
+            "Select film    1–6          Previous / next    ← / →\nOriginal    Hold Space          Split / Compare / Default view    B\n"
             "Negative    N          Crop grid    G\nMicroscope    M          Adjustments    Tab\n"
             "Zoom into grains    Scroll or + / −          Fit    0\nPan    Drag          Darkroom    Esc\n\n"
             "Double-click a slider to reset it. \nStrata    Drag to orbit · Alt to roll · Shift to pan · R to reset\nClick a grain to inspect it. Double-click a spot on the photo to zoom in.")
@@ -705,7 +721,7 @@ class Window(QMainWindow):
                  "Ctrl+D":self.duplicate,"Ctrl+E":self.export_dialog,"Ctrl+J":self.show_jobs,
                  "Ctrl+Z":lambda:self.history(-1),"Ctrl+Y":lambda:self.history(1),
                  "Ctrl+Shift+Z":lambda:self.history(1),"F1":self.help,"M":self.scope_mode,
-                 "G":self.grid.click,"B":self.split.click,"N":self.negative.click,
+                 "G":self.grid.click,"B":self.cycle_comparison,"N":self.negative.click,
                  "Esc":lambda:self.switch(0),"0":self.fit_view,
                  "R":lambda:self.strata.reset() if self.mode==4 else None,
                  "+":self.plus.click,"=":self.plus.click,"-":self.minus.click}
@@ -717,13 +733,11 @@ class Window(QMainWindow):
 
     def eventFilter(self,obj,e):
         if e.type()==QEvent.WindowDeactivate and obj is self:
-            self.viewer.original_held=False
-            self.viewer.update()
+            self.viewer.reveal(False)
         if e.type() in (QEvent.KeyPress,QEvent.KeyRelease) and QApplication.activeWindow() is self and not QApplication.activePopupWidget():
             if e.key()==Qt.Key_Space and self.mode==0:
                 if not e.isAutoRepeat():
-                    self.viewer.original_held=e.type()==QEvent.KeyPress
-                    self.viewer.update()
+                    self.viewer.reveal(e.type()==QEvent.KeyPress)
                 return True
             if e.type()==QEvent.KeyPress:
                 if e.key()==Qt.Key_Tab:

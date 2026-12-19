@@ -32,7 +32,7 @@ export function pack(frame,work,library){
   const {blob,name,masks}=frame;
   validate(work.cam,masks);
   const meta={name,original:blob.name||name+'.jpg',mime:blob.type,bytes:blob.size,a:preset(frame.settings),
-    b:preset(frame.b),bOriginal:frame.bOriginal,split:frame.split,camera:work.cam,pair:work.pair,active:work.pair?work.active:0,masks,
+    b:preset(frame.b),bOriginal:frame.bOriginal,split:frame.split,camera:work.cam,pair:work.pair,layout:work.layout,active:work.pair?work.active:0,masks,
     negativeScan:frame.negativeScan,depthMap:frame.depthMap?{w:frame.depthMap.w,h:frame.depthMap.h,data:Array.from(frame.depthMap.data)}:null};
   const bytes=new TextEncoder().encode(JSON.stringify(meta));
   if(bytes.length>limit)throw new Error('The mask paths exceed the 8 MiB project header limit.');
@@ -47,6 +47,9 @@ export async function unpack(file,parseRecipe){
   const m=JSON.parse(await file.slice(16,16+len).text());
   check(m.bytes===file.size-16-len&&typeof m.name==='string'&&typeof m.original==='string');
   check(typeof m.mime==='string'&&m.mime.length<160&&typeof m.pair==='boolean');
+  // Older paired frames have only the divider position. Reopen it in Split.
+  const layout=m.layout===undefined?(m.pair?'split':'single'):m.layout;
+  check(m.pair?layout==='split'||layout==='compare':layout==='single');
   // Archives saved before the active pane was recorded reopen on side A.
   const active=m.active===undefined?0:m.active;
   // Legacy files always contain a second development. Their B remains visible.
@@ -68,5 +71,5 @@ export async function unpack(file,parseRecipe){
   const a={...parseRecipe(m.a),seed},b={...parseRecipe(m.b),seed};
   check(a.format===b.format);
   const blob=new File([file.slice(16+len)],m.original,{type:m.mime});
-  return {blob,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,pair:m.pair,active,bOriginal,split};
+  return {blob,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,layout,active,bOriginal,split};
 }

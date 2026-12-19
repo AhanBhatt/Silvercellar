@@ -94,7 +94,9 @@ def test_split_space_and_negative_draw_zoom_details(qt):
             (False, True, True, ("red", "blue")),
             (True, True, False, ("red", "red")),
         ]:
-            v.original_held, v.negative_mode, v.split = held, neg, split
+            v.negative_mode = neg
+            v.compare("split" if split else "single")
+            v.reveal(held)
             result = v.grab().toImage()
             for i, color in enumerate(colors):
                 assert result.pixelColor(result.width()*(1+2*i)//4, result.height()//2) == QColor(color)

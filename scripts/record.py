@@ -82,9 +82,10 @@ def main(develop_only=False):
             snap(36,title="develop")
             w.split.click()
             for value in np.r_[np.linspace(.1,.9,17),np.linspace(.9,.1,17)]:
-                w.viewer.divider=float(value)
-                w.viewer.update()
+                w.viewer.divider.move_to(float(value))
                 snap(2)
+            w.split.click()
+            snap(24)
             w.split.click()
             w.switch(1)
             wait(lambda:len(w.comparison.tiles)==6)

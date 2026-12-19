@@ -86,6 +86,8 @@ def smoke(app,folder):
         w.split.click()
         capture("split")
         w.split.click()
+        capture("side-by-side")
+        w.split.click()
         w.scope_mode()
         view=w.strata.panes[0]
         wait(lambda: view.batch is not None and not view.pending)
@@ -116,6 +118,7 @@ def smoke(app,folder):
         verify_surface(view)
         capture("light")
         w.modes.pick(1)
+        w.dual.click()
         w.dual.click()
         b=w.strata.panes[1]
         wait(lambda:b.batch is not None and not b.pending and not view.pending)

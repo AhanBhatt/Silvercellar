@@ -128,7 +128,7 @@ def record(qt,w,out,stream):
     w.modes.pick(1)
     s.reset()
     s.appearance.pick(0)
-    w.dual.click()
+    w.set_comparison("compare",s)
     s.reference(Settings(stock=5, push=1., exposure=.5))
     s.magnify(1.6)
     QTest.qWait(100)

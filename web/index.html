@@ -31,7 +31,7 @@
   <nav>
     <button id="strata" data-icon="scope" title="Follow this point into the emulsion (M)">Strata</button>
     <button id="negative" data-icon="negative" title="View the negative (N)">Negative</button>
-    <button id="compare" data-icon="split" title="Compare A and B (C)">Compare</button>
+    <button id="compare" data-icon="split" aria-controls="views" aria-keyshortcuts="C" title="Split the photo with a draggable divider (C)"><span>Split</span></button>
     <button id="original" data-icon="eye" title="Hold for original (Space)"></button>
     <div class="end">
       <button id="out" data-icon="minus" title="Zoom out"></button><button id="fit" title="Fit photograph (0)">Fit</button>
@@ -109,6 +109,14 @@
 <dialog id="filmInfo" aria-labelledby="infoTitle">
   <div class="dialogHead"><h2 id="infoTitle"></h2><button id="infoClose" data-icon="close" title="Close film information"></button></div>
   <div class="stack" id="infoBody"></div>
+</dialog>
+<dialog id="frameMenu" aria-labelledby="frameTitle" aria-describedby="frameNote">
+  <strong id="frameTitle"></strong>
+  <p id="frameNote">Deleting this frame discards its edits. Your original file stays on your device.</p>
+  <div class="row">
+    <button id="keepFrame" class="rim" autofocus>Cancel</button>
+    <button id="deleteFrame">Delete photo</button>
+  </div>
 </dialog>
 <template id="view">
   <canvas class="photo"></canvas><canvas class="volume"></canvas>

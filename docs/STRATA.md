@@ -15,7 +15,7 @@ Scroll back to the full frame or press **0** to return to the darkroom. For a de
 3. Choose **Scientific** in Grains. The colors identify the sensitivity records. The pale amber plates mark undeveloped silver-halide sites in the model before fixing. Turn on **Optical** to hide them.
 4. Choose **Cross-section**. Widen **Y slice** or adjust **Spread** to separate the records. Move **Near** and **Far** together to examine a thin interval in depth. Press **R** to restore the default scale, orientation and cuts around the current location.
 5. Switch to **Light transport**. Inspect transmission or choose **Scientific** to see absorption. Orbit to increase the path through the coating. The full-film probe always reads along the film normal.
-6. Turn on **Compare**. Choose **Silver 400** for B and try a one-stop push. Hold Shift and drag in either pane. Both follow the same location. Return to **Photo** and **Fit** to see the prints. Exit with **M** or **Esc**.
+6. Choose **Split**. Pick **Silver 400** for B and try a one-stop push. Drag the divider over the grains, then click **Compare** to put the two views side by side. Hold Shift and drag in either pane. Both follow the same location. Return to **Photo** and **Fit** to see the prints. Exit with **M** or **Esc**.
 
 | Photo | Grains |
 | --- | --- |
@@ -47,7 +47,7 @@ The navigator outlines the projected footprint of the camera in A. When the foot
 
 At wide angles of view Strata shows an integrated image. As you zoom in, the viewer builds only the tiles near the camera. It blends the print into the optical view over a range of magnifications determined by the spacing of the selected film's sites. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
 
-The continuous zoom starts from the developed photograph. Leave **Negative** or **Split** and release the original preview first. For an uninterrupted look at print pixels, choose **Photo** and hold Shift while scrolling past the grain transition. You can always switch directly between **Photo** and **Grains** at the current location.
+The continuous zoom starts from the developed photograph. Return to **Default view**, turn off **Negative** and release the original preview first. For an uninterrupted look at print pixels, choose **Photo** and hold Shift while scrolling past the grain transition. You can always switch directly between **Photo** and **Grains** at the current location.
 
 ## Focus through the coating
 
@@ -97,6 +97,8 @@ flowchart LR
 The chart samples a 48 µm line through the simulated emulsion along the film plane. Vertical distance and horizontal distance use the same scale. The rendered cores in Grains help identify individual sites. The broader density distributions above determine their contribution along a light path.
 
 ## Compare two developments
+
+Press **B** to cycle through **Split**, **Compare** and **Default view**. The last step returns to A at the same point in the emulsion.
 
 [![A linked Portrait 400 and Silver 400 view](gallery/strata-compare.png)](gallery/strata-compare.png)
 

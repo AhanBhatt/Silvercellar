@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QWidget
 from .emulsion import Field
 from .strata_space import TileCache, plan, ruler
 from .theme import GOLD, TEXT, DIM, font, STOCK_COLORS, STOCKS
+from .viewer import Divider
 from .workers import Lane, bitmap
 
 
@@ -126,6 +127,38 @@ class Navigator(QWidget):
             self.jump(e.position())
 
 
+class Stage(QWidget):
+    """Clip complete, aligned panes without resizing GL surfaces during a wipe."""
+    def __init__(self,scope):
+        super().__init__()
+        self.setMinimumSize(242,120)
+        self.scope=scope
+        self.panes=[Pane(scope,i,QWidget(self)) for i in range(2)]
+        self.divider=Divider(self)
+        self.divider.moved.connect(self.arrange)
+        self.arrange()
+
+    def resizeEvent(self,event):
+        self.arrange()
+
+    def arrange(self):
+        split=self.scope.comparison=="split"
+        pair=self.scope.comparison=="compare"
+        w,h=self.width(),self.height()
+        span=w//2-1 if pair else w
+        cut=self.divider.position() if split else span
+        a,b=self.panes
+        a.parent().setGeometry(0,0,cut,h)
+        a.setGeometry(0,0,span,h)
+        b.parent().setVisible(split or pair)
+        if split or pair:
+            right=w-span if pair else cut
+            b.parent().setGeometry(right,0,w-right,h)
+            b.setGeometry(-cut if split else 0,0,span,h)
+        self.divider.place()
+        self.divider.setVisible(split)
+
+
 class Overlay(QWidget):
     """Screen-space measurement annotations. No grain is drawn here."""
     def paintEvent(self, _):
@@ -158,14 +191,19 @@ class Overlay(QWidget):
             p.drawText(QPointF(x,y),s)
 
         name = STOCKS[f.settings.stock]
+        wipe_right = v.index and v.scope.comparison=="split"
+        p.save()
         p.setFont(font(13,600))
         name = p.fontMetrics().elidedText(name, Qt.ElideRight,max(30,w-115))
+        if wipe_right:
+            p.translate(w-100-p.fontMetrics().horizontalAdvance(name),0)
         plate(16,16,p.fontMetrics().horizontalAdvance(name)+68,33)
         line(28,37,"AB"[v.index],GOLD,13)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(STOCK_COLORS[f.settings.stock]))
         p.drawEllipse(QPointF(53,32),4,4)
         line(65,37,name,TEXT,13)
+        p.restore()
         if v.issue:
             tip = v.issue
         elif f.settings.invert:
@@ -194,8 +232,9 @@ class Overlay(QWidget):
         p.setFont(font(12,600))
         tip = p.fontMetrics().elidedText(tip, Qt.ElideRight,max(40,w-56))
         tw = p.fontMetrics().horizontalAdvance(tip)+23
-        plate(16,55,tw,26)
-        line(27,72,tip,GOLD if v.issue or v.pending else "#d5d4d2")
+        tx = w-tw-16 if wipe_right else 16
+        plate(tx,55,tw,26)
+        line(tx+11,72,tip,GOLD if v.issue or v.pending else "#d5d4d2")
 
         length, units = ruler(cam.pitch,min(120,max(28,w-182)))
         mag = 25400./self.logicalDpiX()/cam.pitch
@@ -263,6 +302,8 @@ class Overlay(QWidget):
         if not v.flat and v.scope.scientific and cam.mode!="light" and w>545:
             keys = [("AgX","#ffdd99"), ("Ag","#ececec")] if f.stock.mono else [
                 ("AgX","#ffdd99"),("R","#fb8975"),("G","#77dfac"),("B","#7bb8ff")]
+            if wipe_right:
+                p.translate(0,71)
             plate(w-16-47*len(keys),16,47*len(keys),33)
             for i,(title,tint) in enumerate(keys):
                 line(w-4-47*(len(keys)-i),37,title,tint)
@@ -270,8 +311,8 @@ class Overlay(QWidget):
 
 
 class Pane(QWidget):
-    def __init__(self, scope, index):
-        super().__init__()
+    def __init__(self, scope, index, parent=None):
+        super().__init__(parent)
         self.scope = scope
         self.index = index
         self.setMinimumSize(120,120)

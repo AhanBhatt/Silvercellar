@@ -13,17 +13,23 @@ Start with the [street scene](https://ahanbhatt.github.io/Silvercellar/) or open
 
 **No account or installation required.** GitHub Pages delivers the app and film data. Silvercellar uses your device’s GPU through WebGPU, with a WebAssembly fallback. Your browser [develops the image locally](docs/BROWSER.md#what-leaves-your-device) without uploading it. You decide where to save or share an export. [Download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
 
+<p align="center">
+  <img src="docs/gallery/grain-zoom.gif" width="360" height="360" alt="A slow zoom from a glowing street sign into individual dye clouds in Aura 640T">
+</p>
+
 ## In your pocket
 
 <p align="center">
   <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Phone library with Aura, Arc and Disposable pinned first"></a>
   <a href="docs/gallery/phone-split.png"><img width="248" src="docs/gallery/phone-split.png" alt="The same streetlamp on Aura at left and Arc at right"></a>
-  <a href="docs/gallery/phone-strata.mp4"><img width="248" src="docs/gallery/phone-strata.gif" alt="Rotating the same photograph to see the emulsion in cross-section on a phone"></a>
+  <a href="docs/gallery/phone-strata.gif"><img width="248" src="docs/gallery/phone-strata.gif" alt="Rotating the same photograph to see the emulsion in cross-section on a phone"></a>
 </p>
 
-Touch and hold a film for a shooting tip. In **Compare**, B starts with the original. Tap its name to try another stock. Drag the divider across the streetlamp, then pinch into the light to inspect the grain.
+Touch and hold a film for a shooting tip. Tap **Split** and drag the divider across the streetlamp. B starts with the original. Tap its name to try another stock, then pinch into the light to inspect the grain.
 
-[Phone editor](docs/gallery/phone-aura.png) · [Cross-section](docs/gallery/phone-section.png) · [Watch the mobile microscope](docs/gallery/phone-strata.mp4) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
+Tap **Compare** for two full prints side by side. **Default view** brings you back to your developed photo. To remove a photo from the roll, hold its thumbnail or right-click it on a computer.
+
+[Phone editor](docs/gallery/phone-aura.png) · [Cross-section](docs/gallery/phone-section.png) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
 
 These are real browser captures in Edge’s phone layout with touch emulation. Performance on physical phones still needs testing.
 

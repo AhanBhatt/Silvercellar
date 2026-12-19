@@ -4,9 +4,9 @@ import shutil
 import time
 import pytest
 from PySide6.QtCore import Qt, QMimeData, QUrl, QPoint
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog, QLabel
+from PySide6.QtWidgets import QDialog, QLabel, QMenu, QMessageBox
 from silvercellar.__main__ import app
 from silvercellar.window import Window, DEMOS
 from silvercellar.exports import ExportDialog
@@ -117,7 +117,7 @@ def test_drop_paste_and_edit(window,qt,tmp_path):
     w.negative.click()
     assert w.viewer.negative_mode and not w.viewer.negative.isNull()
     w.split.click()
-    assert w.viewer.split
+    assert w.viewer.comparison=="split"
     w.viewer.magnify(2)
     wait(qt,lambda:not w.viewer.detail.isNull())
     t=w.rail.tracks["exposure"]
@@ -161,9 +161,78 @@ def test_sheets_and_microscope(window,qt):
     w.nav.buttons[3].click()
     assert len(w.table.cards)==4
     w.choose_from_table(w.key,True)
-    assert w.viewer.split and w.mode==0
+    assert w.viewer.comparison=="split" and w.mode==0
     w.panel.click()
     assert not w.rail.isVisible()
+
+
+def test_split_compare_and_return_to_developed(window,qt):
+    w=window
+    v=w.viewer
+    v.motion=False
+    wait(qt,lambda:not w.loading and not v.positive.isNull())
+
+    # Distinguish a clipped image from two complete photographs by giving
+    # each half of each image a different color.
+    def bands(left,right):
+        image=QImage(300,200,QImage.Format_RGB888)
+        image.fill(QColor(left))
+        painter=QPainter(image)
+        painter.fillRect(150,0,150,200,QColor(right))
+        painter.end()
+        return image
+
+    def check(*colors):
+        image=v.grab().toImage()
+        for i,color in enumerate(colors):
+            x=round(image.width()*(i+.5)/len(colors))
+            assert image.pixelColor(x,image.height()//2)==QColor(color)
+
+    v.original=bands("red","green")
+    v.develop(bands("blue","yellow"))
+    assert w.split.text().strip()=="Split"
+    check("blue","yellow")
+    w.split.click()
+    assert w.split.text().strip()=="Compare" and v.divider.isVisible()
+    check("red","yellow")
+    origin=v.divider.rect().center()
+    QTest.mousePress(v.divider,Qt.LeftButton,pos=origin)
+    QTest.mouseMove(v.divider,origin+QPoint(v.width()//3,0))
+    QTest.mouseRelease(v.divider,Qt.LeftButton,pos=origin)
+    assert .82<v.divider.fraction<.85
+    check("red","green")
+    w.split.click()
+    assert w.split.text().strip()=="Default view" and not v.divider.isVisible()
+    check("red","green","blue","yellow")
+    v.magnify(2,v.bounds().center()+QPoint(v.width()-v.pane_width(),0))
+    assert v.center.toTuple()==(.5,.5)
+    w.split.click()
+    assert w.split.text().strip()=="Split" and v.zoom==2
+    check("blue","yellow")
+
+
+def test_roll_context_removes_only_selected_version(window,qt,tmp_path,monkeypatch):
+    w=window
+    path=tmp_path/"test.jpg"
+    shutil.copyfile(DEMOS[1],path)
+    w.import_files([path])
+    key=w.key
+    w.duplicate()
+    copy=w.key
+    wait(qt,lambda:not w.pending and not w.loading)
+
+    class RemoveMenu(QMenu):
+        def exec(self,_):
+            next(action for action in self.actions() if action.text()=="Remove from roll").trigger()
+
+    monkeypatch.setattr("silvercellar.window.QMenu",RemoveMenu)
+    target=w.roll.visualItemRect(w.roll.item(2)).center()
+    for answer in (QMessageBox.No,QMessageBox.Yes):
+        monkeypatch.setattr(QMessageBox,"question",lambda *_:answer)
+        w.roll.customContextMenuRequested.emit(target)
+        assert (w.catalog.frame(key) is None)==(answer==QMessageBox.Yes)
+        assert w.catalog.frame(copy) and path.read_bytes()==DEMOS[1].read_bytes()
+
 
 def test_export_dialog_and_priority(window,qt,tmp_path):
     w=window

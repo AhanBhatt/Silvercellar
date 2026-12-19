@@ -148,11 +148,24 @@ def test_two_stocks_navigator_and_undo(workspace):
     w = workspace()
     s = w.strata
     p,b = s.panes
+    assert w.dual.text().strip()=="Split"
     w.dual.click()
     wait(lambda:b.batch is not None and not b.pending)
+    handle=s.stage.divider
+    assert handle.isVisible() and w.dual.text().strip()=="Compare"
+    origin=handle.rect().center()
+    QTest.mousePress(handle,Qt.LeftButton,pos=origin)
+    QTest.mouseMove(handle,origin+QPoint(72,0))
+    QTest.mouseRelease(handle,Qt.LeftButton,pos=origin)
+    assert p.width()==b.width()==s.stage.width()
+    assert p.mapTo(s.stage,QPoint())==b.mapTo(s.stage,QPoint())
+    assert p.parent().width()==b.parent().x()==s.stage.width()//2+72
     original = w.settings
     s.recipes[1].knobs[0].setValue(1.25)
     wait(lambda:b.batch is not None and not b.pending)
+    w.dual.click()
+    assert not handle.isVisible() and w.dual.text().strip()=="Default view"
+    assert p.width()==b.width()<s.stage.width()/2 and b.parent().x()>p.width()
     assert b.field.settings.exposure==1.25 and w.settings==original
     w.fit.click()
     assert p.flat and b.flat and s.camera.fitted
@@ -170,6 +183,9 @@ def test_two_stocks_navigator_and_undo(workspace):
     assert w.settings.push==.5 and b.field.settings.exposure==1.25
     w.history(-1)
     assert w.settings==original
+    w.dual.click()
+    assert w.dual.text().strip()=="Split" and not b.isVisible()
+    assert p.width()==s.stage.width() and p.isVisible()
     w.scope.click()
     assert w.rail.isVisible()
     assert p.field is None and b.field is None
@@ -209,6 +225,7 @@ def test_selected_address_survives_development_and_compare(workspace):
     assert p.selected_id==address and p.selected>=0
     assert reading!=s.reading.text() and "RGB" in s.reading.text()
     np.testing.assert_array_equal(marker,p.selection)
+    w.dual.click()
     w.dual.click()
     assert s.reading.isVisible()
     s.actual.click()

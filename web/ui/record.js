@@ -64,7 +64,7 @@ function overlays(ctx,v,w,h,right){
 
 function compose(ctx,rect,views,split){
   // A video keeps the initial encoder size even if the phone rotates or
-  // Compare switches to a wipe. Fit the new area without cropping.
+  // the comparison layout changes. Fit the new area without cropping.
   const {width:W,height:H}=ctx.canvas;
   const scale=Math.min(W/rect.width,H/rect.height);
   ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
@@ -72,7 +72,6 @@ function compose(ctx,rect,views,split){
   try{
     ctx.translate((W-rect.width*scale)/2,(H-rect.height*scale)/2);
     ctx.scale(scale,scale);
-    if(views.length>1){ctx.fillStyle='#555';ctx.fillRect(0,0,rect.width,rect.height);}
     for(const v of views){
       const p=v.photo.getBoundingClientRect(),w=v.el.clientWidth,h=v.el.clientHeight;
       if(!w||!h)continue;
@@ -94,6 +93,8 @@ function compose(ctx,rect,views,split){
     }
     if(split!==null){
       ctx.fillStyle='#fffb';ctx.fillRect(rect.width*split-1,0,2,rect.height);
+    }else if(views.length>1){
+      ctx.fillStyle='#555';ctx.fillRect(rect.width/2,0,1,rect.height);
     }
   }finally{ctx.restore();}
 }
@@ -177,7 +178,7 @@ export function recording({work,save,notice,onChange=()=>{}}){
       const rect=stage.getBoundingClientRect();
       if(!rect.width||!rect.height)return;
       const views=work.visible();
-      const split=work.pair&&document.getElementById('divider').offsetWidth?work.frame.split:null;
+      const split=work.layout==='split'?work.frame.split:null;
       if(pending){
         pending=false;
         const ctx=surface(rect,false);

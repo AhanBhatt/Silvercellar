@@ -76,6 +76,7 @@ async function test(b,mobile){
     assert.equal(await p.innerText('#stockB strong'),'Original');
     await click('#stockB');await p.locator('#content button.stock[data-key=hp5]').click();
     await scope('b');await ready();await shot('pair');
+    await click('#compare');await ready();await shot('side-by-side');
     await click('#compare');await click('#fit');
     await click('#one');await ready();await click('#fit');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

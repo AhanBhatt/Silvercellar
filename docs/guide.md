@@ -41,7 +41,7 @@ Drop multiple files or a folder to fill the strip. Folder import includes subfol
 
 ### Check detail
 
-Use the wheel to zoom, drag to pan and double-click to switch between detail and fit. **Split** lets you drag the divider across matching regions. **Negative** shows modeled film transmission. Reversal film already carries a positive image. These viewing aids and the grid stay out of the export.
+Use the wheel to zoom, drag to pan and double-click to switch between detail and fit. Choose **Split** and drag the divider across the original and your print. Click **Compare** for two side-by-side views, then **Default view** to return to your print. Press **B** to cycle through the same views. **Negative** shows modeled film transmission. Reversal film already carries a positive image. These viewing aids and the grid stay out of the export.
 
 ![Microscope showing film grain, the locator and a physical scale](gallery/microscope.png)
 
@@ -114,7 +114,7 @@ For moving images, choose **Develop video… → Open clip**, set transfer and m
 | Open photographs, open folder, paste | Ctrl+O, Ctrl+Shift+O, Ctrl+V |
 | Previous or next frame outside the adjustment panel | Left, Right |
 | First six films | 1–6 |
-| Original, negative, split | Hold Space, N, B |
+| Original, negative, cycle comparison views | Hold Space, N, B |
 | Strata, grid, adjustment panel | M, G, Tab |
 | Fit frame, restore Strata camera | 0, R |
 | Zoom in, zoom out, reset view | + or =, −, 0 |

@@ -1,5 +1,6 @@
 """Encode the Edge compositor frames at the timestamps recorded by tour.cjs or phone-gallery.cjs."""
 import argparse, bisect, json
+from contextlib import nullcontext
 from pathlib import Path
 import av
 from PIL import Image
@@ -17,10 +18,11 @@ gallery = Path("docs/gallery")
 fps = 24
 small = []
 source = None
-with av.open(str(gallery/(stem+".mp4")), "w") as output:
-    video = output.add_stream("libx264", rate=fps)
-    video.cctx.width, video.cctx.height, video.cctx.pix_fmt = *size, "yuv420p"
-    video.cctx.options = {"crf": "18", "preset": "medium"}
+with (nullcontext() if phone else av.open(str(gallery/(stem+".mp4")), "w")) as output:
+    if output is not None:
+        video = output.add_stream("libx264", rate=fps)
+        video.cctx.width, video.cctx.height, video.cctx.pix_fmt = *size, "yuv420p"
+        video.cctx.options = {"crf": "18", "preset": "medium"}
     for j in range(round((times[-1]+.8)*fps)):
         name = frames[bisect.bisect_right(times, j/fps)-1][1]
         if name != source:
@@ -29,10 +31,12 @@ with av.open(str(gallery/(stem+".mp4")), "w") as output:
             assert img.size == size
         if j%3==0:
             small.append(img.resize(thumbnail,Image.Resampling.LANCZOS))
-        for packet in video.encode(av.VideoFrame.from_image(img)):
+        if output is not None:
+            for packet in video.encode(av.VideoFrame.from_image(img)):
+                output.mux(packet)
+    if output is not None:
+        for packet in video.encode():
             output.mux(packet)
-    for packet in video.encode():
-        output.mux(packet)
 small[0].save(gallery/(stem+".gif"), save_all=True, append_images=small[1:],
               optimize=True, loop=0, duration=[120,130]*(len(small)//2)+[120]*(len(small)%2))
 

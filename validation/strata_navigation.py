@@ -90,7 +90,7 @@ def measure(qt,w,frames,target=None):
         w.modes.pick(mode)
         s.reset()
         if dual!=s.comparing:
-            w.dual.click()
+            w.set_comparison("compare" if dual else "single",s)
         s.appearance.pick(int(mode==2))
         QTest.qWait(120)
         wait(qt,lambda:not p.pending and (not dual or b.batch is not None and not b.pending))

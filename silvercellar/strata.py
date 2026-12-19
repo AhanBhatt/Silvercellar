@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QWidget, QScrollArea, QComboBox, QDoubleSpinBox, Q
 from .model import Settings, STOCKS
 from .strata_gl import LIGHT_ANGLE
 from .strata_space import Camera
-from .strata_view import Pane, Navigator
+from .strata_view import Stage, Navigator
 from .theme import box, button, label, rule, Segments, Track
 
 MODES = ("photo","grains","section","light")
@@ -92,7 +92,7 @@ class Strata(QWidget):
         self.active = 0
         self.sample = None
         self.through = False
-        self.comparing = False
+        self.comparison = "single"
         self.scientific = False
         self.layer = -1
         self.separation,self.near,self.far,self.section = 0.,0.,1.,6.
@@ -107,12 +107,9 @@ class Strata(QWidget):
         self.redraw.timeout.connect(self.update_nav)
         root = box(self,gap=0)
         canvas = box(vertical=True,gap=2)
-        stages = box(gap=2)
-        self.panes = [Pane(self,i) for i in range(2)]
-        for v in self.panes:
-            stages.addWidget(v,1)
-        self.panes[1].hide()
-        canvas.addLayout(stages,1)
+        self.stage = Stage(self)
+        self.panes = self.stage.panes
+        canvas.addWidget(self.stage,1)
         self.guide = label(GUIDE,"dim")
         self.guide.setFixedHeight(28)
         self.guide.setMinimumWidth(0)
@@ -237,8 +234,7 @@ class Strata(QWidget):
         if through:
             v = self.host.viewer
             if self.comparing:
-                self.host.dual.setChecked(False)
-                self.compare(False)
+                self.host.set_comparison("single",self)
             self.reset()
             self.camera.mode = "grains"
             self.camera.rotations["grains"] = np.eye(3)
@@ -283,17 +279,21 @@ class Strata(QWidget):
             self.reference(self.other)
         self.resized()
 
-    def compare(self,value):
-        if value:
+    @property
+    def comparing(self):
+        return self.comparison!="single"
+
+    def compare(self,mode):
+        self.comparison = mode
+        if self.comparing:
             self.through = False
             self.inspector.show()
-        if not value and self.active==1:
+        elif self.active==1:
             self.active = 0
             self.reading.hide()
-        self.comparing = value
-        self.panes[1].setVisible(value)
-        self.recipes[1].setVisible(value)
-        if value:
+        self.stage.arrange()
+        self.recipes[1].setVisible(self.comparing)
+        if self.comparing:
             self.reference(self.other)
         else:
             self.panes[1].clear()

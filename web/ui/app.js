@@ -16,6 +16,7 @@ const paths={
  scope:'M10 2h5v11h-5z M12.5 13v2M7 5a8 8 0 0 0 4 15h6M4 22h16M15 17h6',
  negative:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20v20M12 6h7m-7 4h9m-9 4h9m-9 4h7',
  split:'M9 4H2v16h7m6-16h7v16h-7M12 2v20',eye:'M2 12c5-10 15-10 20 0-5 10-15 10-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ compare:'M2 4h8v16H2zM14 4h8v16h-8z',single:'M2 4h20v16H2z',
  plus:'M4 12h16M12 4v16',minus:'M4 12h16',expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
  reset:'M4 3v6h6M4 9a8.6 8.6 0 1 1 0 7',chevron:'M5 9l7 7 7-7',close:'M5 5l14 14M19 5 5 19',
  copy:'M8 8h13v13H8zM16 5V3H3v13h2',pan:'M12 2v20M2 12h20M8 6l4-4 4 4m0 12-4 4-4-4M6 8l-4 4 4 4m12-8 4 4-4 4'
@@ -265,7 +266,21 @@ function buildControls(){
   }
   $('volumeControls').append(el('small','Optical controls affect the microscope view. Light transport shows site attenuation. A site represents a modeled grain or cluster.'));
 }
+const comparisonActions={
+  single:{next:'split',label:'Split',tip:'Split the photo with a draggable divider'},
+  split:{next:'compare',label:'Compare',tip:'Compare A and B side by side'},
+  compare:{next:'single',label:'Default view',tip:'Return to the developed photo on A'}
+};
+function syncComparison(){
+  const button=$('compare'),{next,label,tip}=comparisonActions[work.layout];
+  button.title=tip+' (C)';
+  button.setAttribute('aria-label',label);
+  button.querySelector('span').textContent=label;
+  button.dataset.icon=next;
+  button.querySelector('path').setAttribute('d',paths[next]);
+}
 function sync(){
+  syncComparison();
   if(!current)return;
   const f=library.stocks[settings().stock];
   const b=$('stock');
@@ -286,7 +301,7 @@ function sync(){
   }
   $('undo').disabled=!current.undo.length;$('redo').disabled=!current.redo.length;
   $('filename').textContent=current.name;$('count').textContent=(frames.indexOf(current)+1)+' / '+frames.length;
-  press($('compare'),work.pair);press($('scientific'),work.cam.scientific);
+  press($('scientific'),work.cam.scientific);
   press($('optical'),!work.cam.scientific);press($('pan'),work.cam.pan);
   for(const fn of controls)fn();
   if(work.views[work.active].info)histogram(work.views[work.active].info);
@@ -320,9 +335,10 @@ function apply(s,index=work.active){
 }
 function switchFrame(f){
   if(current===f)return;
+  if(!current)emptyRoll(false);
   if(current){
     current.camera={...work.cam};
-    current.pair=work.pair;
+    current.layout=work.layout;
     current.active=work.active;
   }
   current=f;work.active=0;
@@ -331,18 +347,89 @@ function switchFrame(f){
   const strip=$('frames'),bounds=strip.getBoundingClientRect(),thumb=f.button.getBoundingClientRect();
   strip.scrollLeft+=Math.min(0,thumb.left-bounds.left)+Math.max(0,thumb.right-bounds.right);
   $('export').disabled=true;work.resetFrame(f);
-  if(f.pair!==undefined&&f.pair!==work.pair)work.compare(f.pair);
+  if(f.layout&&f.layout!==work.layout)work.compare(f.layout);
   work.active=work.pair?(f.active??0):0;
   sync();
 }
+function emptyRoll(empty){
+  $('rail').inert=document.querySelector('nav').inert=empty;
+  for(const id of ['copy','contact','test'])$(id).disabled=empty;
+  if(!empty)return;
+  current=null;
+  if(recorder?.active())recorder.toggle();
+  work.compare('single');work.resetFrame(null);
+  sync();
+  document.body.classList.remove('wide');
+  mode('Film');
+  $('empty').hidden=false;
+  $('notice').hidden=true;
+  $('sides').hidden=true;
+  $('chosenFilm').hidden=$('stock').hidden=false;
+  for(const id of ['negative','original','strata','one'])press($(id),false);
+  $('undo').disabled=$('redo').disabled=$('export').disabled=true;
+  $('count').textContent='0 / 0';
+  for(const id of ['filename','dimensions','guide','location'])$(id).textContent='';
+  for(const id of ['hist','navmap'])$(id).width=$(id).width;
+}
+function removeFrame(f){
+  const index=frames.indexOf(f);
+  if(index<0)return;
+  frames.splice(index,1);
+  f.button.remove();
+  f.releaseThumb?.();
+  // Closed tool dialogs can still have callbacks pointing at the last photo.
+  $('content').replaceChildren();
+  if(!frames.length)emptyRoll(true);
+  else if(current===f)switchFrame(frames[Math.min(index,frames.length-1)]);
+  else sync();
+  (current?.button||$('add')).focus({preventScroll:true});
+}
+const frameMenu=$('frameMenu');
+let menuFrame,backdropDown;
+function positionMenu(){
+  const r=menuFrame.button.getBoundingClientRect();
+  const x=r.left+(r.width-frameMenu.offsetWidth)/2,h=frameMenu.offsetHeight;
+  const y=r.top>=h+16?r.top-h-8:r.bottom+8;
+  frameMenu.style.left=Math.max(8,Math.min(innerWidth-frameMenu.offsetWidth-8,x))+'px';
+  frameMenu.style.top=Math.max(8,Math.min(innerHeight-h-8,y))+'px';
+}
+function frameOptions(f){
+  if(frameMenu.open||!f.button.isConnected)return;
+  menuFrame=f;backdropDown=false;
+  $('frameTitle').textContent=f.name;
+  frameMenu.showModal();positionMenu();
+  window.addEventListener('resize',positionMenu);
+}
+frameMenu.onclose=()=>{
+  if(frameMenu.open)return;
+  window.removeEventListener('resize',positionMenu);
+  menuFrame=null;
+};
+// Releasing a long press can synthesize a click on the new backdrop. Only
+// dismiss when the gesture also started there.
+frameMenu.onpointerdown=e=>{
+  const {left,right,top,bottom}=frameMenu.getBoundingClientRect();
+  backdropDown=e.target===frameMenu&&(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom);
+};
+frameMenu.onclick=e=>{if(backdropDown&&e.target===frameMenu)frameMenu.close();};
+$('keepFrame').onclick=()=>frameMenu.close();
+$('deleteFrame').onclick=()=>{frameMenu.close();removeFrame(menuFrame);};
 function add(blob,name,s=defaults(),thumbURL,masks=[],negativeScan=null,depthMap=null){
   const f={name,blob,masks,negativeScan,depthMap,settings:{...s},b:{...s},bOriginal:true,split:.5,undo:[],redo:[],id:++id};
   const b=action('',()=>switchFrame(f),'thumb');
+  attachHold(b,()=>frameOptions(f),true);
+  b.setAttribute('aria-haspopup','dialog');
+  b.setAttribute('aria-keyshortcuts','Shift+F10');
   f.thumb=el('img');f.thumb.alt='';f.caption=el('span',name);
   b.title=name;b.setAttribute('aria-label',name);f.button=b;
-  if(thumbURL)f.thumb.src=thumbURL;
+  if(thumbURL&&!thumbURL.startsWith('blob:'))f.thumb.src=thumbURL;
   else if(!isRaw(blob)&&blob.size<12500000&&frames.length<12){
-    const url=URL.createObjectURL(blob);f.thumb.onload=f.thumb.onerror=()=>URL.revokeObjectURL(url);f.thumb.src=url;
+    const url=URL.createObjectURL(blob);
+    f.releaseThumb=f.thumb.onload=f.thumb.onerror=()=>{
+      URL.revokeObjectURL(url);
+      f.releaseThumb=f.thumb.onload=f.thumb.onerror=null;
+    };
+    f.thumb.src=url;
   }
   b.append(f.thumb,f.caption);$('frames').append(b);frames.push(f);return f;
 }
@@ -355,7 +442,7 @@ function accept(files){
       for(const file of projects)decoded.push(await unpack(file,parseRecipe));
       const list=decoded.map(d=>{
         const f=add(d.blob,d.name,d.a,undefined,d.masks,d.negativeScan,d.depthMap);
-        f.b=d.b;f.bOriginal=d.bOriginal;f.split=d.split;f.camera=d.camera;f.pair=d.pair;f.active=d.active;return f;
+        f.b=d.b;f.bOriginal=d.bOriginal;f.split=d.split;f.camera=d.camera;f.layout=d.layout;f.active=d.active;return f;
       });
       switchFrame(list[0]);
       if(work.cam.mode!=='photo'&&work.cam.pitch)mode('Strata');
@@ -387,27 +474,29 @@ function filmInfo(f){
 }
 $('infoClose').onclick=()=>$('filmInfo').close();
 
-function attachGuide(b,f){
+function attachHold(b,open,contextMenu=false){
   let timer,blocked=false;
   const cancel=()=>clearTimeout(timer);
+  const show=()=>{
+    cancel();
+    if(!b.isConnected)return;
+    blocked=true;
+    open();
+  };
   b.onpointerdown=e=>{
     cancel();
     blocked=false;
-    if(!e.isPrimary||e.button!==0)return;
+    if(!e.isPrimary||e.button!==0||contextMenu&&e.pointerType==='mouse')return;
     const {clientX:x,clientY:y}=e;
     b.onpointermove=event=>{
       if(Math.hypot(event.clientX-x,event.clientY-y)>9)cancel();
     };
-    timer=setTimeout(()=>{
-      if(!b.isConnected||!$('sheet').open)return;
-      blocked=true;
-      filmInfo(f);
-    },520);
+    timer=setTimeout(show,520);
   };
   b.onpointerup=b.onpointercancel=b.onpointerleave=b.onlostpointercapture=cancel;
-  b.oncontextmenu=e=>e.preventDefault();
+  b.oncontextmenu=e=>{e.preventDefault();if(contextMenu)show();};
   b.onkeydown=e=>{
-    if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();filmInfo(f);}
+    if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();show();}
   };
   b.addEventListener('click',e=>{
     if(blocked&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
@@ -458,7 +547,7 @@ function librarySheet(index=work.active){
       b.append(can(f),t);
       if(rank>=0)b.append(el('span','Recommended','ribbon'));
       press(b,!(index&&current.bOriginal)&&base.stock===i);
-      attachGuide(b,f);
+      attachHold(b,()=>{if($('sheet').open)filmInfo(f);});
       const card=el('div',undefined,'filmCard'),info=action('',()=>filmInfo(f),'filmInfo');
       info.setAttribute('aria-label','About '+f.name);info.setAttribute('aria-haspopup','dialog');
       card.append(b,info);grid.append(card);n++;
@@ -634,11 +723,7 @@ async function menu(){
     const file=el('input');file.type='file';file.accept='.silver,application/json';
     file.onchange=()=>{if(file.files.length)loadRecipe(file.files[0]).catch(failed);};
     options.append(action('Save recipe',recipe),action('Load recipe',()=>file.click()),action('Offline library',offline),
-      action('Remove frame',()=>{
-        if(frames.length<2)throw new Error('Open a second frame first.');
-        const idx=frames.indexOf(current);current.button.remove();frames.splice(idx,1);
-        switchFrame(frames[Math.min(idx,frames.length-1)]);close();
-      }));
+      action('Remove frame',()=>{close();frameOptions(current);}));
   }
   const auto=el('label','Auto-apply Lamplight to warm night photos on import'),toggle=el('input');
   toggle.type='checkbox';toggle.id='autoLight';toggle.checked=autoLight;
@@ -649,7 +734,9 @@ async function menu(){
   auto.append(toggle);
   body.append(options,auto,el('h3','Explore the film'),
     el('p','Scroll or pinch to zoom into any point. At grain scale, drag to orbit, Shift-drag or use two fingers to pan. Tap a grain for its development record.'),
-    el('p','Compare starts with the untouched original on B. Tap either film name to change it. Tap A or B to edit and export that side. On a phone, drag the divider to see more of either view.'),
+    el('p','Choose Split and drag the divider across the print. Choose Compare to see both photos side by side, then Default view to return to your print on A. Press C to cycle through these views.'),
+    el('p','B starts with the original. Tap either film name to change it, then A or B to edit and export that side.'),
+    el('p','To remove a photo from this roll, right-click its thumbnail or touch and hold it. The file stays on your device.'),
     el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
     el('h3','Silvercellar for the web · Preview'),
     el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached. A saved .silverframe includes the original file and its metadata. Share an exported photograph or recipe to keep the original private.'),
@@ -674,7 +761,7 @@ function controlsInit(){
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
     fit:()=>work.fit(),home:()=>work.home(),strata:()=>work.microscope(),one:()=>work.native(),
     in:()=>work.zoom(1.8),out:()=>work.zoom(1/1.8),wide:()=>document.body.classList.toggle('wide'),
-    compare:()=>{work.compare(!work.pair);sync();},
+    compare:()=>{work.compare(comparisonActions[work.layout].next);sync();},
     sideA:()=>editSide(0),sideB:()=>editSide(1),stockA:()=>librarySheet(0),stockB:()=>librarySheet(1),
     negative:()=>{work.negative=!work.negative;work.render();work.schedule();},
     optical:()=>{work.cam.scientific=false;sync();work.schedule();},
@@ -689,10 +776,10 @@ function controlsInit(){
   $('original').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);work.reveal(true);};
   $('original').onlostpointercapture=()=>work.reveal(false);
   document.addEventListener('dragover',e=>e.preventDefault());
-  document.addEventListener('drop',e=>{e.preventDefault();close();accept(e.dataTransfer.files);});
-  document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!$('sheet').open&&!$('filmInfo').open)accept(e.clipboardData.files);});
+  document.addEventListener('drop',e=>{e.preventDefault();frameMenu.close();close();accept(e.dataTransfer.files);});
+  document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!document.querySelector('dialog[open]'))accept(e.clipboardData.files);});
   document.addEventListener('keydown',e=>{
-    if($('sheet').open||$('filmInfo').open||!current)return;
+    if(document.querySelector('dialog[open]')||!current)return;
     if(e.target.matches('input,select')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))return;
     const k=e.key.toLowerCase();
     const cmd=e.ctrlKey||e.metaKey;
@@ -710,7 +797,7 @@ function controlsInit(){
 async function boot(){
   library=await catalog();
   work=new Workspace(library,{done:photoReady,drawn:drawStatus,sync,notice,mode});
-  controlsInit();
+  controlsInit();emptyRoll(true);
   if('serviceWorker' in navigator && !location.search.includes('nosw'))
     navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notice('Offline storage unavailable.'));
   const sample='demos/night.jpg';
@@ -719,7 +806,8 @@ async function boot(){
     const f=add(await r.blob(),'Hansaplatz', {...defaults(),seed:417},sample);
     if(!current)switchFrame(f);
     const day=await fetch('demos/day.jpg');if(!day.ok)return;
-    add(await day.blob(),'Urban Street',{...defaults(),stock:3,seed:829},'demos/day.jpg');sync();
+    const second=add(await day.blob(),'Urban Street',{...defaults(),stock:3,seed:829},'demos/day.jpg');
+    if(current)sync();else switchFrame(second);
   }catch(e){notice('Open a photo to begin.');}
 }
 boot().catch(failed);

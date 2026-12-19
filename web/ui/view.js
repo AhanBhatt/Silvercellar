@@ -19,7 +19,8 @@ const start=()=>({x:.5,y:.5,pitch:0,mode:'auto',rotation:ORIGIN,depth:.5,native:
 
 export class Workspace{
   cam=start();
-  pair=false;
+  layout='single';
+  get pair(){return this.layout!=='single';}
   active=0;
   original=false;
   negative=false;
@@ -49,13 +50,19 @@ export class Workspace{
   visible(){return this.views.slice(0,this.pair?2:1);}
   resetFrame(frame){
     this.stop();this.clearSelection();this.original=false;this.negative=false;
-    this.cam={...start(),...frame.camera};this.back=null;this.pose=null;this.wasMicro=false;
+    this.cam={...start(),...frame?.camera};this.back=null;this.pose=null;this.wasMicro=false;
     for(const v of this.views){
       this.cancel(v);v.info=v.image=v.input=v.details=v.batch=v.source=null;
-      v.photo.width=1;v.volume.style.opacity=0;v.volume.hidden=true;v.scale.hidden=v.badge.hidden=true;
-      v.renderer?.invalidate();
+      v.photo.width=1;v.volume.style.opacity=0;v.volume.hidden=true;v.scale.hidden=v.badge.hidden=v.target.hidden=true;
+      if(frame)v.renderer?.invalidate();
+      else{
+        v.renderer?.close();v.renderer=null;
+        v.scope?.dispose();v.scope=null;
+      }
     }
-    this.frame=frame;this.splitAt(frame.split);this.render();
+    this.frame=frame;this.map=null;
+    if(!frame){this.progress();return;}
+    this.splitAt(frame.split);this.render();
   }
   splitAt(value){
     this.frame.split=clamp(value);
@@ -64,12 +71,17 @@ export class Workspace{
     $('divider').setAttribute('aria-valuenow',String(Math.round(percent)));
     this.schedule();
   }
-  compare(on){
-    this.pair=on;
+  compare(layout){
+    const paired=this.pair;
+    this.layout=layout;
+    $('views').classList.toggle('split',layout==='split');
+    // The same two canvases back both layouts. A layout change needs only
+    // a redraw at the new dimensions, even while a print is developing.
+    this.schedule();
+    if(paired===this.pair)return;
     const b=this.views[1];
-    $('views').classList.toggle('pair',on);
-    b.el.hidden=!on;
-    if(on)this.render(1);
+    b.el.hidden=!this.pair;
+    if(this.pair)this.render(1);
     else{
       this.cancel(b);b.renderer?.close();b.renderer=null;
       b.scope?.dispose();b.scope=null;b.batch=b.image=b.info=b.input=b.source=b.details=null;
@@ -77,7 +89,7 @@ export class Workspace{
       this.active=0;
       if(this.selection?.v===b)this.clearSelection();
     }
-    this.progress();this.schedule();
+    this.progress();
   }
   // A's worker already owns the decoded, orientation-correct source. Share
   // it with both views, without developing a second emulsion for Original.
@@ -261,8 +273,7 @@ export class Workspace{
     this.schedule();
   }
   gestures(){
-    // Capture both fingers at the stage. A pinch can start on one side and
-    // finish on the other, including when a finger starts on the handle.
+    // Track both fingers at the stage, even if one starts on the handle.
     const el=$('views'),handle=$('divider'),points=new Map();
     let down=null,dragging=false;
     const pane=e=>this.views[+(e.target.closest('.pane')?.id==='b')];
@@ -301,10 +312,13 @@ export class Workspace{
       const v=pane(e);
       if(!this.views[0].info)return;
       this.stop();
-      el.setPointerCapture(e.pointerId);
+      // The handle must receive its own double-click to reset the split.
+      // Its captured pointer events still bubble up to the stage.
+      const target=handle.contains(e.target)?handle:el;
+      target.setPointerCapture(e.pointerId);
       const start=local(e,v);
       points.set(e.pointerId,{v,pt:start});
-      dragging=points.size===1&&handle.contains(e.target);
+      dragging=points.size===1&&target===handle;
       down=points.size===1&&!dragging?start:null;
     };
     el.onpointermove=e=>{

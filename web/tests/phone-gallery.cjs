@@ -47,6 +47,8 @@ async function main() {
     await page.tap('button.stock[data-key="arc"]');
     await shoot('phone-split');
     await page.tap('#compare');
+    await shoot('phone-compare');
+    await page.tap('#compare');
     await ready();
     assert.equal(await page.innerText('#stock strong'),'Aura 640T');
     const dev = await page.context().newCDPSession(page);
