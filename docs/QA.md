@@ -1,49 +1,52 @@
-# Silvercellar 1.0.0 verification
+# Silvercellar 2.0.0 verification
 
-## Package identity
+## Distribution
+
+The two Windows binaries are unsigned. No publisher certificate was available in the Windows personal certificate stores. Check the hash against the private release record before installation. No change to Windows trust settings is required by the application.
 
 | File | SHA-256 |
 | --- | --- |
-| Silvercellar-1.0.0-Setup-x64.exe | `d529ae763faf086a6cf1b8fef2a35c1ee0847876eacbc7565516e0a64505f44c` |
-| Silvercellar-1.0.0-Portable-x64.zip | `0ba1dea7670af1cd055e4f0f09231fa05bfb6ef2dfd8e06a98f92426e74487a5` |
-| Silvercellar-1.0.0-ThirdPartySources.zip | `3e12e1586a445bb2c9031aa6db123c4b09a1e3bc2f81f9a39bb10e4f3e8d8eb2` |
+| Silvercellar-2.0.0-Setup-x64.exe | `dfb472f3161b5147f74cfbb34220d0338cdfeccca6538633f61f28673a253518` |
+| Silvercellar-2.0.0-Portable-x64.zip | `e8d519f7321ae329b44967bbd3ddb89b448115368b5129d240780f4f3a136256` |
+| Silvercellar-2.0.0-ThirdPartySources.zip | `d4fd3db31d5c59d78f386998c930480bae8582b7baff62838689870ebf5ae3fb` |
 
-The x64 executable is built from Python 3.13.2 with PyInstaller 6.22.3 and Inno Setup 6.7.3. The frozen build includes the calibrated film tables, Lucide artwork, the two CC0 photo crops, the unchanged profile license and third-party notices. There is no signing certificate in this build. An unsigned Windows application can trigger a reputation warning.
+The [release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.0.0) supplies a checksum manifest for all seven payloads. The [verification tool](../scripts/verify_release.py) checks ZIPs, matches source and gallery inventories to Git, compares separate integration files to the portable copy, and optionally compares every remote digest. [Build instructions](BUILD.md) describe the commands.
 
-## Automated results on Windows 11
+## Windows tests
 
-| Run | Observed outcome |
+| Exercise | Observations |
 | --- | --- |
-| Full locked environment and verified camera files | **102 passed**, including tests that explicitly select the CPU and CUDA implementations |
-| Fresh CPU-only runtime environment, no downloaded photos | **83 passed**, 19 skipped. Six require the external camera samples and 13 require CUDA. Colour issued two warnings for optional SciPy and Matplotlib functionality. |
-| CPU-only Qt end-to-end exercise | Passed import, edit, comparison, microscope, export and reopen using the offscreen plugin |
-| Frozen Windows application | Full-resolution decode of five CC0 camera files and the generated HEIC, then all view and export paths in the smoke test |
-| Extracted release ZIP | Archive CRC check passed. Extracted program passed the smoke test with no developer tools on PATH. |
-| Windows 11 installer | Installed into a new temporary directory, launched the installed copy, developed and exported the test photograph, restored edits and seed, and uninstalled. The program directory was removed. |
-| Independent CPU-only package build | The PowerShell build script produced an installer and portable ZIP in the separate CPU tree. The CPU-only frozen application passed its smoke test. The release includes the CUDA library as well. |
+| Complete development environment | 195 passed, including numerical, UI, video, reference calibration, catalog integrity, update handoff, editor and backend checks. The final build ran the suite before freezing. |
+| Minimal environment | A separate archive at 1861b27, with the runtime and test locks, CPU renderer and no camera downloads, passed 171 tests and skipped 23. Colour warned that optional SciPy and Matplotlib functions were absent. The Qt smoke test passed. After applying the final shot detection change, all 19 CPU video and Motion tests passed in the same clean environment. |
+| Frozen desktop | Native Windows Qt with the system-only PATH. Built-in RAW, HEIF, OpenEXR, JPEG, PNG and TIFF components loaded. The application ran its [end-to-end smoke test](../silvercellar/smoke.py). |
+| Installed application | Installed the final x64 installer to a new directory under Windows 11. Ran [the installed copy with CUDA](windows-smoke.json), verified the saved edits after reopen and uninstalled. The application directory was removed. |
+| Portable archive | Validated ZIP CRCs and extracted all 535 entries. [The extracted executable](portable-smoke.json) passed with AMD OpenCL selected and no development environment on PATH. |
+| OpenFX | The native suite harness loaded the packaged bundle and exercised the frozen worker. It passed 53 stocks, 12 controls, premultiplied RGBA, negative row stride, out-of-order requests at frames 3, 17 and 3, and bypass. |
+| Editor exchange | The native launcher delivered two Unicode TIFF paths to a stub host in order. [TIFF and host contract tests](EDITORS.md#test-coverage) exercise real edited output, sidecars, multiple generations and cancellation. |
+| Update source | The release client queried the live private API, excluded the v2 draft and staged the v1 installer. Downloaded bytes matched the original. [Automatic handoff checks](UPDATES.md#verification-scope) use test doubles. |
 
-The [desktop smoke harness](../silvercellar/smoke.py) drives actual Qt widgets, the catalog and background workers. It uses an isolated catalog and copies a supplied demo as its input. It changes exposure, makes a virtual copy, switches stocks, undoes and redoes, renders all six looks and five test exposures, opens split, microscope and light table, exports JPEG, PNG, both TIFF variants and the untouched original, and reconstructs the window from the saved catalog. The extended check also decodes ARW, NEF, CR3, DNG, iPhone 12 Pro ProRAW and HEIC. This is a programmatic workflow test. It does not require interacting with an OS file picker.
+The smoke test creates a temporary catalog, imports a copy of a sample and changes exposure. It makes a virtual copy, switches stock, checks undo and redo, renders contact sheets and exposure strips, opens the microscope, queues files and compares the unchanged source bytes. It checks that reopening restores exposure and grain seed. Additional checks cover a subject mask, five suggestions, an extended recipe, a floating-point OpenEXR, a 17³ LUT and three decoded frames from an actual H.264 export.
 
-An early frozen build failed to load a Cython dependency for Little CMS. The corrected [packaging recipe](../Silvercellar.spec) explicitly includes it. The hashes here identify the retested build.
+## Migrating from version 1
 
-## Fresh offline installation
+A copy of the v1.0.0 package smoke catalog supplied four frame records, five queued job records, one preference and no named recipes. The [migration test](../validation/migration.py) compared every initial database row, edited a copy with a v2-only stock, undid the change and checked SQLite integrity. The legacy SHA-256 remained unchanged. Developing the original saved Night 640T job at +1 EV on CUDA reproduced all **6,480,000 linear RGB components** of the v1 32-bit TIFF exactly. This is a regression check on one versioned job. [Record with the recipe and digests](../validation/migration.json)
 
-**Passed** on a disposable VMware Workstation VM with a new 64 GB disk, four vCPUs, 6 GB RAM, no network adapter, no GPU passthrough and no developer Python. The guest ran [Windows Server 2025 Standard Evaluation](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025) with Desktop Experience, build 26100. A separate Windows 11 run covered the real laptop and GPU. The fresh guest was a server edition of Windows.
+To repeat, run the original portable 1.0.0 program with `--self-test` and a fresh absolute output folder. After it exits, run `.venv/Scripts/python.exe -m validation.migration <folder>` from the v2 checkout. Use a dedicated test folder. Each invocation of the desktop self-test uses a fresh frame seed.
 
-The guest checked network availability, Python launchers on PATH, Python registry entries and the absence of a previous installation. A read-only virtual DVD carried the exact installer identified above and six additional sample inputs. The guest hashed the installer before running Inno Setup. It loaded the installed program on CPU using the native Windows Qt platform. All three process exit codes were zero. The program verified that its test original was unchanged and its saved seed and exposure survived reopening. The uninstaller removed the installed directory.
+## Video and photography
 
-The release contains the [guest test result](offline-smoke.json), [guest serial log](offline-install.txt) and [Windows 11 packaged smoke result](windows-smoke.json). The guest's serial port replaced non-ASCII punctuation with question marks. The JSON retains the original Unicode labels.
+- [Motion](MOTION.md) includes short 1080p and 4K clips with known cut and sound timing. Tests cover random seeks, repeatability, variable timestamps, checkpoint recovery and HDR metadata. A [second exercise](gallery.md#experiments-and-recordings) used three photograph pans. The initial detector missed the cut at frame 48. The revised detector checks scene structure as well as code values. It found both cuts at 48 and 96, with all 144 timestamps retained. The correction has regression tests for an exposure change and a pan. Hard-cut detection can still fail on unfamiliar footage.
+- [Numerical validation](measurements.md) covers published neutral density, MTF, 48 µm granularity, point sources and backend agreement. [Independent real scan comparisons](comparison.md) show much larger errors than implementation comparisons. A spectral model cannot recover clipped data or a unique spectrum from RGB. Neither the look of every emulsion nor device-specific scanner or lens accuracy has been independently established.
+- [Performance tests](performance.md) distinguish worker latency from widget paint and full export. [OpenCL checks](OPENCL.md) exercise both AMD and NVIDIA. Intel hardware was unavailable.
+- [Roll analysis](../validation/roll.json) used 512 distinct 448 × 299 JPEG variations. The UI recorder verified [60 simultaneous proofs](gallery/roll.png). This does not measure importing 512 full-size RAW files.
+- The [blind viewer](comparison.md#reproduction) has a scoring and randomization test. No human preference ratings were collected. Direct competitor timings cover [Negs](NEGS.md), spektrafilm and a G’MIC control. There are no Dehancer or FilmMatch timings.
 
-### Visual review
+## Visual checks
 
-Inspected the native Windows widgets at [100%](screens/darkroom.png) and [150%](screens/split-150.png), including [contact sheet](screens/contact.png) and [microscope](screens/scope.png) views. Inspected a one-to-one pixel crop of the developed JPEG around bright signage, architectural texture and a dark sky. Qt's separate offscreen test platform lacked Windows font rendering. Visual review used the native Windows platform.
+Reviewed the actual [desktop](gallery/develop.png), [microscope](gallery/microscope.png), [reference proofs](gallery/reference.png), [motion timeline](gallery/motion.png), [roll](gallery/roll.png), [sky selection](gallery/sky.png), four photograph pairs and the grain, lens and halation details. The sky selector can leave gaps in bright cloud bands. Confirm selection overlays before applying a local adjustment.
 
-### Numerical scope
+GitHub returned rendered HTML for the repository README. Local headless Edge checks used that HTML, the tracked images and the light and dark styles from github-markdown-css 5.9.0. All 13 figures decoded with sections expanded. Both styles fit 1140 px and 420 px browser widths. The offline gallery loaded four equal-dimension pairs. Its keyboard divider and 375 px layout passed. The offline film browser decoded all 53 proofs and returned the expected evidence counts. Search, cross-filter comparison, keyboard dismissal, changing a comparison film and the empty state passed. This checks Markdown rendering and approximates the site's themes. A signed-in visual session on the live website was unavailable.
 
-The [full report](measurements.md) measures pre-inversion density, Status M interpretation, MTF in cycles/mm, grain through a 48 µm aperture, point lights, CPU and CUDA agreement and 12/24/48 MP timings. [Reference results](reference.json) cover 2,197 in-gamut patches per measured color stock on the calibrated print path. These comparisons check the specific tested models. They do not establish equivalence to a physical negative in arbitrary lighting.
+## External limits
 
-The [workflow tests](../tests/test_workflow.py) verify metering reuse, the absence of a partial export on interruption and exact agreement of 32-bit float TIFF values with the native output array. They compare a central window to the film sampler at identical pitch. Separate [engine tests](../tests/test_engine.py) exercise subpixel integration, matched tile boundaries and memory backoff.
-
-### Hosted CI
-
-The GitHub Actions runner did not start because the account was blocked for billing or usage limits. The Windows regression commands were run locally in a fresh CPU-only environment. No hosted CI pass is claimed. The private repository contains the [Windows test workflow](../.github/workflows/windows.yml) and the [manual installer workflow](../.github/workflows/clean.yml).
+The named commercial hosts Resolve, Lightroom Classic, Photoshop and Capture One were unavailable. Native, file and host API tests cannot certify those applications. An Intel adapter, a publisher certificate and a human blind panel were unavailable. GitHub Actions declined to launch due to account billing or spending limits. Local Windows tests and the isolated guest are separate from hosted CI. [Windows workflow](../.github/workflows/windows.yml) · [Optional offline container](../.github/workflows/clean.yml)

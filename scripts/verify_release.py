@@ -78,6 +78,18 @@ def main():
         check(digest(path)==sha,"Digest mismatch for "+filename)
         if path.suffix=='.zip':archive(path,rev)
         print("Checked",filename,flush=True)
+    guide=(ROOT/"docs/QA.md").read_text(encoding="utf-8-sig")
+    guest=(ROOT/"docs/offline-install.txt").read_text(encoding="ascii")
+    for suffix in ("Setup-x64.exe","Portable-x64.zip","ThirdPartySources.zip"):
+        key=NAME+"-"+suffix
+        check(sums[key] in guide,"Missing current QA digest for "+key)
+    check("SHA256 "+sums[NAME+"-Setup-x64.exe"].upper() in guest,"Wrong offline build")
+    check("Final result True" in guest and "Removed app directory: True" in guest,"Installer verification")
+    for record,backend in (("windows","CUDA"),("portable","OPENCL"),("offline","CPU")):
+        results=json.loads((ROOT/"docs"/(record+"-smoke.json")).read_text(encoding="utf-8-sig"))
+        check(results["passed"] and results["reopened"] and backend in results["device"],record)
+        check(results["additional"]["stocks"]==53 and results["additional"]["frames"]==3,record)
+    print("Current installer, portable and guest evidence matches")
     if not args.remote: return
     meta=api("")
     check(meta["private"] and meta["full_name"]==REPO,"Wrong repository")

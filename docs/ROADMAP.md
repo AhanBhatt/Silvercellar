@@ -10,7 +10,7 @@ The [v1.0.0 baseline](https://github.com/AhanBhatt/Silvercellar/releases/tag/v1.
 - [x] 1.5 · Registration, chart and bracket fitting, independent profile check, validation and randomized comparison software. [Calibration](advisor.md) · [Diagnostics and benchmarks](comparison.md)
 - [x] 2.0 · Motion projects, timeline, sound in exports, resumable segments, NVENC, native OpenFX filter and shared-memory worker. [Video tests](MOTION.md) · [OpenFX harness](../ofx/README.md)
 - [x] Documentation, photographic proofs, interactive gallery, demonstrations, diagrams and [reproduction instructions](gallery.md)
-- [x] Local distribution build, Windows 11 install and uninstall, portable extraction and packaged smoke tests. [QA](QA.md)
+- [x] Local distribution build, Windows 11 install and uninstall, portable extraction, packaged smoke tests and a [v1 catalog and image regression](../validation/migration.json). [QA](QA.md)
 - [ ] Clean offline Windows guest, in-place rollback and upgrade
 - [ ] Match the private release, tag and eight remote digests to the tested build
 

@@ -16,7 +16,8 @@ try {
     git archive --format=zip "--prefix=$prefix/" "--output=release/$source" HEAD
     if ($LASTEXITCODE) { throw 'Source archive failed' }
     $gallery="$prefix-Gallery.zip"
-    git archive --format=zip "--prefix=Silvercellar Gallery/" "--output=release/$gallery" HEAD:docs/gallery
+    $galleryDate = git log -1 --format=%cI -- docs/gallery
+    git archive --format=zip "--mtime=$galleryDate" "--prefix=Silvercellar Gallery/" "--output=release/$gallery" HEAD:docs/gallery
     if ($LASTEXITCODE) { throw 'Gallery archive failed' }
     $plugins="$prefix-Integrations.zip"
     $parts=@('integrations','Silvercellar.ofx.bundle','Install-OFX.ps1') | ForEach-Object {

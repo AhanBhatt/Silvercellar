@@ -1,0 +1,35 @@
+{
+  "legacy_sha256": "89dfaf450fd50dc5d0406272a43af7861b52ad0b933638a66856d9742cb45bf8",
+  "unchanged": true,
+  "initial_rows_equal": true,
+  "counts": {
+    "frames": 4,
+    "recipes": 0,
+    "prefs": 1,
+    "jobs": 5
+  },
+  "input_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+  "previous_tiff_sha256": "218d49a962cb00e51eb1adc55ff7b97568248f9fe8b803dbd2327747cdebcbf8",
+  "recipe": {
+    "balance": 0.0,
+    "contrast": 1.0,
+    "exposure": 1,
+    "format": "35mm",
+    "grain": 1.0,
+    "halation": 1.0,
+    "paper": false,
+    "push": 0.0,
+    "seed": 909149519,
+    "stock": 0,
+    "wb": 0.0
+  },
+  "backend": "cuda",
+  "shape": [
+    1200,
+    1800,
+    3
+  ],
+  "max_abs_linear": 0.0,
+  "mean_abs_linear": 0.0,
+  "components_different": 0
+}
