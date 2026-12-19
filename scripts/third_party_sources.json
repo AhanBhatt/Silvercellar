@@ -1,0 +1,549 @@
+[
+  {
+    "name": "spektrafilm",
+    "version": "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc",
+    "license": "GPL-3.0, CC-BY-SA-4.0 profiles",
+    "url": "https://codeload.github.com/andreavolpato/spektrafilm/tar.gz/3bb2c2d2801ff68b92019cf1dbcbb133d60832bc",
+    "file": "spektrafilm-3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.tar.gz",
+    "sha256": "b2aca043227bb76f7f09eef4466cd8f9410f0cd5832ae2f4d045b80cb13b328f"
+  },
+  {
+    "name": "CPython",
+    "version": "3.13.2",
+    "license": "PSF-2.0",
+    "url": "https://www.python.org/ftp/python/3.13.2/Python-3.13.2.tar.xz",
+    "file": "Python-3.13.2.tar.xz",
+    "sha256": "d984bcc57cd67caab26f7def42e523b1c015bbc5dc07836cf4f0b63fa159eb56"
+  },
+  {
+    "name": "CPython / libffi",
+    "version": "3.4.4",
+    "license": "MIT",
+    "url": "https://codeload.github.com/python/cpython-source-deps/tar.gz/refs/tags/libffi-3.4.4",
+    "file": "libffi-3.4.4.tar.gz",
+    "sha256": "9d802681adfea27d84cae0487a785fb9caa925bdad44c401b364c59ab2b8edda"
+  },
+  {
+    "name": "CPython / openssl",
+    "version": "3.0.15",
+    "license": "Apache-2.0",
+    "url": "https://codeload.github.com/python/cpython-source-deps/tar.gz/refs/tags/openssl-3.0.15",
+    "file": "openssl-3.0.15.tar.gz",
+    "sha256": "1550c87996a0858474a9dd179deab2c55eb73726b9a140b32865b02fd3d8a86b"
+  },
+  {
+    "name": "CPython / sqlite",
+    "version": "3.45.3.0",
+    "license": "Public domain",
+    "url": "https://codeload.github.com/python/cpython-source-deps/tar.gz/refs/tags/sqlite-3.45.3.0",
+    "file": "sqlite-3.45.3.0.tar.gz",
+    "sha256": "730e4a3efd6a63828bee499940fb13acc2a32c182502ce8a1d970387895d0504"
+  },
+  {
+    "name": "CPython / bzip2",
+    "version": "1.0.8",
+    "license": "bzip2-1.0.6",
+    "url": "https://codeload.github.com/python/cpython-source-deps/tar.gz/refs/tags/bzip2-1.0.8",
+    "file": "bzip2-1.0.8.tar.gz",
+    "sha256": "ab8d1b0cc087c20d4c32c0e4fcf7d0c733a95da12cedc6d63b3f0a9af07427e2"
+  },
+  {
+    "name": "CPython / xz",
+    "version": "5.2.5",
+    "license": "Public domain, LGPL-2.1+, GPL-2.0+",
+    "url": "https://codeload.github.com/python/cpython-source-deps/tar.gz/refs/tags/xz-5.2.5",
+    "file": "xz-5.2.5.tar.gz",
+    "sha256": "a15c168e39e87d750c3dc766edc7f19bdda57dacf01e509678467eace91ad282"
+  },
+  {
+    "name": "CPython / zlib",
+    "version": "1.3.1",
+    "license": "Zlib",
+    "url": "https://codeload.github.com/python/cpython-source-deps/tar.gz/refs/tags/zlib-1.3.1",
+    "file": "zlib-1.3.1.tar.gz",
+    "sha256": "e3f3fb32564952006eb18b091ca8464740e5eca29d328cfb0b2da22768e0b638"
+  },
+  {
+    "name": "pyside-setup",
+    "version": "6.12.1",
+    "license": "LGPL-3.0, GPL and other individual component licenses",
+    "url": "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/pyside-setup-everywhere-src-6.12.1.tar.xz",
+    "file": "pyside-setup-everywhere-src-6.12.1.tar.xz",
+    "sha256": "0aa1cc6fccad1a3d326c01a793597d2c7cc9c81a9da2c2dd37e5d0bab04f2300"
+  },
+  {
+    "name": "qtbase",
+    "version": "6.12.1",
+    "license": "LGPL-3.0, GPL and other individual component licenses",
+    "url": "https://download.qt.io/archive/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz",
+    "file": "qtbase-everywhere-src-6.12.1.tar.xz",
+    "sha256": "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53"
+  },
+  {
+    "name": "qtimageformats",
+    "version": "6.12.1",
+    "license": "LGPL-3.0, GPL and other individual component licenses",
+    "url": "https://download.qt.io/archive/qt/6.12/6.12.1/submodules/qtimageformats-everywhere-src-6.12.1.tar.xz",
+    "file": "qtimageformats-everywhere-src-6.12.1.tar.xz",
+    "sha256": "20a40732228cf0734c5b2335d4a816c1cab97dcdcc6d13073c0b1065e1c6c608"
+  },
+  {
+    "name": "qtsvg",
+    "version": "6.12.1",
+    "license": "LGPL-3.0, GPL and other individual component licenses",
+    "url": "https://download.qt.io/archive/qt/6.12/6.12.1/submodules/qtsvg-everywhere-src-6.12.1.tar.xz",
+    "file": "qtsvg-everywhere-src-6.12.1.tar.xz",
+    "sha256": "6a7157a9a0556a129ae6582c7fbe57a0d6c0b83083cfcbd38d5d4a93b30c46e1"
+  },
+  {
+    "name": "LibRaw",
+    "version": "0b56545a4f828743f28a4345cdfdd4c49f9f9a2a",
+    "license": "LGPL-2.1 or CDDL-1.0",
+    "url": "https://codeload.github.com/LibRaw/LibRaw/tar.gz/0b56545a4f828743f28a4345cdfdd4c49f9f9a2a",
+    "file": "LibRaw-0b56545a4f828743f28a4345cdfdd4c49f9f9a2a.tar.gz",
+    "sha256": "f3c73ae4b296cc7510613636bad62c0ea3ab46204c8d6732f5da62d7b406f964"
+  },
+  {
+    "name": "LibRaw-cmake",
+    "version": "6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/LibRaw/LibRaw-cmake/tar.gz/6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8",
+    "file": "LibRaw-cmake-6e26c9e73677dc04f9eb236a97c6a4dc225ba7e8.tar.gz",
+    "sha256": "d0ecc870bb395ca05d4de61314d092437bb37afac1e17131cc64c58e57369a11"
+  },
+  {
+    "name": "x265",
+    "version": "e9b88125dc21393b3fd8d68e98083bdfb89778a8",
+    "license": "GPL-2.0",
+    "url": "https://codeload.github.com/Multicorewareinc/x265/tar.gz/e9b88125dc21393b3fd8d68e98083bdfb89778a8",
+    "file": "x265-e9b88125dc21393b3fd8d68e98083bdfb89778a8.tar.gz",
+    "sha256": "33000d9a74e382a1d4d3f56cc3ea9da139f425b56af33c06fadf0547034a2d1b"
+  },
+  {
+    "name": "libheif",
+    "version": "v1.23.6",
+    "license": "LGPL-3.0",
+    "url": "https://codeload.github.com/strukturag/libheif/tar.gz/v1.23.6",
+    "file": "libheif-v1.23.6.tar.gz",
+    "sha256": "c9a00b0452f5c16d72ef71e5e40c0e90fbe2ad37148d27a1b2f9bb21546f5f03"
+  },
+  {
+    "name": "libde265",
+    "version": "v1.1.3",
+    "license": "LGPL-3.0",
+    "url": "https://codeload.github.com/strukturag/libde265/tar.gz/v1.1.3",
+    "file": "libde265-v1.1.3.tar.gz",
+    "sha256": "189baa08fd6d2dd34db099de411bd6b2e6bd5eb88e81236a3d0fa3826b9715c4"
+  },
+  {
+    "name": "Little-CMS",
+    "version": "lcms2.20",
+    "license": "MIT",
+    "url": "https://codeload.github.com/mm2/Little-CMS/tar.gz/lcms2.20",
+    "file": "Little-CMS-lcms2.20.tar.gz",
+    "sha256": "49908a4492fe7fc886517d636474bd953ebe698d38ecd3ee5862dfa308dd43ae"
+  },
+  {
+    "name": "Imath",
+    "version": "v3.1.10",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/AcademySoftwareFoundation/Imath/tar.gz/v3.1.10",
+    "file": "Imath-v3.1.10.tar.gz",
+    "sha256": "f2943e86bfb694e216c60b9a169e5356f8a90f18fbd34d7b6e3450be14f60b10"
+  },
+  {
+    "name": "openexr",
+    "version": "v3.3.5",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/AcademySoftwareFoundation/openexr/tar.gz/v3.3.5",
+    "file": "openexr-v3.3.5.tar.gz",
+    "sha256": "cb0c88710c906c9bfc59027eb147e780d508c7be1a90b43af3ec9e3c2987b70d"
+  },
+  {
+    "name": "freetype",
+    "version": "VER-2-14-1",
+    "license": "FTL or GPL-2.0",
+    "url": "https://codeload.github.com/freetype/freetype/tar.gz/VER-2-14-1",
+    "file": "freetype-VER-2-14-1.tar.gz",
+    "sha256": "44bd69d1f0750603410cfd4f26f1c5523c5a3a087a2dfa8639b757dc7c6677be"
+  },
+  {
+    "name": "openjpeg",
+    "version": "v2.5.4",
+    "license": "BSD-2-Clause",
+    "url": "https://codeload.github.com/uclouvain/openjpeg/tar.gz/v2.5.4",
+    "file": "openjpeg-v2.5.4.tar.gz",
+    "sha256": "a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a"
+  },
+  {
+    "name": "MSYS2 libheif",
+    "version": "1.23.6-1",
+    "license": "LGPL-3.0",
+    "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libheif-1.23.6-1.src.tar.zst",
+    "file": "mingw-w64-libheif-1.23.6-1.src.tar.zst",
+    "sha256": "6ab1a041fee5ddf2ddd18de511296e1643c31f3731dad926bec0c2742a50fd56"
+  },
+  {
+    "name": "MSYS2 libde265",
+    "version": "1.1.3-1",
+    "license": "LGPL-3.0",
+    "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libde265-1.1.3-1.src.tar.zst",
+    "file": "mingw-w64-libde265-1.1.3-1.src.tar.zst",
+    "sha256": "53afb489bf59cc6f31630cee418179394d4047d5a60be1315db523a1a357b162"
+  },
+  {
+    "name": "MSYS2 x265",
+    "version": "4.3-1",
+    "license": "GPL-2.0",
+    "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-x265-4.3-1.src.tar.zst",
+    "file": "mingw-w64-x265-4.3-1.src.tar.zst",
+    "sha256": "f2f94e2dd88cd9ce917bd68eb6cb3f41e15d63d56efbfa386416800efa3eae10"
+  },
+  {
+    "name": "MSYS2 gcc",
+    "version": "16.2.0-5",
+    "license": "GPL-3.0 with GCC exception for runtime libraries",
+    "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-5.src.tar.zst",
+    "file": "mingw-w64-gcc-16.2.0-5.src.tar.zst",
+    "sha256": "8bd5fd785bdf8ed2b6c3baedeb37d3fb724a79cd57802165d9a784da00980661"
+  },
+  {
+    "name": "libtiff",
+    "version": "4.7.1",
+    "license": "libtiff",
+    "url": "https://download.osgeo.org/libtiff/tiff-4.7.1.tar.xz",
+    "file": "tiff-4.7.1.tar.xz",
+    "sha256": "b92017489bdc1db3a4c97191aa4b75366673cb746de0dce5d7a749d5954681ba"
+  },
+  {
+    "name": "altgraph",
+    "version": "0.17.5",
+    "license": "MIT",
+    "url": "https://files.pythonhosted.org/packages/7e/f8/97fdf103f38fed6792a1601dbc16cc8aac56e7459a9fff08c812d8ae177a/altgraph-0.17.5.tar.gz",
+    "file": "altgraph-0.17.5.tar.gz",
+    "sha256": "c87b395dd12fabde9c99573a9749d67da8d29ef9de0125c7f536699b4a9bc9e7"
+  },
+  {
+    "name": "imagecodecs",
+    "version": "2026.11.11",
+    "license": "BSD-3-Clause",
+    "url": "https://files.pythonhosted.org/packages/b4/a5/f9822d9484b561447bc11e655f13eb3dc690516036ee4d25a57539d0b950/imagecodecs-2026.11.11.tar.gz",
+    "file": "imagecodecs-2026.11.11.tar.gz",
+    "sha256": "f3d0762f3676a2e7caca7d50825b06ec5865c00f18c2b367bb02797aec4e10d8"
+  },
+  {
+    "name": "numpy",
+    "version": "2.5.5",
+    "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+    "url": "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz",
+    "file": "numpy-2.5.5.tar.gz",
+    "sha256": "5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf"
+  },
+  {
+    "name": "openimageio",
+    "version": "3.1.20.0",
+    "license": "Apache-2.0",
+    "url": "https://files.pythonhosted.org/packages/87/56/cf60904e9d4507a65a8eba6b0cb2f9c7379ef3dc79634595e7777a2efdeb/openimageio-3.1.20.0.tar.gz",
+    "file": "openimageio-3.1.20.0.tar.gz",
+    "sha256": "2617e2badb54ce08a808b4561d4b8a0317431d57529b1265102feb7a98f516f5"
+  },
+  {
+    "name": "packaging",
+    "version": "26.4",
+    "license": "Apache-2.0 OR BSD-2-Clause",
+    "url": "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz",
+    "file": "packaging-26.4.tar.gz",
+    "sha256": "c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a"
+  },
+  {
+    "name": "pefile",
+    "version": "2024.8.26",
+    "license": "MIT",
+    "url": "https://files.pythonhosted.org/packages/03/4f/2750f7f6f025a1507cd3b7218691671eecfd0bbebebe8b39aa0fe1d360b8/pefile-2024.8.26.tar.gz",
+    "file": "pefile-2024.8.26.tar.gz",
+    "sha256": "3ff6c5d8b43e8c37bb6e6dd5085658d658a7a0bdcd20b6a07b1fcfc1c4e9d632"
+  },
+  {
+    "name": "pillow",
+    "version": "12.3.0",
+    "license": "MIT-CMU",
+    "url": "https://files.pythonhosted.org/packages/1c/3d/bb7fca845737cf9d7dbde16ed1843984665ff2e0a518f5db43e77ec540b9/pillow-12.3.0.tar.gz",
+    "file": "pillow-12.3.0.tar.gz",
+    "sha256": "3b8182a766685eaa002637e28b4ec8d6b18819a0c71f579bf0dbaa5830297cce"
+  },
+  {
+    "name": "pillow-heif",
+    "version": "1.8.1",
+    "license": "BSD-3-Clause (source), GPL-2.0 (published Windows wheel)",
+    "url": "https://files.pythonhosted.org/packages/44/c1/82145984920ca055675af2c2795bd30da6f7461215c41f3c1eacb3d66353/pillow_heif-1.8.1.tar.gz",
+    "file": "pillow_heif-1.8.1.tar.gz",
+    "sha256": "521ebffb8a181d56c3904e5a61f20903edee0d9d3275967b8fb345f866215c06"
+  },
+  {
+    "name": "pyinstaller",
+    "version": "6.22.3",
+    "license": "GPL-2.0+ with bootloader exception",
+    "url": "https://files.pythonhosted.org/packages/63/41/f90302845945abd4ed647933ff5ee7c6ac93983187be67f897b6cb613331/pyinstaller-6.22.3.tar.gz",
+    "file": "pyinstaller-6.22.3.tar.gz",
+    "sha256": "05eb2f5615503e72939a7224d68b4aff572c6b0438ee4a17d0a4b481f399362d"
+  },
+  {
+    "name": "pyinstaller-hooks-contrib",
+    "version": "2026.11",
+    "license": "GPL-2.0+ (build hooks), Apache-2.0 (runtime hooks)",
+    "url": "https://files.pythonhosted.org/packages/3f/e8/6b548b5b5a43e830406ba8bbcaffaa15e1488d4ea5f5abd774db96976d0b/pyinstaller_hooks_contrib-2026.11.tar.gz",
+    "file": "pyinstaller_hooks_contrib-2026.11.tar.gz",
+    "sha256": "f7e95f6fccc8a7120464fb3cd2bcaad8e89009665290cedb1e72231fc0314de8"
+  },
+  {
+    "name": "pywin32-ctypes",
+    "version": "0.2.3",
+    "license": "BSD-3-Clause",
+    "url": "https://files.pythonhosted.org/packages/85/9f/01a1a99704853cb63f253eea009390c88e7131c67e66a0a02099a8c917cb/pywin32-ctypes-0.2.3.tar.gz",
+    "file": "pywin32-ctypes-0.2.3.tar.gz",
+    "sha256": "d162dc04946d704503b2edc4d55f3dba5c1d539ead017afa00142c38b9885755"
+  },
+  {
+    "name": "setuptools",
+    "version": "84.2.1",
+    "license": "MIT",
+    "url": "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz",
+    "file": "setuptools-84.2.1.tar.gz",
+    "sha256": "3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc"
+  },
+  {
+    "name": "colour-science",
+    "version": "0.4.7",
+    "license": "BSD-3-Clause",
+    "url": "https://files.pythonhosted.org/packages/f4/66/6e2216ffae6f0008118c99d6f425f7591e688671ab99f5636f7f65021395/colour_science-0.4.7.tar.gz",
+    "file": "colour_science-0.4.7.tar.gz",
+    "sha256": "b34773dc4dd3f9ba99cca5297fa10e9f532134d994b3a2308dacbe970dfd5079"
+  },
+  {
+    "name": "rawpy",
+    "version": "a411daac7d5bf1ab07f6285164e41596a205393e",
+    "license": "MIT",
+    "url": "https://raw.githubusercontent.com/letmaik/rawpy/a411daac7d5bf1ab07f6285164e41596a205393e/",
+    "file": "rawpy",
+    "sha256": {
+      ".gitattributes": "e753774a5c6c845d5b43db5e4e133c8b7308c233f036517be1e2ae01cb068790",
+      ".github/scripts/build-linux.sh": "0b253e361a9980702a4ced1ca212f188604f5840aeadbeb7e4ddd730d0ba874b",
+      ".github/scripts/build-macos.sh": "7348730436971fe3b242a9c826d064619106f3eeb7b265b467d6bc61cbcafde7",
+      ".github/scripts/build-windows.ps1": "616af9e6d0aa32adb181b0d2254c061fe963905eff4cd659ae4fb228fc8eb450",
+      ".github/scripts/check_sha256.sh": "48cf6fcd07dc3041f84b527dd729eee31ecece15f3466581fac6adfa7cf22143",
+      ".github/scripts/install-miniconda.ps1": "f4091de661e02dd46a074d411db36f6641d71d20c86702363237a4e4437e759e",
+      ".github/scripts/retry.sh": "d963bdba7f31d246ab4f606d6352141a060edc2caa117d5f5ceb3d1142521cf2",
+      ".github/scripts/test-linux.sh": "99434b51c07ba5f4fcec8d4646d8e015d3272136b16e650a6e6d73e3c9fb5dd5",
+      ".github/scripts/test-macos.sh": "2f6195802972b171d0c46c94e7596e758846d203b4afcc0ce2362fc989db6d6e",
+      ".github/scripts/test-windows.ps1": "4e15b6084dba32315e094194de6c45531d13075d3a6ef89686756c687773a3a8",
+      ".github/workflows/ci.yml": "652af0932fb6ddebc4d11e7ffe59226d86d1a46e88d264731e40da9d6642a074",
+      ".gitignore": "77379a9a7ec112a5d7742a4511beae5fa441ca785c7563f5f1fc370b226498a9",
+      ".gitmodules": "e2a1c0eb5f0ec4ed1d4c35f27250646dda1daa657c5092dcd6e8cea0f5f73475",
+      "DEVELOP.md": "a10ac17c5bb16dd33dadecd90c8b02849e63a6300886611a694448c3fe6e309f",
+      "LICENSE": "2cc0e98a169e1a9927dee3c82d59dfac898a2aad5a1fcdd295db40c2f2fed516",
+      "LICENSE.LibRaw": "eea173a556abac0370461e57e12aab266894ea6be3874c2be05fd87871f75449",
+      "MANIFEST.in": "998aa5fd70916b854776868848435d76ab89cb7266a63d2294f68ed3cd407fe4",
+      "README.md": "2533e5699919a545516790860e866e16b5ee59c3cff6b807def2ddfb4bd2f8cc",
+      "dev-requirements.txt": "30d32c15eab265740a961d7cb1271ce5c9d0d74e29f2757892705f48c8485a02",
+      "rawpy/__init__.py": "509923f6f8c65c4511116bebb382a2fb794d157b92ac0fc2b1d7549467a105a6",
+      "rawpy/_rawpy.pyx": "44c4dd43cfb5413dad6317d54d5cb9557d06d5e124e44bb4c6374db3f1afe6f5",
+      "rawpy/_version.py": "bb47939a58d453490ef00016f9ed44490e3d98ad92ba1a42cbb78296204b9435",
+      "rawpy/data_helper.h": "e5ca6c8573678d03beb17a43fef1599b215c50a12c27f0ee8b0bb7e094f7f173",
+      "rawpy/def_helper.h": "fb117b532b72c05f2738618acbdfa97dfbe664ffc19693c71a178bffb3945302",
+      "rawpy/enhance.py": "27e632b838d11a2ed955212a5dc0a77e8a58833f5937a3fb285cbc8a5c5c3bfe",
+      "setup.py": "c22c008471b4d8704e68a54a094cbee37bcf0b8fd044d4056e6e8936bc64a2ca"
+    }
+  },
+  {
+    "name": "OpenBLAS",
+    "version": "1ad90fb122f1e5d06646c40d807c7d48f38f7d9b",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/OpenMathLib/OpenBLAS/tar.gz/1ad90fb122f1e5d06646c40d807c7d48f38f7d9b",
+    "file": "OpenBLAS-1ad90fb122f1e5d06646c40d807c7d48f38f7d9b.tar.gz",
+    "sha256": "416fb9c60c551ae2dc36124e092948274931acf6af49e9d64e9fdf558d51be93"
+  },
+  {
+    "name": "libexpat",
+    "version": "R_2_6_3",
+    "license": "MIT",
+    "url": "https://codeload.github.com/libexpat/libexpat/tar.gz/R_2_6_3",
+    "file": "libexpat-R_2_6_3.tar.gz",
+    "sha256": "2dbff05dad8ccf08a24d2858c2c16802c22a22db6526db32ecb0fa17eea2ae61"
+  },
+  {
+    "name": "fmt",
+    "version": "12.1.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/fmtlib/fmt/tar.gz/12.1.0",
+    "file": "fmt-12.1.0.tar.gz",
+    "sha256": "ea7de4299689e12b6dddd392f9896f08fb0777ac7168897a244a6d6085043fea"
+  },
+  {
+    "name": "libdeflate",
+    "version": "v1.23",
+    "license": "MIT",
+    "url": "https://codeload.github.com/ebiggers/libdeflate/tar.gz/v1.23",
+    "file": "libdeflate-v1.23.tar.gz",
+    "sha256": "1ab18349b9fb0ce8a0ca4116bded725be7dcbfa709e19f6f983d99df1fb8b25f"
+  },
+  {
+    "name": "libjpeg-turbo",
+    "version": "3.1.2",
+    "license": "BSD-3-Clause, IJG and Zlib",
+    "url": "https://codeload.github.com/libjpeg-turbo/libjpeg-turbo/tar.gz/3.1.2",
+    "file": "libjpeg-turbo-3.1.2.tar.gz",
+    "sha256": "560f6338b547544c4f9721b18d8b87685d433ec78b3c644c70d77adad22c55e6"
+  },
+  {
+    "name": "libjpeg-turbo",
+    "version": "3.1.4.1",
+    "license": "BSD-3-Clause, IJG and Zlib",
+    "url": "https://codeload.github.com/libjpeg-turbo/libjpeg-turbo/tar.gz/3.1.4.1",
+    "file": "libjpeg-turbo-3.1.4.1.tar.gz",
+    "sha256": "a7da42b640377c2a9a9665e2c4b0ea60cd5599afb48c2521e6df0c9dc9d15a25"
+  },
+  {
+    "name": "libultrahdr",
+    "version": "v1.4.0",
+    "license": "Apache-2.0",
+    "url": "https://codeload.github.com/google/libultrahdr/tar.gz/v1.4.0",
+    "file": "libultrahdr-v1.4.0.tar.gz",
+    "sha256": "e7e1252e2c44d8ed6b99ee0f67a3caf2d8a61c43834b13b1c3cd485574c03ab9"
+  },
+  {
+    "name": "minizip-ng",
+    "version": "4.0.10",
+    "license": "Zlib",
+    "url": "https://codeload.github.com/zlib-ng/minizip-ng/tar.gz/4.0.10",
+    "file": "minizip-ng-4.0.10.tar.gz",
+    "sha256": "c362e35ee973fa7be58cc5e38a4a6c23cc8f7e652555daf4f115a9eb2d3a6be7"
+  },
+  {
+    "name": "OpenColorIO",
+    "version": "v2.5.1",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/AcademySoftwareFoundation/OpenColorIO/tar.gz/v2.5.1",
+    "file": "OpenColorIO-v2.5.1.tar.gz",
+    "sha256": "08cb6213ea4edee550ab050509d38204004bee6742c658166b1cf825d0a9381b"
+  },
+  {
+    "name": "libpng",
+    "version": "v1.6.50",
+    "license": "libpng-2.0",
+    "url": "https://codeload.github.com/pnggroup/libpng/tar.gz/v1.6.50",
+    "file": "libpng-v1.6.50.tar.gz",
+    "sha256": "71158e53cfdf2877bc99bcab33641d78df3f48e6e0daad030afe9cb8c031aa46"
+  },
+  {
+    "name": "libpng",
+    "version": "v1.6.58",
+    "license": "libpng-2.0",
+    "url": "https://codeload.github.com/pnggroup/libpng/tar.gz/v1.6.58",
+    "file": "libpng-v1.6.58.tar.gz",
+    "sha256": "a9d4df463d36a6e5f9c29bd6f4967312d17e996c1854f3511f833924eb1993cf"
+  },
+  {
+    "name": "pybind11",
+    "version": "v3.1.0",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/pybind/pybind11/tar.gz/v3.1.0",
+    "file": "pybind11-v3.1.0.tar.gz",
+    "sha256": "ef712655692a2e9bf7bb7874c022564a45f91d847ddee987e720cd9e28849665"
+  },
+  {
+    "name": "robin-map",
+    "version": "v1.4.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/Tessil/robin-map/tar.gz/v1.4.0",
+    "file": "robin-map-v1.4.0.tar.gz",
+    "sha256": "7930dbf9634acfc02686d87f615c0f4f33135948130b8922331c16d90a03250c"
+  },
+  {
+    "name": "libwebp",
+    "version": "v1.6.0",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/webmproject/libwebp/tar.gz/v1.6.0",
+    "file": "libwebp-v1.6.0.tar.gz",
+    "sha256": "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136"
+  },
+  {
+    "name": "yaml-cpp",
+    "version": "0.8.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/jbeder/yaml-cpp/tar.gz/0.8.0",
+    "file": "yaml-cpp-0.8.0.tar.gz",
+    "sha256": "fbe74bbdcee21d656715688706da3c8becfd946d92cd44705cc6098bb23b3a16"
+  },
+  {
+    "name": "brotli",
+    "version": "v1.2.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/google/brotli/tar.gz/v1.2.0",
+    "file": "brotli-v1.2.0.tar.gz",
+    "sha256": "816c96e8e8f193b40151dad7e8ff37b1221d019dbcb9c35cd3fadbfe6477dfec"
+  },
+  {
+    "name": "freetype",
+    "version": "VER-2-14-3",
+    "license": "FTL or GPL-2.0",
+    "url": "https://codeload.github.com/freetype/freetype/tar.gz/VER-2-14-3",
+    "file": "freetype-VER-2-14-3.tar.gz",
+    "sha256": "dc49de6b01a266eef4876a4dd34d9842c475d3e28ff2eff63bd2fb760ab56261"
+  },
+  {
+    "name": "Little-CMS",
+    "version": "lcms2.19.1",
+    "license": "MIT",
+    "url": "https://codeload.github.com/mm2/Little-CMS/tar.gz/lcms2.19.1",
+    "file": "Little-CMS-lcms2.19.1.tar.gz",
+    "sha256": "267705e278e2f7c2fb886c259dadcbaeb2be52748bcbc71c79f08aacacb7a709"
+  },
+  {
+    "name": "libavif",
+    "version": "v1.4.2",
+    "license": "BSD-2-Clause",
+    "url": "https://codeload.github.com/AOMediaCodec/libavif/tar.gz/v1.4.2",
+    "file": "libavif-v1.4.2.tar.gz",
+    "sha256": "2b645287340ba5a631d268b551dc2d72bd73ac33335962dd36dcdb6d8366921d"
+  },
+  {
+    "name": "zlib-ng",
+    "version": "2.3.3",
+    "license": "Zlib",
+    "url": "https://codeload.github.com/zlib-ng/zlib-ng/tar.gz/2.3.3",
+    "file": "zlib-ng-2.3.3.tar.gz",
+    "sha256": "f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1"
+  },
+  {
+    "name": "xz",
+    "version": "v5.8.3",
+    "license": "0BSD, GPL and LGPL by component",
+    "url": "https://codeload.github.com/tukaani-project/xz/tar.gz/v5.8.3",
+    "file": "xz-v5.8.3.tar.gz",
+    "sha256": "8ec1767fa517642ecb4cf08b891ce667ba6f143551e382b07c7ef437bda335e2"
+  },
+  {
+    "name": "qttranslations",
+    "version": "6.12.1",
+    "license": "LGPL-3.0, GPL and other individual component licenses",
+    "url": "https://download.qt.io/archive/qt/6.12/6.12.1/submodules/qttranslations-everywhere-src-6.12.1.tar.xz",
+    "file": "qttranslations-everywhere-src-6.12.1.tar.xz",
+    "sha256": "5d537a0b849df9a0586fb20435ce232bc3e21e95025134f6ea8f5cc19622158a"
+  },
+  {
+    "name": "HarfBuzz",
+    "version": "14.2.1",
+    "license": "MIT",
+    "url": "https://github.com/harfbuzz/harfbuzz/releases/download/14.2.1/harfbuzz-14.2.1.tar.xz",
+    "file": "harfbuzz-14.2.1.tar.xz",
+    "sha256": "a54a5d8e9380a41fbb762ce367bcbf7704792dfca0d93f1bbca86c5a57902e0e"
+  },
+  {
+    "name": "giflib",
+    "version": "5.2.1",
+    "license": "MIT",
+    "url": "https://deb.debian.org/debian/pool/main/g/giflib/giflib_5.2.1.orig.tar.gz",
+    "file": "giflib-5.2.1.tar.gz",
+    "sha256": "31da5562f44c5f15d63340a09a4fd62b48c45620cd302f77a6d9acf0077879bd"
+  }
+]

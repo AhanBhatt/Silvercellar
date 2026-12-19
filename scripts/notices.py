@@ -76,7 +76,7 @@ def qt_texts(module, path):
             continue
         if any(f"/{token}/" in name for token in (
             "wayland", "android", "cocoa", "gradle", "wasm", "xcb", "testinternal",
-            "testlib", "dbus", "libpsl", "forkfd",
+            "testlib", "dbus", "forkfd",
         )):
             continue
         records = json.loads(data, strict=False)
@@ -104,7 +104,7 @@ def sections():
     yield f"Python {python_version}   https://www.python.org/", text(
         Path(sys.base_prefix, "LICENSE.txt").read_bytes())
     for package in ("numpy", "OpenImageIO", "Pillow", "pillow-heif", "rawpy", "imagecodecs",
-                    "PyInstaller", "packaging"):
+                    "PyInstaller", "pyinstaller-hooks-contrib", "packaging"):
         dist = distribution(package)
         title = f"{package} {dist.version}"
         yield title, f"https://pypi.org/project/{package}/{dist.version}/"
@@ -116,12 +116,27 @@ def sections():
         yield f"Native library notices / {lib}", text(file.read_bytes())
     for name, (url, sha) in EXTRAS.items():
         yield url, text(fetch(name, url, sha).read_bytes())
+    native = {
+        "CPython / libffi", "CPython / openssl", "CPython / bzip2", "CPython / zlib",
+        "OpenColorIO", "libexpat", "fmt", "libdeflate", "libultrahdr", "minizip-ng",
+        "pybind11", "robin-map", "yaml-cpp", "Little-CMS", "Imath", "libpng",
+    }
+    for asset in json.loads(Path(__file__).with_name("third_party_sources.json").read_text("utf-8")):
+        if asset["name"] not in native:
+            continue
+        archive = fetch(asset["file"], asset["url"], asset["sha256"])
+        with open_tar(archive, "r|*") as tar:
+            for member in tar:
+                if member.name.count("/") == 1 and member.name.split("/")[-1] in {
+                    "LICENSE", "LICENSE.txt", "COPYING", "NOTICE",
+                }:
+                    yield asset["name"] + " " + asset["version"], text(tar.extractfile(member).read())
     for package in ("PySide6-Essentials", "shiboken6"):
         if distribution(package).version != QT:
             raise ValueError(f"Review Qt notice inputs for {package} before rebuilding")
     yield f"Qt {QT}, Qt for Python and Shiboken", """
-Copyright The Qt Company Ltd. and contributors. Qt Core, Gui, Widgets, SVG
-and associated plugins are used as dynamic libraries under the GNU LGPL v3.
+Copyright The Qt Company Ltd. and contributors. Qt Core, Gui, Widgets, SVG,
+Network and associated plugins are used as dynamic libraries under LGPL v3.
 The DLLs may be replaced with compatible versions. Modification for your
 own use and reverse engineering for debugging such modifications are allowed
 as provided by the LGPL. The LGPL v3 and GPL texts are included below.
@@ -161,6 +176,8 @@ This software is based in part on the work of the Independent JPEG Group.
 SQLite is in the public domain. https://sqlite.org/copyright.html
 LibRaw 0.22 is included with rawpy. https://github.com/LibRaw/LibRaw
 HEIC support includes libheif, libde265 and x265. See pillow-heif below.
+See the release's ThirdPartySources.zip and its scripts/third_party_sources.json
+for versioned source archives, SHA-256 hashes and upstream locations.
 """]
     for title, body in sections():
         content.append("\n" + "=" * 72 + "\n" + title.strip() + "\n\n" + body.strip() + "\n")
