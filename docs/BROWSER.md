@@ -60,9 +60,45 @@ For a real-film counterpoint, the [three-scene Gold 200 study](REAL_FILM.md) fou
 
 ### Timing boundary
 
-Headless Edge on the Windows system described in [performance](performance.md) developed a synthetic 6000 × 4000 input with Portrait 400 and alternating ±0.1 EV. [Warm WebGPU medians](../web/engine/tests/gpu.json) were 16.20 ms at 1200 × 800, 24.85 ms at 1600 × 1067 and 317.60 ms at 6000 × 4000. Each preview used twenty samples, full size used five. These observations run from decoded RGBA to readback. They exclude file I/O, display, startup and encoding.
+Headless Edge on the Windows system described in [performance](performance.md) developed a synthetic 6000 × 4000 input with Portrait 400 and alternating ±0.1 EV. [Warm WebGPU medians](../web/engine/tests/gpu.json) were 16.10 ms at 1200 × 800, 22.35 ms at 1600 × 1067 and 287.30 ms at 6000 × 4000. Each preview used twenty samples, full size used five. These observations run from decoded RGBA to readback. They exclude file I/O, display, startup and encoding.
 
 The [orbit test](../web/tests/navigation.json) logged instanced draw submissions on all 180 timed animation callbacks at each of two viewport sizes. The measured rate was 60 submissions per second with p95 intervals of 17 ms in both. It uses one Windows GPU even for the small layout. It excludes scanout, mobile thermals and the time to enter a new region.
+
+### Full photographs and interaction
+
+The [full-file comparison](../web/tests/exports-220.json) sent two included photographs through the live editor, using three recipes. For each, a saved frame supplied the original bytes and exact settings to the Windows reader, CUDA engine and 16-bit PNG writer. We rounded those exported code values to 8-bit sRGB before comparison. Repeating the native path with the browser's decoded input stored as a PNG gave the same error statistics. These are distribution comparisons, separate from comparisons against film.
+
+| Photograph | Recipe | RGB channels | Mean absolute difference in 8-bit codes | Channels above one code | Maximum |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hansaplatz | Portrait 400 | 6,480,000 | 0.00110 | 1 | 2 |
+| Urban Street 02 | Daylight 50D | 4,147,200 | 0.00086 | 0 | 1 |
+| Hansaplatz | Silver 400 | 6,480,000 | 0.00101 | 87 | 2 |
+
+All 17,107,200 values were checked. The [optimized browser build](../web/tests/exports-local.json) reproduced these error counts. This test covers sRGB, default processing and two scenes. Other color spaces, masks and RAW pipelines may differ more.
+
+After the Windows package was built, the Pages editor gained a larger camera buffer for high-memory desktop adapters and a shorter queue for slider edits. It coalesces input while the current render completes. Export tiles keep their original limits. The [first deployment](../web/tests/ui-latency-220.json) and [updated local build](../web/tests/ui-latency-local.json) ran with the same 1440 × 920 Edge layout on the Windows benchmark system. The site and default film were already cached. Networking was disabled during the timed actions.
+
+| Input | Earlier median edit | Updated median edit | Updated first preview | Updated JPEG download |
+| --- | ---: | ---: | ---: | ---: |
+| 12 MP | 83.3 ms | 66.7 ms | 197.5 ms | 827.5 ms |
+| 24 MP | 83.2 ms | 66.7 ms | 280.3 ms | 1,103.1 ms |
+| 48 MP | 233.5 ms | 66.7 ms | 443.8 ms | 1,956.0 ms |
+
+Each new context opened one JPEG enlargement of Hansaplatz and made twelve alternating exposure edits. Open and edit times include waiting for the progress indicator to clear and two subsequent animation callbacks. The export includes the button click, processing, encoding and saving the download. Each open and export was timed once. These boundaries are broader than the kernel test and differ from the Qt paint test. They do not measure the physical display. The sub-33 ms interaction target remains open.
+
+Under [90 continuous input events](../web/tests/drag.json) in about 1.5 seconds with a 48 MP source, the editor submitted 43 previews and drew the final setting within 67.5 ms of the last change. The preview arrays were byte-identical on reset and replay. Browser rescaling on reset changed 66 displayed channel values by one level.
+
+The [live rerun](pages-220.json) after [deployment](https://github.com/AhanBhatt/Silvercellar/actions/runs/50525042474) reproduced the same full-photo error counts. At 48 MP it delivered 62 previews during the drag, with 50.4 ms from the last event to its draw. The median edit remained 66.7 ms. Open and JPEG observations varied more. At 24 MP, opening took 300.3 ms and saving took 1,225.4 ms. At 48 MP, opening took 674.1 ms and saving took 2,284.3 ms. These runs exceeded the requested preview and export targets. The difference between runs is a reason to repeat the measurements on the intended device.
+
+Use these commands after building the site and setting NODE_PATH as below. Set SITE to the public project URL or the loopback URL with its trailing slash. The export comparison uses the desktop CUDA renderer. The drag check needs the 48 MP file generated by the latency test.
+
+~~~powershell
+$env:SITE = 'http://127.0.0.1:7142/'
+node web/tests/checkfiles.cjs
+.venv/Scripts/python.exe web/tests/checkfiles.py
+.venv/Scripts/python.exe web/tests/ui-latency.py
+node web/tests/drag.cjs
+~~~
 
 ## Reproduce
 

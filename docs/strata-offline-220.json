@@ -1,0 +1,75 @@
+{
+  "run": "https://github.com/AhanBhatt/Silvercellar/actions/runs/50524103166",
+  "tag": "v2.2.0",
+  "revision": "61c63c5ccd34c1e1b70dc149f37daeda9e24e3d0",
+  "image": "mcr.microsoft.com/windows/server@sha256:93adeed1829da253ce765d5588938ee522039fdba965194c0c2105fce14976a8",
+  "verification": {
+    "os": "10.0.20348.0",
+    "installerSha256": "0ff90125976556ac1179a866f9bfebc187b2a7b48f76ffd3249145e36bf90b43",
+    "offline": true,
+    "noDeveloperPython": true,
+    "installed": true,
+    "smoke": true,
+    "uninstalled": true
+  },
+  "application": {
+    "codecs": [
+      "0.26.1",
+      "1.8.1"
+    ],
+    "device": "1800 \u00d7 1200    \u00b7    35mm    \u00b7    CPU",
+    "strata_sites": 18432,
+    "strata_device": "CPU",
+    "native_grid": true,
+    "strata_views": [
+      "grains",
+      "section",
+      "light",
+      "compare",
+      "photo",
+      "1:1"
+    ],
+    "export_wait_seconds": {
+      "jpeg": 22.872,
+      "tiff16": 17.043,
+      "tiff32": 17.159,
+      "png": 18.066,
+      "original": 0.025
+    },
+    "exports": {
+      "jpeg": "done",
+      "tiff16": "done",
+      "tiff32": "done",
+      "png": "done",
+      "original": "done"
+    },
+    "reopened": true,
+    "additional": {
+      "stocks": 53,
+      "suggestions": 5,
+      "opencv": "5.1.0",
+      "pyav": "19.1.0",
+      "frames": 3,
+      "exr": true,
+      "recipe": true,
+      "subject": true
+    },
+    "passed": true
+  },
+  "artifact_sha256": {
+    "comparison.png": "3763f0c21349ef4463e7f352b71585ad03dea67ee496d3302f38019d7dabd8a1",
+    "contact.png": "d4cc40808019dac21ccfb3acc5ac935e4329fe6a10395e0ca395c120a8c63641",
+    "darkroom.png": "cddfe71578d4993c203d0cdc86d2cdc6e2dac85c05b790a6a4c3698c3c2572a9",
+    "image.txt": "1d0b1d644521a5e9de1b78b83a0eb8b0ccf8795ca77439e28dcbc08b48764951",
+    "light.png": "1614a937b62743712a2c6f2023b775f4d78197ea5a8b3e379d4e907b15abd401",
+    "native.png": "871103affe29232cab18fb3866e9b9a3677eae26414f0455ce21a30d8351be59",
+    "queue.png": "6122d5c5984c6a5fa253a52258276ea32cbdfed0c13209ef69112797c1179e80",
+    "scope.png": "52ab6bdf960c881a066fa9369081481c5c5c2c40be320f05eae0e14a7379a617",
+    "section.png": "eb52abf945caad0cecc919f14284cb920361563192e573fa0d5a0cee9b9e53ba",
+    "smoke.json": "50d1f95115e86bc71fe6d960194c5537f9e96249cb572679459d3947a344a371",
+    "split.png": "0bd20c06743783ab0d8240ccc9152fc86d661548c8048c492732a513d9baf09f",
+    "strip.png": "5fc16823e788d9a13b121cbbf99a7942d5c50625851b0bf228874a8d41b72750",
+    "table.png": "baf4a419a696da701561a4f48f6175094fee79ff46415df333eddfe1c26dfbf8",
+    "verification.json": "1c439d3b4fd539362bfa93f9ffeffec82c038574736c2d0f4d1e8f7f25c25a44"
+  }
+}

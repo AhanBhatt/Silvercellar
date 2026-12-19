@@ -18,6 +18,8 @@ Development resumed from checkpoint [14b4102](https://github.com/AhanBhatt/Silve
 - [x] Compare the native film model against WebGPU and WebAssembly across all 53 films. Inspect projection differences separately. [Browser evidence](BROWSER.md#evidence)
 - [x] Open, edit, zoom, compare, record and export on the hosted site. Revisit paired views with the same seed and camera. Exercise offline Firefox and WebKit in phone-sized windows.
 - [x] Check six films over different apertures. [Results and limitations](APERTURE_STUDY.md)
+- [x] Verify the installer downloaded from the prerelease in a fresh network-disabled Windows Server container. [Archived results](strata-offline-220.json)
+- [x] Rerun all six [Windows regression groups](https://github.com/AhanBhatt/Silvercellar/actions/runs/50523400801). Compare browser PNG exports and interactive large-frame edits. [Browser results](BROWSER.md#full-photographs-and-interaction)
 - [ ] Measure physical phone and tablet performance, battery use and memory limits. Browser output remains sRGB. Full Windows workflow parity remains open.
 - [ ] Obtain an authorized signing certificate and independent measured micrographs under known processing conditions.
 
