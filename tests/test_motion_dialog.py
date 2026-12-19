@@ -19,8 +19,8 @@ def test_motion_project_edit_and_export(tmp_path):
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.show()
 
-    def wait(fn):
-        deadline = time.monotonic() + 60
+    def wait(fn, timeout=60):
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             app.processEvents()
             if fn():
@@ -49,7 +49,9 @@ def test_motion_project_edit_and_export(tmp_path):
         assert w.number == 11
         target = tmp_path / "finished.mp4"
         w.start_job(target)
-        wait(lambda: not w.task)
+        # The CPU-only Windows runner can take several seconds for each of
+        # the 12 full-aperture frames. Keep the interaction timeout separate.
+        wait(lambda: not w.task, timeout=300)
         assert len(inspect(target)["times"]) == 12
         assert not w.checkpoint.is_file()
     finally:

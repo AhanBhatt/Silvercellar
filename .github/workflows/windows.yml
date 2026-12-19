@@ -10,7 +10,11 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, microscope, desktop, movie, codecs, exports]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,8 +30,8 @@ jobs:
       - name: Install pinned runtime and build CPU renderer
         shell: pwsh
         run: ./scripts/setup.ps1 -RuntimeOnly -CpuOnly
-      - name: Exercise catalog, image formats, film, measurements and Qt
+      - name: Exercise ${{ matrix.suite }} on Windows
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ./scripts/test.ps1 -Smoke
+        run: ./scripts/test.ps1 -Suite ${{ matrix.suite }} -Smoke:('${{ matrix.suite }}' -eq 'desktop')
