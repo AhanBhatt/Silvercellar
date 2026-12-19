@@ -1,0 +1,65 @@
+{
+  "system": {
+    "cpu": "AMD64 Family 26 Model 96 Stepping 0, AuthenticAMD",
+    "os": "Windows-11-10.0.26300-SP0",
+    "threads": 16,
+    "python": "3.13.2",
+    "numpy": "2.5.5",
+    "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU, 8151 MiB, 621.47"
+  },
+  "source": "Hansaplatz.jpg",
+  "shape": [
+    1200,
+    1800,
+    3
+  ],
+  "source_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+  "pixels_sha256": "1f3d624bee00a19bcc1fa82fe01ac4d1070b452bc4c47b9deeb0bd05b5ea1f29",
+  "seed": 1234567,
+  "spektrafilm": {
+    "pipeline_ms": [
+      19554.139,
+      9096.337,
+      7446.64,
+      7275.374
+    ],
+    "warm_median_ms": 7446.64,
+    "version": "0.3.4",
+    "revision": "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc",
+    "backend": "cpu"
+  },
+  "Silvercellar-cpu": {
+    "pipeline_ms": [
+      2641.309,
+      2598.638,
+      2693.254,
+      2492.278
+    ],
+    "warm_median_ms": 2598.638
+  },
+  "Silvercellar-cuda": {
+    "pipeline_ms": [
+      154.359,
+      21.584,
+      21.172,
+      21.324
+    ],
+    "warm_median_ms": 21.324
+  },
+  "gmic": {
+    "version": "4.1.1",
+    "pipeline_ms": [
+      43,
+      40,
+      36,
+      37,
+      40,
+      53,
+      42,
+      43
+    ],
+    "warm_median_ms": 40,
+    "preset": "Kodak Portra 400, Negative New, Hald CLUT",
+    "backend": "cpu"
+  }
+}
