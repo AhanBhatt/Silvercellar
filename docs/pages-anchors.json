@@ -1,0 +1,242 @@
+{
+  "url": "https://ahanbhatt.github.io/Silvercellar/",
+  "edge": "159.0.4402.55",
+  "runs": [
+    {
+      "name": "wheel",
+      "backend": "WebGPU",
+      "rows": [
+        {
+          "format": "8mm",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "0.481 × 0.323 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.103
+        },
+        {
+          "format": "8mm",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "4.319 × 0.323 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.103
+        },
+        {
+          "format": "8mm",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "4.319 × 2.880 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.102
+        },
+        {
+          "format": "8mm",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "0.481 × 2.880 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.102
+        },
+        {
+          "format": "35mm",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "3.588 × 2.409 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.454
+        },
+        {
+          "format": "35mm",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "32.412 × 2.409 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.454
+        },
+        {
+          "format": "35mm",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "32.412 × 21.612 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.454
+        },
+        {
+          "format": "35mm",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "3.588 × 21.612 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.454
+        },
+        {
+          "format": "6x6",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "5.636 × 5.618 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.132
+        },
+        {
+          "format": "6x6",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "50.364 × 5.618 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.132
+        },
+        {
+          "format": "6x6",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "50.364 × 50.431 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.132
+        },
+        {
+          "format": "6x6",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "5.636 × 50.431 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.132
+        },
+        {
+          "format": "8x10",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "24.404 × 16.382 mm · 0.00752 µm/px",
+          "anchorErrorMicrons": 0.145
+        },
+        {
+          "format": "8x10",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "220.596 × 16.382 mm · 0.00752 µm/px",
+          "anchorErrorMicrons": 0.145
+        },
+        {
+          "format": "8x10",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "220.596 × 147.094 mm · 0.00752 µm/px",
+          "anchorErrorMicrons": 0.146
+        },
+        {
+          "format": "8x10",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "24.404 × 147.094 mm · 0.00752 µm/px",
+          "anchorErrorMicrons": 0.146
+        }
+      ]
+    },
+    {
+      "name": "pinch",
+      "backend": "WebGPU",
+      "rows": [
+        {
+          "format": "8mm",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "0.484 × 0.318 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.328
+        },
+        {
+          "format": "8mm",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "4.316 × 0.318 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.328
+        },
+        {
+          "format": "8mm",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "4.316 × 2.882 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.328
+        },
+        {
+          "format": "8mm",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "0.484 × 2.882 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.328
+        },
+        {
+          "format": "35mm",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "3.620 × 2.382 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.29
+        },
+        {
+          "format": "35mm",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "32.380 × 2.382 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.29
+        },
+        {
+          "format": "35mm",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "32.380 × 21.618 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.29
+        },
+        {
+          "format": "35mm",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "3.620 × 21.618 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.29
+        },
+        {
+          "format": "6x6",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "5.541 × 5.541 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.232
+        },
+        {
+          "format": "6x6",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "50.459 × 5.541 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.232
+        },
+        {
+          "format": "6x6",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "50.459 × 50.459 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.232
+        },
+        {
+          "format": "6x6",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "5.541 × 50.459 mm · 0.00750 µm/px",
+          "anchorErrorMicrons": 0.232
+        },
+        {
+          "format": "8x10",
+          "u": 0.1,
+          "v": 0.1,
+          "reading": "24.631 × 16.205 mm · 0.00989 µm/px",
+          "anchorErrorMicrons": 0.297
+        },
+        {
+          "format": "8x10",
+          "u": 0.9,
+          "v": 0.1,
+          "reading": "220.369 × 16.205 mm · 0.00989 µm/px",
+          "anchorErrorMicrons": 0.297
+        },
+        {
+          "format": "8x10",
+          "u": 0.9,
+          "v": 0.9,
+          "reading": "220.369 × 147.129 mm · 0.00989 µm/px",
+          "anchorErrorMicrons": 0.369
+        },
+        {
+          "format": "8x10",
+          "u": 0.1,
+          "v": 0.9,
+          "reading": "24.631 × 147.129 mm · 0.00989 µm/px",
+          "anchorErrorMicrons": 0.369
+        }
+      ]
+    }
+  ]
+}

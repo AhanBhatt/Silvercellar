@@ -1,0 +1,114 @@
+{
+  "url": "https://ahanbhatt.github.io/Silvercellar/",
+  "edge": "159.0.4402.55",
+  "result": [
+    {
+      "label": "night",
+      "film": "Portrait 400",
+      "stock": 4,
+      "lens": "Helios 44-2",
+      "backend": "WebGPU",
+      "source_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+      "seed": 417,
+      "pixels": [
+        1800,
+        1200
+      ],
+      "jpeg": {
+        "mean_abs": 0.27530462962962965,
+        "p99": 1.0,
+        "peak": 3,
+        "channels": 6480000,
+        "above1": 17257
+      },
+      "browser_rgb": {
+        "mean_abs": 0.27530462962962965,
+        "p99": 1.0,
+        "peak": 3,
+        "channels": 6480000,
+        "above1": 17257
+      }
+    },
+    {
+      "label": "day",
+      "film": "Daylight 50D",
+      "stock": 3,
+      "lens": "Canon FD",
+      "backend": "WebGPU",
+      "source_sha256": "e6a79c4351ab05afff212a8b535c2e3bf1385ed549ea120bf3c0356352d6149c",
+      "seed": 829,
+      "pixels": [
+        1440,
+        960
+      ],
+      "jpeg": {
+        "mean_abs": 0.288369743441358,
+        "p99": 1.0,
+        "peak": 2,
+        "channels": 4147200,
+        "above1": 894
+      },
+      "browser_rgb": {
+        "mean_abs": 0.288369743441358,
+        "p99": 1.0,
+        "peak": 2,
+        "channels": 4147200,
+        "above1": 894
+      }
+    },
+    {
+      "label": "silver",
+      "film": "Silver 400",
+      "stock": 5,
+      "lens": "Leica Summicron",
+      "backend": "WebGPU",
+      "source_sha256": "0b705be074fdf69ad107dcffbe85da92c5c6c25810178733fc62e022bac2a9ba",
+      "seed": 417,
+      "pixels": [
+        1800,
+        1200
+      ],
+      "jpeg": {
+        "mean_abs": 0.14749212962962963,
+        "p99": 1.0,
+        "peak": 5,
+        "channels": 6480000,
+        "above1": 35877
+      },
+      "browser_rgb": {
+        "mean_abs": 0.14749212962962963,
+        "p99": 1.0,
+        "peak": 5,
+        "channels": 6480000,
+        "above1": 35877
+      }
+    },
+    {
+      "label": "takumar",
+      "film": "Daylight 50D",
+      "stock": 3,
+      "lens": "Super Takumar",
+      "backend": "WebGPU",
+      "source_sha256": "e6a79c4351ab05afff212a8b535c2e3bf1385ed549ea120bf3c0356352d6149c",
+      "seed": 829,
+      "pixels": [
+        1440,
+        960
+      ],
+      "jpeg": {
+        "mean_abs": 0.28876326195987656,
+        "p99": 1.0,
+        "peak": 2,
+        "channels": 4147200,
+        "above1": 918
+      },
+      "browser_rgb": {
+        "mean_abs": 0.28876326195987656,
+        "p99": 1.0,
+        "peak": 2,
+        "channels": 4147200,
+        "above1": 918
+      }
+    }
+  ]
+}

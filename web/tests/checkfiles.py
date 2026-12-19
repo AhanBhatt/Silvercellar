@@ -6,7 +6,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from silvercellar import engine, imaging
 from silvercellar.model import Settings
 
-d=Path('.cache/browser-files')
+optics='--optics' in sys.argv
+d=Path('.cache/optics-files' if optics else '.cache/browser-files')
 info=json.loads((d/'info.json').read_text())
 for row in info['result']:
     key=row['label']
@@ -19,6 +20,7 @@ for row in info['result']:
     row['source_sha256']=hashlib.sha256(frame[end:]).hexdigest()
     recipe=Settings.load(json.dumps(data['a']['settings']))
     assert not data['masks'] and recipe.stock==row['stock']
+    assert recipe.lens==row.get('lens','None')
     row['seed']=recipe.seed
     target=cv2.imread(str(d/(key+'.png')),cv2.IMREAD_UNCHANGED)
     row['pixels']=[target.shape[1],target.shape[0]]
@@ -34,6 +36,10 @@ for row in info['result']:
         row[variant]=dict(mean_abs=float(diff.mean(dtype=np.float64)),p99=float(np.percentile(diff,99)),peak=int(diff.max()),
                           channels=diff.size,above1=int(np.count_nonzero(diff>1)))
     print(row)
-    assert row['jpeg']['p99']<=1 and row['jpeg']['peak']<=3, 'Review decoder or render differences'
+    # Optical effects pass through an additional RGB8 boundary on the web.
+    # Check the tail and the maximum on both the original and decode control.
+    for variant in ('jpeg','browser_rgb'):
+        error=row[variant]
+        assert error['p99']<=1 and error['peak']<=(8 if optics else 3), 'Review decoder or render differences'
 (d/'results.json').write_text(json.dumps(info,indent=2)+'\n',encoding='utf8')
 
