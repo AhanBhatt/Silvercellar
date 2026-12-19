@@ -545,5 +545,253 @@
     "url": "https://deb.debian.org/debian/pool/main/g/giflib/giflib_5.2.1.orig.tar.gz",
     "file": "giflib-5.2.1.tar.gz",
     "sha256": "31da5562f44c5f15d63340a09a4fd62b48c45620cd302f77a6d9acf0077879bd"
+  },
+  {
+    "name": "av",
+    "version": "19.1.0",
+    "license": "BSD-3-Clause",
+    "url": "https://files.pythonhosted.org/packages/63/8f/2fde0455ca6da60fbb9a6f0e0d6b90f969ebd017207ffe83f4b5991513aa/av-19.1.0.tar.gz",
+    "file": "av-19.1.0.tar.gz",
+    "sha256": "ad3b5d28670c1fe1ea8d4754f723ed9a05748fc882ff1af41455c9c76e6262b8"
+  },
+  {
+    "name": "tifffile",
+    "version": "2026.12.12",
+    "license": "BSD-3-Clause",
+    "url": "https://files.pythonhosted.org/packages/e1/35/16a25011299b138daee1d38c244cdd95ed1e3f3542c8e1deaab3de0144d7/tifffile-2026.12.12.tar.gz",
+    "file": "tifffile-2026.12.12.tar.gz",
+    "sha256": "6a1aa48dafab2a1308d81a7ae87b4a8ba5a72fea38aa49dfdc7c92a3a6e7c85d"
+  },
+  {
+    "name": "opencv-python-headless",
+    "version": "5.1.0.95",
+    "license": "MIT wrapper, Apache-2.0 OpenCV and individual component licenses",
+    "url": "https://files.pythonhosted.org/packages/6b/51/33b8c7255f3bdd920d6238aa478faf1e2136d5a51f17d826c13902ca7195/opencv_python_headless-5.1.0.95.tar.gz",
+    "file": "opencv_python_headless-5.1.0.95.tar.gz",
+    "sha256": "9002add14b121b9a0d64dcaff48e5cac69a7987efcf2847f7db075c2d3b9633b"
+  },
+  {
+    "name": "FFmpeg",
+    "version": "9.1",
+    "license": "GPL-3.0-or-later distribution including x264 and x265, LGPL-3.0-or-later runtime label",
+    "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+    "file": "ffmpeg-9.1.tar.xz",
+    "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+  },
+  {
+    "name": "PyAV build",
+    "version": "v19.1.0",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/PyAV-Org/PyAV/tar.gz/refs/tags/v19.1.0",
+    "file": "pyav-build-v19.1.0.tar.gz",
+    "sha256": "3b49e08e73f85017131129a3919d7b8c0d4861ad272c58fb027b17d14dffdecb"
+  },
+  {
+    "name": "pyav-ffmpeg",
+    "version": "9.1-2",
+    "license": "Build scripts and FFmpeg patches",
+    "url": "https://codeload.github.com/PyAV-Org/pyav-ffmpeg/tar.gz/refs/tags/9.1-2",
+    "file": "pyav-ffmpeg-9.1-2.tar.gz",
+    "sha256": "005fb9ca395f61159f79fe8ddb0d6483ba4ddbe3fba0bf9dcc7d1cc4e111cbb1"
+  },
+  {
+    "name": "bwlame",
+    "version": "4.1.0",
+    "license": "LGPL-2.1",
+    "url": "https://github.com/basswood-io/bwlame/archive/refs/tags/v4.1.0.tar.gz",
+    "file": "av-bwlame-4.1.0.tar.gz",
+    "sha256": "f07647a8db7cf511cb6a82e69483bc3c1ad87355995a74193801029c368cb45c"
+  },
+  {
+    "name": "opus",
+    "version": "1.6.1",
+    "license": "BSD-3-Clause",
+    "url": "https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz",
+    "file": "av-opus-1.6.1.tar.gz",
+    "sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
+  },
+  {
+    "name": "dav1d",
+    "version": "1.5.5",
+    "license": "BSD-2-Clause",
+    "url": "https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2",
+    "file": "av-dav1d-1.5.5.tar.bz2",
+    "sha256": "afc5378daba30eafd11d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9"
+  },
+  {
+    "name": "libsvtav1",
+    "version": "4.3.0",
+    "license": "BSD-3-Clause-Clear, BSD-2-Clause and AOM patent license",
+    "url": "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.bz2",
+    "file": "av-libsvtav1-4.3.0.tar.bz2",
+    "sha256": "9223ce06e6172ad41357ed23b3b00f036e03794b86b0e20ea9ccb3f648b8955d"
+  },
+  {
+    "name": "vpx",
+    "version": "1.17.0",
+    "license": "BSD-3-Clause",
+    "url": "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz",
+    "file": "av-vpx-1.17.0.tar.gz",
+    "sha256": "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
+  },
+  {
+    "name": "webp",
+    "version": "1.6.0",
+    "license": "BSD-3-Clause",
+    "url": "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz",
+    "file": "av-webp-1.6.0.tar.gz",
+    "sha256": "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136"
+  },
+  {
+    "name": "libvmaf",
+    "version": "3.2.1",
+    "license": "BSD+Patent",
+    "url": "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz",
+    "file": "av-libvmaf-3.2.1.tar.gz",
+    "sha256": "5df7386911bc15fd1ca783132528748d219768ae4fc5f8e0b61184f041648092"
+  },
+  {
+    "name": "x264",
+    "version": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+    "license": "GPL-2.0-or-later",
+    "url": "https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2",
+    "file": "av-x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.bz2",
+    "sha256": "f05c59f2e83d494c36307025dca2d3afc6b4d185f3a3453d06cc4fecd7094057"
+  },
+  {
+    "name": "x265",
+    "version": "4.3",
+    "license": "GPL-2.0-or-later",
+    "url": "https://github.com/Multicorewareinc/x265/releases/download/4.3/x265_4.3.tar.gz",
+    "file": "av-x265-4.3.tar.gz",
+    "sha256": "83c53e4c8bbb8f1e33ed59e10a7d621d1d7801ca853910c3eb41f038b8ffb121"
+  },
+  {
+    "name": "freetype",
+    "version": "2.15.0",
+    "license": "FTL or GPL-2.0",
+    "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz",
+    "file": "av-freetype-2.15.0.tar.xz",
+    "sha256": "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5"
+  },
+  {
+    "name": "fribidi",
+    "version": "1.0.18",
+    "license": "LGPL-2.1-or-later",
+    "url": "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz",
+    "file": "av-fribidi-1.0.18.tar.xz",
+    "sha256": "1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f"
+  },
+  {
+    "name": "harfbuzz",
+    "version": "15.2.0",
+    "license": "MIT",
+    "url": "https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz",
+    "file": "av-harfbuzz-15.2.0.tar.xz",
+    "sha256": "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb"
+  },
+  {
+    "name": "libunibreak",
+    "version": "8.0.1",
+    "license": "Zlib",
+    "url": "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0_1/libunibreak-8.0.1.tar.gz",
+    "file": "av-libunibreak-8.0.1.tar.gz",
+    "sha256": "ac0dcc96c395bc86ff7f86f6b91d8b45bc8c39db775f3f1e73f947a11520737b"
+  },
+  {
+    "name": "libass",
+    "version": "0.17.5",
+    "license": "ISC",
+    "url": "https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz",
+    "file": "av-libass-0.17.5.tar.xz",
+    "sha256": "2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc"
+  },
+  {
+    "name": "nv-codec-headers",
+    "version": "13.0.19.1",
+    "license": "MIT",
+    "url": "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.1.tar.gz",
+    "file": "av-nv-codec-headers-13.0.19.1.tar.gz",
+    "sha256": "c293161bd92dac53f2f8fab08abcd4f96773c3644a57b23c2260b4be2311ab2f"
+  },
+  {
+    "name": "amf-headers",
+    "version": "1.5.3",
+    "license": "MIT",
+    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz",
+    "file": "av-amf-headers-1.5.3.tar.gz",
+    "sha256": "0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be"
+  },
+  {
+    "name": "libvpl",
+    "version": "2.17.0",
+    "license": "MIT",
+    "url": "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz",
+    "file": "av-libvpl-2.17.0.tar.gz",
+    "sha256": "4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec"
+  },
+  {
+    "name": "MSYS2 gcc",
+    "version": "16.2.0-7",
+    "license": "GPL with GCC Runtime Library Exception for applicable libraries",
+    "url": "https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-7.src.tar.zst",
+    "file": "mingw-w64-gcc-16.2.0-7.src.tar.zst",
+    "sha256": "bdd1b2cd820cd67d38b42a174180bdd589b80b97af1a8b042d6c4da9176bac93"
+  },
+  {
+    "name": "MSYS2 libiconv",
+    "version": "1.19-1",
+    "license": "LGPL-2.1-or-later (library), GPL (tools)",
+    "url": "https://repo.msys2.org/mingw/sources/mingw-w64-libiconv-1.19-1.src.tar.zst",
+    "file": "mingw-w64-libiconv-1.19-1.src.tar.zst",
+    "sha256": "74428280c17094da5b702c29b2e1a0abae59556ea5dfdd65705cc8ccc1e000fb"
+  },
+  {
+    "name": "MSYS2 libiconv",
+    "version": "1.19.1-1",
+    "license": "LGPL-2.1-or-later (library), GPL (tools)",
+    "url": "https://repo.msys2.org/mingw/sources/mingw-w64-libiconv-1.19.1-1.src.tar.zst",
+    "file": "mingw-w64-libiconv-1.19.1-1.src.tar.zst",
+    "sha256": "ed46bb1b524ad9bd9d843091bf7b18ab23e5cd21fef6de743c8c943bdc11dabe"
+  },
+  {
+    "name": "MSYS2 zlib",
+    "version": "1.4-3",
+    "license": "Zlib",
+    "url": "https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-3.src.tar.zst",
+    "file": "mingw-w64-zlib-1.4-3.src.tar.zst",
+    "sha256": "eb1622b2b3d51f1f9e9ad763a681338730a2a2b8c1adafdd4f3a5bd5388dca65"
+  },
+  {
+    "name": "GNU libiconv",
+    "version": "1.19",
+    "license": "LGPL-2.1-or-later (library), GPL (tools)",
+    "url": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz",
+    "file": "libiconv-1.19.tar.gz",
+    "sha256": "88dd96a8c0464eca144fc791ae60cd31cd8ee78321e67397e25fc095c4a19aa6"
+  },
+  {
+    "name": "zlib",
+    "version": "1.4",
+    "license": "Zlib",
+    "url": "https://zlib.net/fossils/zlib-1.4.tar.gz",
+    "file": "zlib-1.4.tar.gz",
+    "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+  },
+  {
+    "name": "U2NetP ONNX",
+    "version": "v0.0.0",
+    "license": "Apache-2.0",
+    "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
+    "file": "u2netp.onnx",
+    "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
+  },
+  {
+    "name": "Spectral Film LUT",
+    "version": "dd6b3ff2131c3c52ffabcc72196d71d73e717a2c",
+    "license": "MIT",
+    "file": "lohse.zip",
+    "url": "https://codeload.github.com/JanLohse/spectral_film_lut/zip/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c",
+    "sha256": "be4ca5cc20087e3d0add01c94a4960cf3d0346136b955ada48bb50921e812a12"
   }
 ]

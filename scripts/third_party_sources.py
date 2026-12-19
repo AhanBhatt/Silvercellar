@@ -16,9 +16,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache/io"
 MANIFEST = Path(__file__).with_suffix(".json")
-DEST = ROOT / "release/Silvercellar-1.0.0-ThirdPartySources.zip"
+DEST = ROOT / "release/Silvercellar-2.0.0-ThirdPartySources.zip"
 SPEKTRAFILM = "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc"
-README = """Silvercellar 1.0.0 | Companion sources
+README = """Silvercellar 2.0.0 | Companion sources
 
 See scripts/third_party_sources.json for the source inventory including
 versions, license labels, original URLs and SHA-256 digests. Each package's
@@ -37,6 +37,32 @@ The profiles and derivative lookup tables are licensed CC BY-SA 4.0.
 See silvercellar/data/profiles/CHANGELOG.txt and the unchanged profile
 license in the upstream source. Silvercellar builds its runtime tables
 with scripts/bake_engine.py in the application source distribution.
+Additional stocks use MIT-licensed data from Jan Lohse's Spectral Film
+LUT. The upstream snapshot, changelog, attributions and SHA-256 manifest
+are included. The manufacturer measurement references are linked in
+scripts/stock_sources.json. The unchanged U2NetP ONNX model and its
+Apache 2.0 notice are included separately.
+
+PyAV 19.1.0 uses the pyav-ffmpeg 9.1-2 build of FFmpeg 9.1. The tagged
+PyAV release includes scripts/ffmpeg-latest.json, which identifies the
+binary build. The pyav-ffmpeg archive contains the build configuration,
+patches, scripts/pkg.py and the build workflow. Its Windows codec and
+header sources under sources/av-* are checked against that recipe.
+When rebuilding with those scripts, use their original source_filename
+or source_url basename for each source archive.
+
+The upstream FFmpeg patch changes the configure classification for
+x264 and x265. These libraries remain GPL-licensed. The complete
+distribution includes their GPL notices and source, irrespective of
+the narrower LGPL version string reported by the FFmpeg DLLs. See
+silvercellar/data/licenses/ThirdParty.txt for the configuration and
+https://ffmpeg.org/legal.html for the project's guidance.
+
+MSYS2 sources cover GCC runtime libraries, libiconv and zlib. The
+Windows libiconv API reports 1.19 without a package revision, so
+both 1.19 and 1.19.1 MSYS2 source bundles are included. The OpenCV
+Python archive includes its OpenCV sources and vendored libraries.
+Intel IPP is proprietary. Its terms are included as IntelIPP.rtf.
 
 The Qt base, SVG, image formats, translation and PySide source packages
 correspond to the Qt version in runtime.lock. The pyside-setup source
@@ -100,7 +126,8 @@ def get(name: str, url: str, digest: str, offline: bool):
 
 def prepare(offline):
     inputs = {}
-    for record in json.loads(MANIFEST.read_text("utf-8")):
+    records = json.loads(MANIFEST.read_text("utf-8"))
+    for record in records:
         name, digest = record["file"], record["sha256"]
         if isinstance(digest, dict):
             for filename, expected in digest.items():
@@ -120,9 +147,22 @@ def prepare(offline):
             if SPEKTRAFILM not in (ROOT / "requirements.lock").read_text("utf-8"):
                 raise ValueError("spektrafilm dependency changed")
         inputs["sources/" + name] = file
+    with tarfile.open(inputs["sources/pyav-ffmpeg-9.1-2.tar.gz"]) as upstream:
+        recipe = upstream.extractfile("pyav-ffmpeg-9.1-2/scripts/pkg.py").read()
+        for entry in records:
+            if (entry["file"].startswith("av-") and entry["name"] != "av") or entry["name"] == "FFmpeg":
+                if not all(entry[key].encode() in recipe for key in ("url", "sha256")):
+                    raise ValueError(f"PyAV recipe mismatch for {entry['file']}")
+    with tarfile.open(inputs["sources/pyav-build-v19.1.0.tar.gz"]) as upstream:
+        build = upstream.extractfile("PyAV-19.1.0/scripts/ffmpeg-latest.json").read()
+        if b"/9.1-2/" not in build:
+            raise ValueError("Unexpected PyAV binary build")
     for file in [Path(__file__), MANIFEST, ROOT / "scripts/notices.py",
                  ROOT / "runtime.lock", ROOT / "requirements.lock",
+                 ROOT / "ofx/include/LICENSE.md", ROOT / "scripts/stock_sources.json",
+                 ROOT / "docs/STOCKS.md", ROOT / "silvercellar/data/licenses/IntelIPP.rtf",
                  ROOT / "silvercellar/data/profiles/CHANGELOG.txt",
+                 ROOT / "silvercellar/data/profiles/STOCKS_CHANGELOG.txt",
                  *sorted((ROOT / "silvercellar/data/licenses").glob("*.txt"))]:
         inputs[file.resolve().relative_to(ROOT).as_posix()] = file
     return inputs

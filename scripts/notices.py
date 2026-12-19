@@ -28,6 +28,10 @@ QT_SOURCES = {
 }
 CUDA = "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-13.2.75-archive.zip"
 CUDA_SHA = "8c7f187543545cefdbf55f66ecb8c990e159e38a78694fda50e251fcb2f4fe5f"
+IPP = ("https://raw.githubusercontent.com/opencv/opencv_3rdparty/"
+       "4fe81acdb1688d5f2a3fa6f34b1c28793e706f0b/ippicv/"
+       "ippicv_2026.1.0_win_intel64_20260922_general.zip")
+IPP_SHA = "b3821238b07bd25f33cba7c2756557a90bb7f20584c406003881a480b7a31be4"
 EXTRAS = {
     "pthreads.txt": (
         "https://raw.githubusercontent.com/mingw-w64/mingw-w64/v13.0.0/mingw-w64-libraries/winpthreads/COPYING",
@@ -99,18 +103,88 @@ def qt_texts(module, path):
             yield f'{module} / {rec["Name"]} {rec.get("Version", "")}', "\n".join(contents)
 
 
+def media_notices():
+    import av
+
+    if av.ffmpeg_version_info != "9.1" or av.__version__ != "19.1.0":
+        raise ValueError("Recheck FFmpeg sources and license terms for the new wheel")
+    meta = av._core.library_meta["libavcodec"]
+    yield "FFmpeg 9.1 via PyAV 19.1.0", (
+        "This product includes libraries from the FFmpeg project and its contributors.\n"
+        "https://ffmpeg.org/legal.html\n"
+        "The upstream PyAV wheel uses pyav-ffmpeg 9.1-2. Its patches/ffmpeg.patch\n"
+        "moves libx264 and libx265 out of the configure GPL list. These separately\n"
+        "licensed GPL libraries are enabled. The DLL runtime label alone does not\n"
+        "describe the distribution. We supply the combined video software under\n"
+        "the GNU GPL v3 with corresponding source and upstream build patches.\n"
+        "The DLLs can be replaced with compatible versions. Modification for your\n"
+        "own use and reverse engineering for debugging modifications are permitted.\n"
+        "No patent licenses are implied by these notices.\n"
+        "https://github.com/PyAV-Org/pyav-ffmpeg/tree/9.1-2\n"
+        f"Runtime label: {meta['license']}\nConfiguration: {meta['configuration']}")
+    yield "OpenFX SDK headers", text((ROOT / "ofx/include/LICENSE.md").read_bytes())
+    with ZipFile(fetch("ippicv_2026.zip", IPP, IPP_SHA)) as archive:
+        OUTPUT.with_name("IntelIPP.rtf").write_bytes(archive.read("ippicv_win/EULA.rtf"))
+        yield "OpenCV / Intel Integrated Performance Primitives", (
+            "See the unmodified IntelIPP.rtf terms supplied alongside this notice.\n"
+            + IPP + "\nSHA-256 " + IPP_SHA + "\n"
+            + text(archive.read("ippicv_win/third-party-programs.txt")))
+    headers = {
+        "x264.h": "*/",
+        "source/x265.h": "*/",
+        "include/ffnvcodec/nvEncodeAPI.h": "*/",
+        "AMF/core/Platform.h": "#ifndef",
+    }
+    cv_files = {
+        "clapack/lapack_LICENSE", "flatbuffers/LICENSE.txt", "harfbuzz/COPYING",
+        "libjpeg-turbo/LICENSE.md", "libpng/LICENSE", "libtiff/LICENSE.md",
+        "libwebp/COPYING", "openjpeg/LICENSE", "protobuf/LICENSE", "zlib/LICENSE",
+    }
+    for asset in json.loads(Path(__file__).with_name("third_party_sources.json").read_text("utf-8")):
+        name = asset["name"]
+        if name not in {"opencv-python-headless", "FFmpeg", "GNU libiconv", "zlib"} and (
+            not asset["file"].startswith("av-") or name == "av"
+        ):
+            continue
+        archive = fetch(asset["file"], asset["url"], asset["sha256"])
+        title = name + " " + asset["version"]
+        found = 0
+        with open_tar(archive, "r|*") as package:
+            for entry in package:
+                if not entry.isfile():
+                    continue
+                key = entry.name.partition("/")[2]
+                if name == "opencv-python-headless":
+                    if key not in {"opencv/3rdparty/" + item for item in cv_files}:
+                        continue
+                elif key not in headers and key != "docs/FTL.TXT" and not re.fullmatch(
+                    r"(COPYING|COPYRIGHT|LICENSE|LICENCE|NOTICE|PATENTS)([-.][^/]*)?", key
+                ):
+                    continue
+                notice = text(package.extractfile(entry).read())
+                if key in headers:
+                    delim = headers[key]
+                    notice = notice.partition(delim)[0].rstrip() + ("*/" if delim == "*/" else "")
+                yield f"{title} / {key}", notice
+                found += 1
+        if not found:
+            raise ValueError(f"Missing license for {name}")
+
+
 def sections():
     python_version = sys.version.split()[0]
     yield f"Python {python_version}   https://www.python.org/", text(
         Path(sys.base_prefix, "LICENSE.txt").read_bytes())
     for package in ("numpy", "OpenImageIO", "Pillow", "pillow-heif", "rawpy", "imagecodecs",
-                    "PyInstaller", "pyinstaller-hooks-contrib", "packaging"):
+                    "PyInstaller", "pyinstaller-hooks-contrib", "packaging", "av",
+                    "tifffile", "opencv-python-headless"):
         dist = distribution(package)
         title = f"{package} {dist.version}"
         yield title, f"https://pypi.org/project/{package}/{dist.version}/"
         for entry in sorted(dist.files, key=str):
-            if ".dist-info/" in str(entry) and ("licenses/" in str(entry) or entry.name == "LICENSE"):
+            if ".dist-info/" in str(entry) and ("licenses/" in str(entry) or entry.name.startswith("LICENSE")):
                 yield title + " / " + entry.name, text(dist.locate_file(entry).read_bytes())
+    yield from media_notices()
     for lib in ("lcms2", "liblj92", "jpg_0xc3", "giflib", "openexr", "openjpeg", "libtiff", "zlib"):
         file = distribution("imagecodecs").locate_file(f"imagecodecs/licenses/LICENSE-{lib}")
         yield f"Native library notices / {lib}", text(file.read_bytes())
@@ -165,7 +239,19 @@ def main():
 
 This build includes software from the projects below. Their respective
 licenses apply to those components. See SPEKTRAFILM_LICENSE.txt for Andrea
-Volpato's profiles and Lucide.txt for control icons.
+Volpato's profiles, SpectralFilmLUT.txt for Jan Lohse's spectral data and
+Lucide.txt for control icons. The stock profile notices also appear in the
+profiles folder in CHANGELOG.txt and STOCKS_CHANGELOG.txt.
+
+U²-Net by Xuebin Qin and collaborators, Apache License 2.0. See U2Net.txt.
+https://github.com/xuebinqin/U-2-Net
+Silvercellar uses the smaller U2NetP ONNX weights supplied through rembg.
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+SHA-256 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+
+OpenCV wheel notices cover several platforms and optional components.
+PyAV supplies Silvercellar's FFmpeg libraries. The matching codec sources
+and patch sets accompany the release. See the FFmpeg section below.
 
 The bundled photographic crops are based on CC0 1.0 panoramas.
 Hansaplatz by Greg Zaal, https://polyhaven.com/a/hansaplatz
