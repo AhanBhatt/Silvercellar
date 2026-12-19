@@ -75,6 +75,8 @@ try {
     # The container has no interactive desktop. Exercise the Qt GUI offscreen.
     $env:QT_QPA_PLATFORM = 'offscreen'
     $env:QT_OPENGL = 'software'
+    $env:SILVERCELLAR_BACKEND = 'cpu'
+    $env:SILVERCELLAR_STRATA = 'cpu'
     $env:QT_DEBUG_PLUGINS = '1'
     $env:PYTHONPATH = $null
     $env:PYTHONHOME = $null
@@ -82,6 +84,10 @@ try {
     Invoke-VerifiedProcess $exe @('--self-test', $work) 'self-test' 600
     $smoke = Get-Content -Raw -LiteralPath "$work\smoke.json" | ConvertFrom-Json
     if (-not $smoke.passed -or -not $smoke.reopened) { throw 'Self-test or reopen failed' }
+    if ($smoke.native_grid -ne $true -or $smoke.strata_sites -lt 1) { throw 'Missing Strata grid or sites' }
+    foreach ($view in 'grains','section','light','compare','photo','1:1') {
+        if ($view -notin $smoke.strata_views) { throw "Missing Strata view $view" }
+    }
     foreach ($format in 'jpeg','tiff16','tiff32','png','original') {
         if ($smoke.exports.$format -ne 'done') { throw "Missing export $format" }
     }
@@ -96,7 +102,8 @@ finally {
         }
         if (Test-Path -LiteralPath $work) {
             Get-ChildItem -LiteralPath $work -Filter '*.png' -File |
-                Where-Object { $_.BaseName -in 'darkroom','contact','strip','scope','split','queue','table' } |
+                Where-Object { $_.BaseName -in 'darkroom','contact','strip','scope','split','queue','table',
+                                                 'section','light','comparison','native' } |
                 Copy-Item -Destination $out
         }
         if ($record.installed) {

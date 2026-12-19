@@ -108,7 +108,19 @@ def smoke(app,folder):
         w.modes.pick(0)
         wait(lambda:view.detail is not None and b.detail is not None)
         assert tuple(w.strata.camera.xy)==(x,y)
-        result["strata_views"]=["grains","section","light","compare","photo"]
+        w.strata.actual.click()
+        wait(lambda:all(p.detail is not None and p.detail[0][-1]==p.field.pitch and
+                        not p.pending for p in (view,b)))
+        for p in (view,b):
+            _,region = w.strata.camera.pixel_grid(p.field,p.width(),p.height(),p.devicePixelRatioF())
+            if region!=p.detail[0]:
+                raise RuntimeError("Misaligned 1:1 export grid")
+        from PySide6.QtCore import QPointF
+        view.pick_pixel(QPointF(view.rect().center()))
+        wait(lambda:w.strata.reading.isVisible() and "B RGB" in w.strata.reading.text())
+        capture("native")
+        result["native_grid"]=True
+        result["strata_views"]=["grains","section","light","compare","photo","1:1"]
         w.switch(3)
         capture("table")
         w.switch(0)
