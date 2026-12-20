@@ -12,7 +12,7 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 
 ## First photograph
 
-1. Use **Open**, drop files or paste a photograph. New imports start on **Aura 640T**. The film name above the controls opens all 56 films. Double-click a slider or tap its value to restore the default.
+1. Use **Open**, drop files or paste a photograph. New imports start on **Chrome 640T**. The film name above the controls opens the library. Double-click a slider or tap its value to restore the default.
 2. Use the mouse wheel or spread two fingers over the detail you want. Silvercellar [develops the area under your fingers](#zooming-into-the-print) at progressively finer scales. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
 3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
@@ -46,9 +46,9 @@ The same button changes its label after each press. You can also press **C** to 
 
 | Start with the original | Tap **Original** beside B and choose Silver 400 |
 | --- | --- |
-| [![Aura 640T on the left and the original on the right](gallery/compare-original.png)](gallery/compare-original.png) | [![Silver 400 selected for B, with Aura 640T still on A](gallery/compare-film.png)](gallery/compare-film.png) |
+| [![Chrome 640T on the left and the original on the right](gallery/compare-original.png)](gallery/compare-original.png) | [![Silver 400 selected for B, with Chrome 640T still on A](gallery/compare-film.png)](gallery/compare-film.png) |
 
-Tap either film name to change just that film. To bring back the source, tap B’s film name and choose **Original photo**. The original stays photographic as you zoom. Choose a film on both sides to compare the grains. The two captures above use the bundled [Hansaplatz](gallery.md) photograph in Edge touch emulation.
+Tap either film name to change that side. To bring back the source, tap B’s film name and choose **Original**. The original stays photographic as you zoom. Choose a film on both sides to compare the grains. The two captures above use the bundled [Hansaplatz](gallery.md) photograph in Edge touch emulation.
 
 Swipe vertically over the fitted picture or the controls to scroll the whole page. Pinch to zoom. Once zoomed in, drag the image to navigate, or use **Fit** to resume page scrolling over the print.
 
@@ -56,7 +56,9 @@ To remove a photo, touch and hold its thumbnail in the filmstrip, right-click it
 
 ## Picking a film
 
-**Aura 640T**, **Arc 640T** and **[Disposable](STOCKS.md#disposable)** carry Recommended ribbons and appear first. Tap **ⓘ** beside the current film for a guide. In the library, press **ⓘ** on desktop or hold a film for about half a second on a phone. With a keyboard, focus a film and press **Shift+F10**. Close the guide to return to the same list and search. A short tap selects a film.
+The first tile, **Original**, shows the source photo. **Resume** returns to your print with its settings intact. While viewing the original, **Export → Save original** saves the full file, including any location metadata. Check it before sharing.
+
+**Chrome 640T**, **Aura 640T**, **Arc 640T** and **[Disposable](STOCKS.md#disposable)** follow Original with Recommended ribbons. Tap **ⓘ** beside the current film for a guide. In the library, press **ⓘ** on desktop or hold a film for about half a second on a phone. With a keyboard, focus a film and press **Shift+F10**. Close the guide to return to the same list and search. A short tap selects a film.
 
 The **Export** panel can stay open. Changing the format or switching between print and negative clears the last file and cancels any pending save. Press **Develop and save** for the new file. **Save again** repeats an unchanged export. If your browser cannot encode WebP, choose JPEG or PNG.
 
@@ -73,7 +75,7 @@ Choosing either film on A immediately after an automatic Lamplight print starts 
 
 ## Warm light after dark
 
-Turn on **… → Auto-apply Lamplight to warm night photos on import** if you want an automatic night print. The browser remembers this preference locally when storage is available. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Aura 640T print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
+Turn on **… → Auto-apply Lamplight to warm night photos on import** if you want an automatic night print. The browser remembers this preference locally when storage is available. Look at the edge of a lampshade, the transition from light to shadow on skin and the texture of the wall behind it. **Undo** returns to the standard Chrome 640T print in one step. Try **… → Suggest five developments** if the lighting is less pronounced.
 
 The [lighting check](../web/ui/lamplight.js) samples the unedited image for deep shadows, bright areas and amber midtones. It adapts exposure, white balance, paper contrast and falloff around a [16 mm Night 640T recipe](../silvercellar/data/Lamplight.silver). The smaller gate makes optical spread and grain more visible at a given print size. This is an artistic interpretation. The thresholds are estimates. Reopening a saved frame preserves the choice you made. Offline, the standard print remains available if the tungsten film table has yet to download.
 
@@ -245,6 +247,8 @@ node web/tests/app.cjs
 node web/tests/app.cjs --cpu
 node web/tests/frame.cjs
 node web/tests/compare.cjs
+node web/tests/original.cjs
+node web/tests/original.cjs --webkit
 node web/tests/remove-frame.cjs
 node web/tests/phone.cjs
 node web/tests/phone.cjs --cpu

@@ -12,7 +12,9 @@ Open [the local film gallery](gallery/library.html) from the source or extracted
 
 ## Recommended films
 
-New photographs start with Aura 640T. The three recommended films are Aura 640T, Arc 640T and Disposable. Portrait 400 remains available at ID 4. Aura retains ID 54 and the internal key `ember` so recipes and catalogs saved under its earlier names, Equinox and Ember, open with the same film. The browser and Windows source share the same [guides](../silvercellar/film_guide.py).
+The library opens with **Original**, a view of your source photo that preserves your edits. The four recommended films follow it. **[Chrome 640T](gallery/proofs/02-chrome.jpg)** (ID 1) is the default for new photographs. Its cool shadows and steeper scan curve bring out reflections on glass and wet pavement. Try [Aura or Arc](#arc-and-aura-640t) around bright lights and [Disposable](#disposable) for a flash snapshot.
+
+All 56 film IDs stay the same. Portrait 400 remains available at ID 4. Aura retains ID 54 and the internal key `ember` so recipes and catalogs saved under its earlier names, Equinox and Ember, open with the same film. The browser and Windows source share the same [guides](../silvercellar/film_guide.py).
 
 ## Disposable
 

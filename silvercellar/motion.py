@@ -255,6 +255,8 @@ class MotionDialog(QDialog):
         self.stock = StockPicker()
         rail.addWidget(self.stock)
         self.stock.picked.connect(lambda value: self.edit(stock=value))
+        self.stock.originalPicked.connect(self.show_original)
+        self.original.toggled.connect(self.sync)
         self.curve = combo(
             "INPUT", ("Auto · use clip metadata",) + CURVES, self.input_changed
         )
@@ -387,10 +389,15 @@ class MotionDialog(QDialog):
         self.sync()
         self.timer.start()
 
+    def show_original(self):
+        if not self.original.isChecked():
+            self.original.click()
+
     def edit(self, **changes):
         if self.block or not self.clip:
             return
         self.pause_playback()
+        self.original.setChecked(False)
         if self.line.keys:
             self.line = self.line.key(
                 self.number, replace(self.line.at(self.number), **changes)
@@ -422,7 +429,7 @@ class MotionDialog(QDialog):
             self.ruler.cuts = self.clip.cuts
             self.ruler.setValue(n)
             self.ruler.update()
-            self.stock.stock = s.stock
+            self.stock.stock = None if self.original.isChecked() else s.stock
             self.stock.update()
             self.curve.setCurrentIndex(self.line.input_curve + 1)
             self.codec.setCurrentIndex(self.line.codec)

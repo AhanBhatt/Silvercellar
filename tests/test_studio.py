@@ -47,7 +47,6 @@ def test_studio_and_roll(tmp_path):
         w.history(-1)
         assert not w.settings.masks
         w.switch(1)
-        w.sheet_page(1)
         assert w.comparison.names == STOCKS[:6]
         w.sheet_page(-1)
         assert w.comparison.names == STOCKS[-6:]

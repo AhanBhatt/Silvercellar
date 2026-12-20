@@ -2,7 +2,9 @@
 
 ## Browser preview after the 2.2.0 Windows release
 
-Equinox 640T is now **Aura 640T**. It remains the default for new imports. The name change preserves the film response and compatibility with older recipes, including those saved as Ember. Aura, Arc and Disposable lead the [56-film picker](BROWSER.md#picking-a-film). Portrait 400 stays available and existing edits keep their film. Every film has a guide. On phones, hold a film in the list to read it. Automatic Lamplight imports are now optional.
+**Chrome 640T** is the recommended default for new photographs in the browser and Windows source. The [film library](BROWSER.md#picking-a-film) opens with an **Original** tile that shows the source while preserving the current recipe. Chrome, Aura, Arc and Disposable follow it. Existing edits keep their film.
+
+Equinox 640T is now **Aura 640T**. The name change preserves compatibility with older recipes, including those saved as Ember. Portrait 400 stays available. Every film has a guide. On phones, hold a film in the list to read it. Automatic Lamplight imports are optional.
 
 [Disposable](STOCKS.md#disposable) adds soft optics, olive shadows and cool daylight. Aura keeps bright rooms closer to neutral while preserving the copper glow around isolated lamps. These updates apply to the browser and Windows source.
 

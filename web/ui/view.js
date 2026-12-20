@@ -1,6 +1,7 @@
 // One continuous film coordinate system. All distances in micrometres, pitch in µm/CSS px.
 import {viewport,covers,paint} from './print.js';
 import {Renderer} from './client.js';
+import {frameGeometry} from '../engine/profile.js';
 import {Strata,ORIGIN,SECTION,reach,orbit} from '../scope/strata.js';
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 const smooth=x=>x*x*(3-2*x);
@@ -85,7 +86,7 @@ export class Workspace{
     else{
       this.cancel(b);b.renderer?.close();b.renderer=null;
       b.scope?.dispose();b.scope=null;b.batch=b.image=b.info=b.input=b.source=b.details=null;
-      if(!this.original)this.views[0].input=null;
+      if(!this.original&&!this.frame?.aOriginal)this.views[0].input=null;
       this.active=0;
       if(this.selection?.v===b)this.clearSelection();
     }
@@ -136,23 +137,30 @@ export class Workspace{
       this.cancel(v);
       const rev=v.revision;
       v.settings={...(v.id?this.frame.b:this.frame.settings)};
-      const source=!!(v.id&&this.frame.bOriginal);
+      const source=!!(v.id?this.frame.bOriginal:this.frame.aOriginal);
       if(source!==!!v.source){
         if(this.selection?.v===v)this.clearSelection();
-        v.scope?.dispose();v.scope=null;v.renderer?.close();v.renderer=null;
+        v.scope?.dispose();v.scope=null;
+        if(v.id){v.renderer?.close();v.renderer=null;}
         v.info=v.image=v.input=v.details=v.batch=null;
         v.photo.width=1;v.volume.hidden=v.badge.hidden=v.scale.hidden=true;
         v.volume.style.opacity=0;v.alpha=0;v.failed=false;v.source=source;
       }
-      if(source){this.previewOriginal();continue;}
+      if(source&&v.id){this.previewOriginal();continue;}
       v.renderer??=new Renderer();
       v.busy=true;
       v.timer=setTimeout(async()=>{
         try{
           const maxSize=mobile()?940:1500;
-          const info=await v.renderer.run(this.frame,v.settings,{maxSize,...this.options(v),autoLight:!v.id&&!!this.frame.readLight},'preview');
+          const info=await v.renderer.run(this.frame,v.settings,{maxSize,...this.options(v),autoLight:!v.id&&!!this.frame.readLight},source?'original':'preview');
           if(rev!==v.revision)return;
           v.info=info;v.image=surface(info);v.imageNegative=this.negative;v.details=v.batch=null;
+          if(source){
+            const {format,stock}=v.settings,film=this.catalog.stocks[stock];
+            Object.assign(info,frameGeometry(info.width,info.height,format,this.catalog.gates[format]),
+              {cell:film.cell,layers:film.mono?1:3});
+            v.input=v.image;
+          }
           v.reveal=0;v.failed=false;v.lastRegion=null;
           v.busy=false;
           if(this.selection?.v===v&&this.selection.stock!==v.settings.stock)this.clearSelection();
@@ -259,7 +267,7 @@ export class Workspace{
   // Limit the earlier handoff so the 3D renderer stays within its site budget.
   get transition(){return .135*Math.min(4/3,Math.sqrt(ratio()));}
   get blend(){
-    if(this.cam.native||this.original||this.negative||this.cam.mode==='photo'||this.views[0].failed)return 0;
+    if(this.cam.native||this.original||this.negative||this.cam.mode==='photo'||this.views[0].failed||this.visible().every(v=>v.source))return 0;
     return smooth(clamp((1-this.pitch/(this.cell*this.transition))*(.135/.08)));
   }
   pan(dx,dy){
@@ -400,7 +408,7 @@ export class Workspace{
           const oy=Math.floor((v.input.height-a.sourceHeight)/2);
           const rgb=v.input.getContext('2d').getImageData(ox+i,oy+j,1,1).data;
           const linear=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
-          return 'B RGB  '+[...rgb.slice(0,3)].map(n=>linear(n/255).toFixed(4)).join('  ');
+          return 'AB'[v.id]+' RGB  '+[...rgb.slice(0,3)].map(n=>linear(n/255).toFixed(4)).join('  ');
         }
         const img=await v.renderer.run(this.frame,v.settings,{region,linear:true,negative:this.negative});
         return 'AB'[v.id]+' RGB  '+Array.from(img.data.slice(0,3),n=>n.toFixed(4)).join('  ');
@@ -541,7 +549,7 @@ export class Workspace{
         ctx.save();
         const l=c.native?Math.round(left*r):left*r,b=c.native?Math.round(top*r):top*r;
         ctx.beginPath();ctx.rect(l,b,fw*r,fh*r);ctx.clip();
-        const orig=(this.original||v.source)&&this.views[0].input;
+        const orig=v.source?v.input:this.original&&this.views[0].input;
         if(orig){
           const d=orig.width-a.sourceWidth,e=orig.height-a.sourceHeight;
           const dx=fw*r/a.sourceWidth,dy=fh*r/a.sourceHeight;

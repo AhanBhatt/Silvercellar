@@ -47,7 +47,9 @@ node web/tests/phone-gallery.cjs
 .venv/Scripts/python.exe web/tests/tour.py --phone
 ```
 
-The phone script also writes lossless screenshots under `.cache/phone-gallery`. Review the library, print, split, section and comparison captures before copying them to `docs/gallery`. The scripts use a fresh browser context and bundled photographs.
+The [phone split](gallery/phone-split.gif) reveals Chrome 640T over the original Hansaplatz photograph. The phone script also writes lossless screenshots under `.cache/phone-gallery`. Review the library, print, section and comparison captures before copying them to `docs/gallery`. The scripts use a fresh browser context and bundled photographs.
+
+The [Tokyo comparison](gallery/tokyo-after-dark.gif) opens with the original street photograph and then shows Aura on the left and Arc on the right. Both prints use seed 417. To repeat the comparison with a local JPEG, run `node scripts/tokyo_comparison.cjs "path/to/photo.jpg"` from the project root with the same Node dependencies as the square zoom. This overwrites the gallery GIF and includes the full original view in the animation.
 
 ## Reproduction
 

@@ -3,7 +3,7 @@
 const {chromium,webkit}=require('playwright-core'),assert=require('node:assert/strict');
 const site=process.env.SITE||'http://127.0.0.1:7142/';
 const wk=process.argv.includes('--webkit'),cpu=process.argv.includes('--cpu');
-const picks=['ember','arc','disposable'];
+const picks=['chrome','ember','arc','disposable'];
 
 async function exercise(browser,mobile){
   const page=await browser.newPage(mobile?{
@@ -53,12 +53,12 @@ async function exercise(browser,mobile){
     await dialog.waitFor({state:'hidden'});
   }
 
-  assert.equal(await active(''),'Aura 640T');
-  assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Aura 640T');
+  assert.equal(await active(''),'Chrome 640T');
+  assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Chrome 640T');
   const title=await page.locator('#stock strong').boundingBox(),icon=await page.locator('#stockInfo').boundingBox();
   assert.ok(icon.x>=title.x+title.width-1&&icon.y<title.y+title.height&&icon.y+icon.height>title.y,
     'information button sits to the right of the film name');
-  await press(page.locator('#stockInfo'));await checkGuide('ember');
+  await press(page.locator('#stockInfo'));await checkGuide('chrome');
   assert.ok(await sheet.isHidden());
   await press(page.locator('#stock strong'));
   const ordered=await keys();
@@ -79,13 +79,13 @@ async function exercise(browser,mobile){
 
   if(!mobile){
     await page.fill('#search','Silvercellar');
-    assert.deepEqual(await keys(),[...picks,'night','chrome']);
+    assert.deepEqual(await keys(),[...picks,'night']);
     await info('ember').press('Enter');await checkGuide('ember',true);
     assert.ok(await sheet.isVisible());
     assert.ok(await info('ember').evaluate(b=>b===document.activeElement),'Escape restores focus');
     await stock('arc').press('Shift+F10');await checkGuide('arc',true);
     assert.equal(await page.inputValue('#search'),'Silvercellar');
-    assert.equal(await active(''),'Aura 640T');
+    assert.equal(await active(''),'Chrome 640T');
     await page.fill('#search','');
     await page.selectOption('#content select','Monochrome');
     assert.deepEqual(await keys(),stocks.filter(f=>f.category==='Monochrome').map(f=>f.key));
@@ -106,8 +106,8 @@ async function exercise(browser,mobile){
     }
     await hold('ember',true);
     await hold('disposable');await checkGuide('disposable');
-    assert.equal(await active(''),'Aura 640T');
-    assert.equal(await stock('ember').getAttribute('aria-pressed'),'true');
+    assert.equal(await active(''),'Chrome 640T');
+    assert.equal(await stock('chrome').getAttribute('aria-pressed'),'true');
   }
   await press(stock('arc'));await idle();
   assert.equal(await active(''),'Arc 640T');

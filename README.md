@@ -9,9 +9,19 @@
   <a href="docs/BROWSER.md">Browser guide</a> · <a href="https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0">Download for Windows</a> · <a href="docs/STOCKS.md">56 films</a> · <a href="#how-close-is-it-to-real-film">Measurements</a> · <a href="#why-i-built-silvercellar">Inspiration</a>
 </p>
 
-Start with the [street scene](https://ahanbhatt.github.io/Silvercellar/) or open your own photograph. Choose a film, compare the print with the original, then zoom in until you can turn the emulsion on its side and see the layers.
+<a id="why-i-built-silvercellar"></a>
 
-**No account or installation required.** GitHub Pages delivers the app and film data. Silvercellar uses your device’s GPU through WebGPU, with a WebAssembly fallback. Your browser [develops the image locally](docs/BROWSER.md#what-leaves-your-device) without uploading it. You decide where to save or share an export. [Download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
+## What Silvercellar does and why I built it
+
+Silvercellar is a digital darkroom that lets you develop a photograph on 56 simulated films. You can change the exposure, scan the negative or make a print, then zoom into the emulsion to see how the image formed.
+
+I wanted to try several films on the same patch of light without losing my place. [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) got me hooked on looking at grain, but I found it hard to compare ideas quickly while waiting for each frame to develop. [spektrafilm](https://github.com/andreavolpato/spektrafilm) taught me how to model light passing through film. I built the tools I missed in that workflow, including a phone darkroom, side-by-side comparisons across a roll and editable recipes matched to a reference photo.
+
+Both projects were huge inspirations. Thank you to Andrea Volpato and the spektrafilm contributors for sharing their research and code, and to Aanalog for AaronFilm’s Grain Microscope.
+
+## No filter, just physics
+
+Watch the glowing sign in Hamburg’s Hansaplatz resolve into individual dye clouds. Silvercellar simulates how light spreads through **Aura 640T** and exposes its grains. The microscope shows the same grains that formed the print.
 
 <p align="center">
   <img src="docs/gallery/grain-zoom.gif" width="360" height="360" alt="A slow zoom from a glowing street sign into individual dye clouds in Aura 640T">
@@ -19,17 +29,19 @@ Start with the [street scene](https://ahanbhatt.github.io/Silvercellar/) or open
 
 ## In your pocket
 
+Open the [street scene](https://ahanbhatt.github.io/Silvercellar/) or pick a photo from your phone. **Chrome 640T** is selected by default. Touch and hold any film in the library for a shooting tip.
+
 <p align="center">
-  <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Phone library with Aura, Arc and Disposable pinned first"></a>
-  <a href="docs/gallery/phone-split.png"><img width="248" src="docs/gallery/phone-split.png" alt="The same streetlamp on Aura at left and Arc at right"></a>
+  <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Original and the recommended films in the phone library, with Chrome 640T selected"></a>
+  <a href="docs/gallery/phone-split.gif"><img width="248" src="docs/gallery/phone-split.gif" alt="A divider moves from left to right, revealing Chrome 640T over the original photograph"></a>
   <a href="docs/gallery/phone-strata.gif"><img width="248" src="docs/gallery/phone-strata.gif" alt="Rotating the same photograph to see the emulsion in cross-section on a phone"></a>
 </p>
 
-Touch and hold a film for a shooting tip. Tap **Split** and drag the divider across the streetlamp. B starts with the original. Tap its name to try another stock, then pinch into the light to inspect the grain.
+Tap **Split** and drag across the streetlamp to compare Chrome with the original. Tap **Original** on side B to try another film. Pinch into the light, then drag to turn the emulsion on its side and see the layers.
 
 Tap **Compare** for two full prints side by side. **Default view** brings you back to your developed photo. To remove a photo from the roll, hold its thumbnail or right-click it on a computer.
 
-[Phone editor](docs/gallery/phone-aura.png) · [Cross-section](docs/gallery/phone-section.png) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
+[Phone editor](docs/gallery/phone-chrome.png) · [Cross-section](docs/gallery/phone-section.png) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
 
 These are real browser captures in Edge’s phone layout with touch emulation. Performance on physical phones still needs testing.
 
@@ -64,22 +76,26 @@ The [film engine](docs/ENGINE.md) uses linear RGB and the film’s spectral resp
 
 **Two slide films came out finer than expected.** Through a simulated 48 µm aperture, the Velvia 100 and Ektachrome E100 profiles measured 6.66 and 6.92 on the RMS granularity scale. Both manufacturers report 8. The [test](docs/STRATA_SCIENCE.md#two-held-out-granularity-measurements) approximates the measuring instrument. Individual grain shapes and depths are estimates.
 
-The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Aura, Arc and Disposable are creative films. The measurements above apply to the named stocks.
+The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Chrome, Aura, Arc and Disposable are creative films. The measurements above apply to the named stocks.
 
 [Source readings](docs/measurements.md) · [Real film and other renderers](docs/comparison.md) · [Blind comparison](docs/comparison.md#reproduction) · [Latency and memory](docs/performance.md)
 
 ## Choosing a film
 
-**[Aura 640T](docs/gallery/proofs/55-ember.jpg)** opens on new photographs. Window light gives it quieter whites and cooler shadows. A small lamp in a dark room brings out copper tones. **Arc 640T** takes the same light toward cobalt and cyan. **Disposable** pairs soft edges with visible grain and olive shadows.
+The first tile, **Original**, shows your source photo and keeps your edits ready to resume. Four recommended films follow it.
+
+* **[Chrome 640T](docs/gallery/proofs/02-chrome.jpg)** starts new photographs with cool shadows and crisp contrast. Try it on city streets at dusk.
+* **[Aura 640T](docs/gallery/proofs/55-ember.jpg)** keeps window light quiet and gives a lone lamp a copper glow.
+* **[Arc 640T](docs/gallery/arc-print.jpg)** brings out cobalt shadows and cyan halos around neon and fluorescent lights.
+* **[Disposable](docs/gallery/disposable-print.jpg)** pairs soft edges with visible grain and olive shadows. Try a close flash portrait.
 
 ### Two films after dark
 
-Both prints use the same [Hansaplatz photograph](docs/gallery/night-source.jpg) and meter reading. Look at the paving below the streetlamp.
+Watch the light spill from the signs in this Tokyo alley. The original photograph appears first. The center opens to **Aura 640T on the left** and **Arc 640T on the right**. The divider sweeps left for a full view of Arc, then right for Aura.
 
-| Aura 640T | Arc 640T |
-| --- | --- |
-| [![Copper street light and illuminated windows on Aura](docs/gallery/ember-print.jpg)](docs/gallery/ember-print.jpg) | [![Blue shadows and cyan spill around shop windows on Arc](docs/gallery/arc-print.jpg)](docs/gallery/arc-print.jpg) |
-| Try a single lamp or a portrait beside a window. | Try neon, screens and fluorescent strips. |
+<p align="center">
+  <a href="docs/gallery/tokyo-after-dark.gif"><img src="docs/gallery/tokyo-after-dark.gif" width="500" alt="The original Tokyo street photograph opens into an animated split between Aura and Arc, then shows each print in full"></a>
+</p>
 
 ### Disposable, day and night
 
@@ -89,9 +105,11 @@ The same settings in two kinds of light. For a close portrait after dark, use fl
 | --- | --- |
 | [![Cool sky and brick reflected in the harbor](docs/gallery/proofs/56-disposable.jpg)](docs/gallery/proofs/56-disposable.jpg) | [![Streetlights over the olive shadows of the square at night](docs/gallery/disposable-print.jpg)](docs/gallery/disposable-print.jpg) |
 
-[All 56 films at one exposure](docs/gallery/sheet.jpg) · [How the three recommended films work](docs/STOCKS.md#recommended-films)
+[All 56 films at one exposure](docs/gallery/sheet.jpg) · [How the four recommended films work](docs/STOCKS.md#recommended-films)
 
 ## Browser or Windows?
+
+**No account or installation required.** GitHub Pages delivers the app and film data. Your browser [develops the photo on your device](docs/BROWSER.md#what-leaves-your-device) using WebGPU or, when unavailable, WebAssembly. Silvercellar never uploads your photo. You decide where to save or share an export. You can also [download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
 
 The [browser preview](docs/BROWSER.md) works on a phone, tablet or desktop. You can [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) or export a 16-bit PNG, float TIFF or OpenEXR. The browser film engine receives 8-bit sRGB, including for RAW inputs. Strata needs WebGL 2. Choose **Save frame with original** to keep the photo and edits together, or **Save recipe** to share just the look.
 
@@ -200,14 +218,6 @@ CUDA, OpenCL and CPU paths share the film model. Local processing needs no servi
 | Motion | [Log, HDR, keyframes and audio](docs/MOTION.md) · [Resolve OpenFX](ofx/README.md) |
 | Other editors | [Lightroom Classic, Photoshop and Capture One](docs/EDITORS.md) · [Host verification limits](docs/QA.md) |
 | Development | [Build from source](docs/BUILD.md) · [OpenCL](docs/OPENCL.md) · [Research notebook](docs/RESEARCH.md) · [Change history](docs/CHANGELOG.md) |
-
-## Why I built Silvercellar
-
-My two biggest inspirations were [spektrafilm](https://github.com/andreavolpato/spektrafilm) and [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803). Thank you to Andrea Volpato and the spektrafilm contributors for sharing their research and code, and to Aanalog for making the grain itself part of the experience.
-
-AaronFilm’s Grain Microscope made me want to look inside every photograph. I found AaronFilm hard to use when I wanted to compare several ideas quickly. Waiting for each frame to develop broke my rhythm. I wanted to open a picture I already had, switch films, and keep looking at exactly the same patch of light.
-
-I learned from the way spektrafilm models light and film. I also wanted tools I missed in that workflow, so I built a darkroom I could open on my phone, reference matching with editable recipes, comparisons across a roll, and a microscope that follows the print down to a single simulated grain.
 
 ## Credits
 

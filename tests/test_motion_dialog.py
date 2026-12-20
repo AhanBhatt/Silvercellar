@@ -30,6 +30,11 @@ def test_motion_project_edit_and_export(tmp_path):
 
     try:
         wait(lambda: not w.screen.image.isNull())
+        saved = w.line
+        w.stock.originalPicked.emit()
+        assert w.stock.stock is None and w.original.isChecked() and w.line == saved
+        w.stock.picked.emit(1)
+        assert w.stock.stock == 1 and not w.original.isChecked() and not w.line.keys
         w.codec.setCurrentIndex(3)
         w.output.setCurrentIndex(1)
         assert w.line.codec == 4 and w.line.output_curve == 3

@@ -11,7 +11,7 @@ const site=process.env.SITE||'http://127.0.0.1:7142/';
     // A fresh install must open on the default even before the full download.
     await p.context().setOffline(true);await p.reload({waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>!document.getElementById('export').disabled);
-    assert.equal(await p.innerText('#stock strong'),'Aura 640T');
+    assert.equal(await p.innerText('#stock strong'),'Chrome 640T');
     await p.context().setOffline(false);
     await p.click('#more');await p.getByText('Offline library',{exact:true}).click();
     assert.match(await p.innerText('#content'),/Save all 56 films/);

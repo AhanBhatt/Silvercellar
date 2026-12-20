@@ -32,7 +32,7 @@ export function pack(frame,work,library){
   const {blob,name,masks}=frame;
   validate(work.cam,masks);
   const meta={name,original:blob.name||name+'.jpg',mime:blob.type,bytes:blob.size,a:preset(frame.settings),
-    b:preset(frame.b),bOriginal:frame.bOriginal,split:frame.split,camera:work.cam,pair:work.pair,layout:work.layout,active:work.pair?work.active:0,masks,
+    b:preset(frame.b),aOriginal:frame.aOriginal,bOriginal:frame.bOriginal,split:frame.split,camera:work.cam,pair:work.pair,layout:work.layout,active:work.pair?work.active:0,masks,
     negativeScan:frame.negativeScan,depthMap:frame.depthMap?{w:frame.depthMap.w,h:frame.depthMap.h,data:Array.from(frame.depthMap.data)}:null};
   const bytes=new TextEncoder().encode(JSON.stringify(meta));
   if(bytes.length>limit)throw new Error('The mask paths exceed the 8 MiB project header limit.');
@@ -53,9 +53,10 @@ export async function unpack(file,parseRecipe){
   // Archives saved before the active pane was recorded reopen on side A.
   const active=m.active===undefined?0:m.active;
   // Legacy files always contain a second development. Their B remains visible.
+  const aOriginal=m.aOriginal===undefined?false:m.aOriginal;
   const bOriginal=m.bOriginal===undefined?false:m.bOriginal;
   const split=m.split===undefined?.5:m.split;
-  check(typeof bOriginal==='boolean'&&number(split));
+  check(typeof aOriginal==='boolean'&&typeof bOriginal==='boolean'&&number(split));
   check(active===0||(m.pair&&!bOriginal&&active===1));
   validate(m.camera,m.masks);
   if(m.negativeScan!=null)check((await import('./invert.js')).validInversion(m.negativeScan));
@@ -71,5 +72,5 @@ export async function unpack(file,parseRecipe){
   const a={...parseRecipe(m.a),seed},b={...parseRecipe(m.b),seed};
   check(a.format===b.format);
   const blob=new File([file.slice(16+len)],m.original,{type:m.mime});
-  return {blob,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,layout,active,bOriginal,split};
+  return {blob,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,layout,active,aOriginal,bOriginal,split};
 }

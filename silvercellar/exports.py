@@ -32,7 +32,8 @@ class ExportDialog(QDialog):
         layout.addWidget(label("FILE TYPE","kicker"))
         self.kind=QComboBox()
         self.kind.addItems(list(FORMATS.values()))
-        self.kind.setCurrentIndex(db.get("format",0))
+        self.preview_original=parent.original_selected
+        self.kind.setCurrentIndex(list(FORMATS).index("original") if self.preview_original else db.get("format",0))
         layout.addWidget(self.kind)
         self.strip=QCheckBox("Remove GPS metadata")
         self.strip.setChecked(db.get("strip_gps",True))
@@ -65,7 +66,8 @@ class ExportDialog(QDialog):
     def update_note(self):
         self.code=list(FORMATS)[self.kind.currentIndex()]
         self.strip.setVisible(self.code not in ("original","exr"))
-        self.note.setText(("Exact copies include all original metadata, including GPS." if self.code=="original"
+        prefix="This format exports the saved development. " if self.preview_original and self.code!="original" else ""
+        self.note.setText(prefix+("Exact copies include all original metadata, including GPS." if self.code=="original"
                            else "Scene-linear float RGB with sRGB primaries and no GPS." if self.code=="exr"
                            else "Full resolution at the selected crop. Color profile embedded.")+
                           " Existing files are always preserved.")
@@ -78,7 +80,8 @@ class ExportDialog(QDialog):
             return
         db=self.parent().catalog
         db.set("dest",str(dest))
-        db.set("format",self.kind.currentIndex())
+        if not self.preview_original or self.code!="original":
+            db.set("format",self.kind.currentIndex())
         db.set("strip_gps",self.strip.isChecked())
         db.enqueue(group,dest,self.code,self.strip.isChecked())
         self.accept()

@@ -38,7 +38,7 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
   if(type==='original'){
     const {width,height,data}=source;
     const copy=data.slice();
-    postMessage({id,result:{width,height,data:copy}},[copy.buffer]);
+    postMessage({id,backend:engine.backend,result:{width,height,data:copy}},[copy.buffer]);
     return;
   }
   const edits=negativeScan||masks?.length?JSON.stringify([negativeScan,masks]):'';

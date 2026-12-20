@@ -88,8 +88,7 @@ small{display:block;color:var(--dim);font-size:12px}
 #divider:before{content:"";position:absolute;inset:0 auto;width:2px;background:#fffb;box-shadow:0 0 3px #0009}
 #divider span{position:absolute;width:40px;height:40px;border-radius:50%;display:grid;place-content:center;background:#151719e6;border:1px solid #fffc;box-shadow:0 1px 8px #0007}
 #divider:active span,#divider:focus-visible span{background:var(--gold);color:#151719}
-.originalChoice{justify-content:flex-start;gap:10px;padding:10px}
-.originalChoice small{margin-left:auto}
+#originalPanel{padding:12px 16px;gap:12px}
 .switches{border-radius:9px;background:#121315;padding:3px;gap:1px}
 .switches button{font-size:12.5px;flex:1;padding:6px 9px;min-height:29px}
 .switches button[aria-pressed=true]{background:#37383c;color:#fff;box-shadow:0 1px 4px #0004}
@@ -127,6 +126,9 @@ h2,h3,p{margin:0}h2{font-size:17px;font-weight:600}h3{font-size:14px}a{color:var
 #content button{white-space:normal}
 .libraryGrid{grid-template-columns:repeat(auto-fill,minmax(min(195px,100%),1fr))}
 .filmCard{position:relative;min-width:0;display:flex}
+#content .originalChoice{flex:1;min-height:73px;background:#161719;font-weight:600;touch-action:pan-y}
+#content .originalChoice:hover{background:#343538}
+#content .originalChoice[aria-pressed=true]{border-color:var(--gold)}
 #content .filmCard .stock{background:#161719;white-space:normal;padding:14px 32px 14px 10px;gap:9px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
 #content .filmCard .stock:has(.ribbon){padding-top:30px}
 #content .filmCard strong{font-size:13px;line-height:1.23}

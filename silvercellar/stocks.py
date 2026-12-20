@@ -224,7 +224,7 @@ CATALOG = (
 
 # Aura retains the original 'ember' key so saved recipes keep working.
 # Display order is independent of the IDs stored in recipes and catalogs.
-RECOMMENDED = ('ember', 'arc', 'disposable')
+RECOMMENDED = ('chrome', 'ember', 'arc', 'disposable')
 DEFAULT_STOCK = next(i for i, stock in enumerate(CATALOG) if stock.key == RECOMMENDED[0])
 
 STOCKS = tuple(s.name for s in CATALOG)

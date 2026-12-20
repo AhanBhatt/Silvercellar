@@ -59,42 +59,79 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
 
     monkeypatch.setattr(QDialog, "open", hidden_open)
     picker = window.rail.picker
-    assert window.settings.stock == picker.stock == DEFAULT_STOCK == 54
+    assert window.settings.stock == picker.stock == DEFAULT_STOCK == 1
     seed = window.settings.seed
     check_guide(picker)
     picker.click()
     library = dialogs.pop()
     assert isinstance(library, FilmLibrary)
     qt.processEvents()
-    cards = library.cards
-    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Aura 640T", "Arc 640T", "Disposable"]
-    assert all(c.recommended for c in cards[:3])
+    original, *cards = library.cards
+    assert original.text() == "Original" and not original.recommended and original.info.isHidden()
+    assert original.height() == cards[0].height() and abs(original.width()-cards[0].width()) <= 1
+    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Chrome 640T", "Aura 640T", "Arc 640T", "Disposable"]
+    assert all(c.recommended for c in cards[:4])
     assert sorted(c.stock for c in cards) == list(range(len(CATALOG)))
-    assert [c.stock for c in cards[3:]] == sorted(c.stock for c in cards[3:])
+    assert [c.stock for c in cards[4:]] == sorted(c.stock for c in cards[4:])
     assert [c.stock for c in cards if c.isChecked()] == [DEFAULT_STOCK]
     for card in cards:
         check_guide(card)
     assert window.settings.stock == DEFAULT_STOCK and library.isVisible()
     for query in ("Aura 640T", "Equinox 640T", "Ember 640T", "amber"):
         library.search.setText(query)
-        assert [c for c in cards if c.isVisible()] == [cards[0]]
+        assert [c for c in library.cards if c.isVisible()] == [cards[1]]
     library.search.setText("Portrait 400")
     assert [c.stock for c in cards if c.isVisible()] == [4]
     library.search.setText("missing film")
     QTest.keyClick(library.search, Qt.Key_Return)
     assert library.empty.isVisible() and window.settings.stock == DEFAULT_STOCK
     library.search.setText("DISPOSABLE")
-    assert [c for c in cards if c.isVisible()] == [cards[2]]
-    cards[2].click()
-    assert window.settings.stock == picker.stock == cards[2].stock
+    assert [c for c in cards if c.isVisible()] == [cards[3]]
+    cards[3].click()
+    assert window.settings.stock == picker.stock == cards[3].stock
     check_guide(picker)
     picker.click()
     second = dialogs.pop()
-    second.search.setText("Tungsten 500T")
+    second.search.setText("Original")
     QTest.keyClick(second.search, Qt.Key_Return)
+    assert picker.stock is None and picker.info.isHidden() and window.viewer.original_held
+    assert window.settings.stock == cards[3].stock
+    picker.click()
+    third = dialogs.pop()
+    assert [c.stock for c in third.cards if c.isChecked()] == [None]
+    third.search.setText("Tungsten 500T")
+    QTest.keyClick(third.search, Qt.Key_Return)
+    assert not window.viewer.original_held and not picker.info.isHidden()
     assert window.settings.stock == picker.stock == 2
     window.rail.reset()
     assert window.settings == Settings(seed=seed, stock=DEFAULT_STOCK)
+
+
+def test_original_keeps_development_and_export_preference(window,qt,tmp_path):
+    w=window
+    wait(qt, lambda: not w.viewer.positive.isNull())
+    w.rail.apply(exposure=.5, stock=54)
+    saved=w.settings
+    w.negative.click()
+    w.split.click()
+    w.rail.picker.originalPicked.emit()
+    assert w.viewer.comparison=="single" and not w.viewer.negative_mode
+    assert w.viewer.original_held and w.settings==saved
+    assert w.catalog.frame(w.key)["edits"]==saved.dump()
+    w.catalog.set("format",1)
+    dlg=ExportDialog(w)
+    assert dlg.code=="original" and "GPS" in dlg.note.text()
+    dlg.path.setText(str(tmp_path))
+    dlg.submit()
+    assert w.catalog.get("format")==1
+    w.split.click()
+    assert w.viewer.comparison=="split" and not w.viewer.original_held
+    assert w.rail.picker.stock==saved.stock and w.settings==saved
+    w.rail.picker.originalPicked.emit()
+    w.rail.apply(stock=saved.stock)
+    assert not w.viewer.original_held and w.settings==saved
+    w.history(-1)
+    assert w.settings.exposure==0
 
 
 def test_drop_paste_and_edit(window,qt,tmp_path):
@@ -141,8 +178,11 @@ def test_sheets_and_microscope(window,qt):
     w=window
     w.nav.buttons[1].click()
     wait(qt,lambda:len(w.comparison.tiles)==6)
+    assert w.comparison.names == tuple(stock.name for stock in CATALOG[:6])
+    assert w.comparison.names[w.comparison.active] == "Chrome 640T"
+    w.sheet_page(-1)
+    wait(qt,lambda:len(w.comparison.tiles)==6)
     assert w.comparison.names == tuple(stock.name for stock in CATALOG[-6:])
-    assert w.comparison.names[w.comparison.active] == "Aura 640T"
     w.apply_tile(3)
     assert w.settings.stock==53
     w.nav.buttons[2].click()
@@ -208,6 +248,10 @@ def test_split_compare_and_return_to_developed(window,qt):
     assert v.center.toTuple()==(.5,.5)
     w.split.click()
     assert w.split.text().strip()=="Split" and v.zoom==2
+    check("blue","yellow")
+    w.rail.picker.originalPicked.emit()
+    check("red","green")
+    w.rail.picker.picked.emit(w.settings.stock)
     check("blue","yellow")
 
 

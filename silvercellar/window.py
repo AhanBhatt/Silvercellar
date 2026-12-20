@@ -152,6 +152,7 @@ class Window(QMainWindow):
         workspace.addLayout(bottom)
         center.addLayout(workspace,1)
         self.rail=Adjustments(self.catalog)
+        self.rail.picker.originalPicked.connect(self.show_original)
         self.rail.changed.connect(self.change)
         self.rail.history.connect(self.history)
         self.rail.advanced.connect(self.studio)
@@ -368,7 +369,27 @@ class Window(QMainWindow):
         if self.key is not None:
             self.catalog.edit(self.key,self.settings)
 
+    @property
+    def original_selected(self):
+        return self.rail.picker.stock is None
+
+    def show_original(self):
+        # Original is a view of the source. Leave the recipe and undo history intact.
+        if self.mode!=0:
+            self.switch(0)
+        self.set_comparison("single",self.viewer)
+        self.negative.setChecked(False)
+        self.update_view()
+        self.rail.picker.stock=None
+        self.viewer.reveal(True)
+
+    def leave_original(self):
+        if self.original_selected:
+            self.rail.picker.stock=self.settings.stock
+            self.viewer.reveal(False)
+
     def change(self,settings,commit=True):
+        self.leave_original()
         old=self.settings
         self.settings=settings
         if settings.stock!=old.stock:
@@ -428,6 +449,8 @@ class Window(QMainWindow):
 
     def switch(self,mode,*,through=False):
         self.viewer.cancel_zoom()
+        if mode!=0:
+            self.leave_original()
         # Space may be released in another workspace, outside the darkroom.
         if mode!=0 and self.viewer.original_held:
             self.viewer.reveal(False)
@@ -571,6 +594,8 @@ class Window(QMainWindow):
             self.set_comparison({"single":"split","split":"compare","compare":"single"}[view.comparison],view)
 
     def set_comparison(self,mode,view):
+        if view is self.viewer:
+            self.leave_original()
         view.compare(mode)
         ctl=self.dual if view is self.strata else self.split
         label,tip={"single":("Split","Split with a draggable divider"),
@@ -583,6 +608,8 @@ class Window(QMainWindow):
 
     def update_view(self):
         self.viewer.negative_mode=self.negative.isChecked()
+        if self.viewer.negative_mode:
+            self.leave_original()
         self.viewer.grid=self.grid.isChecked()
         if self.viewer.negative_mode and self.developer.positive_only:
             self.developer.positive_only=False
@@ -732,11 +759,11 @@ class Window(QMainWindow):
             sh.activated.connect(fn)
 
     def eventFilter(self,obj,e):
-        if e.type()==QEvent.WindowDeactivate and obj is self:
+        if e.type()==QEvent.WindowDeactivate and obj is self and not self.original_selected:
             self.viewer.reveal(False)
         if e.type() in (QEvent.KeyPress,QEvent.KeyRelease) and QApplication.activeWindow() is self and not QApplication.activePopupWidget():
             if e.key()==Qt.Key_Space and self.mode==0:
-                if not e.isAutoRepeat():
+                if not e.isAutoRepeat() and not self.original_selected:
                     self.viewer.reveal(e.type()==QEvent.KeyPress)
                 return True
             if e.type()==QEvent.KeyPress:

@@ -75,6 +75,7 @@ const frames=[];
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff;
 const choices=()=>work.active?'b':'settings';
 const settings=()=>current?.[choices()];
+const viewingSource=()=>!!current?.aOriginal&&!work.active;
 const defaults=()=>({...library.defaults,stock:library.stocks.findIndex(f=>f.key===library.recommended[0]),seed:seed()});
 let autoLight=false;
 try{autoLight=localStorage.getItem('silvercellar.autoLight')==='true';}catch{/* Storage may be disabled. */}
@@ -122,17 +123,17 @@ function photoReady(v){
       const w=v.image.width*scale,h=v.image.height*scale;
       thumb.getContext('2d').drawImage(v.image,(192-w)/2,(128-h)/2,w,h);
       current.thumb.src=thumb.toDataURL('image/jpeg',.86);
-      current.caption.textContent=library.stocks[current.settings.stock].name;
+      current.caption.textContent=v.source?'Original':library.stocks[current.settings.stock].name;
     }
   }
   if(work.active===v.id)histogram(v.info);
 }
 function drawStatus(){
-  const micro=work.views[0].alpha>.45;
+  const micro=work.visible().some(v=>v.alpha>.45);
   press($('strata'),micro);press($('one'),work.cam.native);
   press($('negative'),work.negative);press($('original'),work.original);
   $('guide').textContent=micro?'Drag to orbit  ·  Shift to pan  ·  Click a grain':
-    work.original?'Original photograph':'Scroll to explore the emulsion  ·  Hold Space for original';
+    work.original||current?.aOriginal&&!work.pair?'Original photograph':'Scroll to explore the emulsion  ·  Hold Space for original';
   if(micro&&!work.wasMicro)mode('Strata');
   work.wasMicro=micro||work.wasMicro&&work.blend>.25;
   $('mode').value=work.cam.mode;
@@ -281,16 +282,23 @@ function syncComparison(){
 }
 function sync(){
   syncComparison();
+  const source=viewingSource();
+  $('originalPanel').hidden=!source;
+  $('panel').hidden=$('tabs').hidden=$('reset').hidden=$('stockInfo').hidden=source;
+  $('negative').disabled=$('strata').disabled=source&&(!work.pair||current.bOriginal);
   if(!current)return;
   const f=library.stocks[settings().stock];
   const b=$('stock');
-  b.querySelector('.can').replaceWith(can(f));b.querySelector('strong').textContent=f.name;
-  b.querySelector('small').textContent=describe(f);b.title=f.description+' · '+f.evidence;
+  const icon=can(f);icon.hidden=source;b.querySelector('.can').replaceWith(icon);
+  b.querySelector('strong').textContent=source?'Original':f.name;
+  b.querySelector('small').textContent=source?'':describe(f);
+  b.title=source?'Choose a film stock':f.description+' · '+f.evidence;
+  $('resumePrint').textContent='Resume '+f.name;
   $('stockInfo').setAttribute('aria-label','About '+f.name);
   $('chosenFilm').hidden=b.hidden=work.pair;$('sides').hidden=!work.pair;
   if(work.pair){
     for(const [index,label] of ['A','B'].entries()){
-      const original=index&&current.bOriginal;
+      const original=index?current.bOriginal:current.aOriginal;
       const film=library.stocks[(index?current.b:current.settings).stock];
       const button=$('stock'+label);
       button.querySelector('strong').textContent=original?'Original':film.name;
@@ -306,7 +314,7 @@ function sync(){
   for(const fn of controls)fn();
   if(work.views[work.active].info)histogram(work.views[work.active].info);
 }
-function snapshot(){return {settings:{...current.settings},b:{...current.b},bOriginal:current.bOriginal,active:work.active,masks:current.masks,negativeScan:current.negativeScan,depthMap:current.depthMap};}
+function snapshot(){return {settings:{...current.settings},b:{...current.b},aOriginal:current.aOriginal,bOriginal:current.bOriginal,active:work.active,masks:current.masks,negativeScan:current.negativeScan,depthMap:current.depthMap};}
 function remember(key){
   current.readLight=false;
   if(!key||current.lastKey!==key||Date.now()-current.lastChange>550){
@@ -327,7 +335,7 @@ function apply(s,index=work.active){
   if(!current)return;
   remember();
   work.active=index;
-  if(index)current.bOriginal=false;
+  current[index?'bOriginal':'aOriginal']=false;
   const gate=settings().format!==s.format;
   current[choices()]={...s,seed:current.settings.seed};
   if(gate){current.b.format=current.settings.format=s.format;work.fit();work.clearSelection();}
@@ -415,7 +423,7 @@ frameMenu.onclick=e=>{if(backdropDown&&e.target===frameMenu)frameMenu.close();};
 $('keepFrame').onclick=()=>frameMenu.close();
 $('deleteFrame').onclick=()=>{frameMenu.close();removeFrame(menuFrame);};
 function add(blob,name,s=defaults(),thumbURL,masks=[],negativeScan=null,depthMap=null){
-  const f={name,blob,masks,negativeScan,depthMap,settings:{...s},b:{...s},bOriginal:true,split:.5,undo:[],redo:[],id:++id};
+  const f={name,blob,masks,negativeScan,depthMap,settings:{...s},b:{...s},aOriginal:false,bOriginal:true,split:.5,undo:[],redo:[],id:++id};
   const b=action('',()=>switchFrame(f),'thumb');
   attachHold(b,()=>frameOptions(f),true);
   b.setAttribute('aria-haspopup','dialog');
@@ -442,7 +450,7 @@ function accept(files){
       for(const file of projects)decoded.push(await unpack(file,parseRecipe));
       const list=decoded.map(d=>{
         const f=add(d.blob,d.name,d.a,undefined,d.masks,d.negativeScan,d.depthMap);
-        f.b=d.b;f.bOriginal=d.bOriginal;f.split=d.split;f.camera=d.camera;f.layout=d.layout;f.active=d.active;return f;
+        f.b=d.b;f.aOriginal=d.aOriginal;f.bOriginal=d.bOriginal;f.split=d.split;f.camera=d.camera;f.layout=d.layout;f.active=d.active;return f;
       });
       switchFrame(list[0]);
       if(work.cam.mode!=='photo'&&work.cam.pitch)mode('Strata');
@@ -487,13 +495,17 @@ function attachHold(b,open,contextMenu=false){
     cancel();
     blocked=false;
     if(!e.isPrimary||e.button!==0||contextMenu&&e.pointerType==='mouse')return;
-    const {clientX:x,clientY:y}=e;
+    const {clientX:x,clientY:y,pointerId,pointerType}=e;
+    // WebKit can send a mouse leave while a finger is still holding the card.
+    const samePointer=event=>event.pointerId===pointerId&&event.pointerType===pointerType;
     b.onpointermove=event=>{
-      if(Math.hypot(event.clientX-x,event.clientY-y)>9)cancel();
+      if(samePointer(event)&&Math.hypot(event.clientX-x,event.clientY-y)>9)cancel();
+    };
+    b.onpointerup=b.onpointercancel=b.onpointerleave=b.onlostpointercapture=event=>{
+      if(samePointer(event))cancel();
     };
     timer=setTimeout(show,520);
   };
-  b.onpointerup=b.onpointercancel=b.onpointerleave=b.onlostpointercapture=cancel;
   b.oncontextmenu=e=>{e.preventDefault();if(contextMenu)show();};
   b.onkeydown=e=>{
     if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();show();}
@@ -509,17 +521,7 @@ function librarySheet(index=work.active){
   const body=show(work.pair?'Choose film for '+'AB'[index]:'Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
   query.type='search';query.id='search';query.placeholder='Search films';query.setAttribute('aria-label','Search by film, brand or process');category.setAttribute('aria-label','Film category');
   for(const tag of new Set(['All films',...library.stocks.map(s=>s.category)]))category.add(new Option(tag,tag));
-  if(index){
-    const source=action('Original photo',()=>{
-      if(!current.bOriginal){
-        remember();current.bOriginal=true;work.active=0;
-        work.render(1);sync();
-      }
-      close();
-    },'originalChoice rim');
-    source.append(el('small','No film or edits'));press(source,current.bOriginal);
-    body.append(source);
-  }
+  const original=index?'bOriginal':'aOriginal';
   filters.append(query,category);
   const grid=el('div',undefined,'grid libraryGrid'),note=el('small');
   // Sort display records only. Numeric IDs in saved edits never move.
@@ -528,10 +530,32 @@ function librarySheet(index=work.active){
   films.sort((a,b)=>order(a)-order(b));
   function update(){
     grid.replaceChildren();let n=0;
+    const search=query.value.trim().toLowerCase();
+    if(category.value==='All films'&&'original'.includes(search)){
+      const card=el('div',undefined,'filmCard');
+      const source=action('Original',()=>{
+        if(!current[original]){
+          remember();current[original]=true;work.active=0;
+          // Keep the other side a print when switching the source across a split.
+          const other=index?'aOriginal':'bOriginal';
+          const swap=work.pair&&current[other];
+          if(swap){
+            current[other]=false;
+            work.active=1-index;
+          }
+          work.clearSelection();
+          if(work.negative||swap){work.negative=false;work.render();}
+          else work.render(index);
+          sync();
+        }
+        close();
+      },'originalChoice');
+      press(source,current[original]);card.append(source);grid.append(card);
+    }
     films.forEach(({f,i,rank})=>{
       if(category.value!=='All films'&&f.category!==category.value)return;
       const aliases=f.key==='ember'?'Equinox 640T Ember 640T Amber 640T':'';
-      if(![f.name,f.brand,f.description,f.process,f.iso,aliases].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))return;
+      if(![f.name,f.brand,f.description,f.process,f.iso,aliases].join(' ').toLowerCase().includes(search))return;
       const b=action('',()=>{
         // A fresh automatic Lamplight print already carries its own gate,
         // optics and paper. Don't stack those on the recommended stocks.
@@ -546,13 +570,13 @@ function librarySheet(index=work.active){
       b.setAttribute('aria-description',f.guide.join(' '));
       b.append(can(f),t);
       if(rank>=0)b.append(el('span','Recommended','ribbon'));
-      press(b,!(index&&current.bOriginal)&&base.stock===i);
+      press(b,!current[original]&&base.stock===i);
       attachHold(b,()=>{if($('sheet').open)filmInfo(f);});
       const card=el('div',undefined,'filmCard'),info=action('',()=>filmInfo(f),'filmInfo');
       info.setAttribute('aria-label','About '+f.name);info.setAttribute('aria-haspopup','dialog');
       card.append(b,info);grid.append(card);n++;
     });
-    note.textContent=n+' films · '+(index&&current.bOriginal?'Choose any film to develop B.':library.stocks[base.stock].description);
+    note.textContent=n+' films · '+(current[original]?'Choose a film to develop this photo.':library.stocks[base.stock].description);
   }
   category.onchange=query.oninput=update;
   body.append(filters,note,el('small','Tap to select a film. Touch and hold for details.','holdHint'),grid);update();
@@ -606,6 +630,12 @@ function parseRecipe(raw){
 async function exportPhoto(){
   const v=work.views[work.active],s=settings(),f=library.stocks[s.stock];
   const body=show('Export photograph'),size=v.info;
+  if(viewingSource()){
+    const {blob}=current,name=blob.name||stem()+'.jpg';
+    body.append(el('p','Save the full original file with all metadata, including location if present.'),
+      action('Save original',()=>save(blob,name),'primary'));
+    return;
+  }
   if(!size){body.append(el('p','Wait until the development is ready.'));return;}
   body.append(el('p',(work.pair?'AB'[work.active]+' · ':'')+f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
   const format=el('select');format.setAttribute('aria-label','File format');
@@ -678,7 +708,7 @@ async function offline(){
 async function menu(){
   const body=show('Darkroom tools');
   const options=el('div',undefined,'grid');
-  if(current){
+  if(current&&!viewingSource()){
     const {tools}=await import('./tools.js');
     if(!body.isConnected||!$('sheet').open)return;
     options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)));
@@ -706,6 +736,10 @@ async function menu(){
         remember();frame.masks=layers;work.render();sync();
       }});
     }));
+    if(settings().calibration?.length) options.append(action('Remove fitted color response',()=>{apply({...settings(),calibration:[]});close();}));
+    options.append(action('Save recipe',recipe));
+  }
+  if(current){
     const capture=async video=>{
       const {recording}=await import('./record.js');
       recorder??=recording({work,save,notice,onChange:active=>$('stopRecording').hidden=!active});
@@ -714,7 +748,6 @@ async function menu(){
       else await recorder.still();
     };
     options.append(action('Save view as PNG',()=>capture(false)),action(recorder?.active()?'Finish recording':'Record view',()=>capture(true)));
-    if(settings().calibration?.length) options.append(action('Remove fitted color response',()=>{apply({...settings(),calibration:[]});close();}));
     options.append(action('Save frame with original',async()=>{
       const {pack}=await import('./frame.js');
       save(pack(current,work,library),stem()+'.silverframe');
@@ -722,7 +755,7 @@ async function menu(){
     }));
     const file=el('input');file.type='file';file.accept='.silver,application/json';
     file.onchange=()=>{if(file.files.length)loadRecipe(file.files[0]).catch(failed);};
-    options.append(action('Save recipe',recipe),action('Load recipe',()=>file.click()),action('Offline library',offline),
+    options.append(action('Load recipe',()=>file.click()),action('Offline library',offline),
       action('Remove frame',()=>{close();frameOptions(current);}));
   }
   const auto=el('label','Auto-apply Lamplight to warm night photos on import'),toggle=el('input');
@@ -757,11 +790,18 @@ function controlsInit(){
     stopRecording:()=>recorder?.toggle(),open:()=>$('file').click(),add:()=>$('file').click(),stock:librarySheet,
     stockInfo:()=>filmInfo(library.stocks[settings().stock]),
     undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
-    copy:()=>switchFrame(add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks,current.negativeScan,current.depthMap)),
+    copy:()=>{
+      const copy=add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks,current.negativeScan,current.depthMap);
+      copy.aOriginal=current.aOriginal;switchFrame(copy);
+    },
+    resumePrint:()=>apply(current.settings,0),
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
     fit:()=>work.fit(),home:()=>work.home(),strata:()=>work.microscope(),one:()=>work.native(),
     in:()=>work.zoom(1.8),out:()=>work.zoom(1/1.8),wide:()=>document.body.classList.toggle('wide'),
-    compare:()=>{work.compare(comparisonActions[work.layout].next);sync();},
+    compare:()=>{
+      if(!work.pair&&current.aOriginal&&current.bOriginal)apply(current.settings,0);
+      work.compare(comparisonActions[work.layout].next);sync();
+    },
     sideA:()=>editSide(0),sideB:()=>editSide(1),stockA:()=>librarySheet(0),stockB:()=>librarySheet(1),
     negative:()=>{work.negative=!work.negative;work.render();work.schedule();},
     optical:()=>{work.cam.scientific=false;sync();work.schedule();},

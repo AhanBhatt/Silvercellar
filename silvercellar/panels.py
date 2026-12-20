@@ -96,7 +96,8 @@ class Adjustments(QScrollArea):
         for name,(w,h) in GATES.items():
             m.addAction(f"{name}   ·   {w:g} × {h:g} mm",lambda k=name:self.apply(format=k))
         m.exec(self.cursor().pos())
-        self.load(self.active)
+        # Dismissing the menu must not reset an Original preview.
+        self.gate.select({"35mm":0,"6x6":1}.get(self.active.format,2))
         m.deleteLater()
 
     def load(self,s):

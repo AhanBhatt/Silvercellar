@@ -43,7 +43,7 @@ QPushButton#rim { border:1px solid #424346; color:#e2e1e0; }
 QPushButton#choice { padding:5px 8px; font-size:12px; }
 QPushButton#choice:checked { background:#38393d; color:#fff; }
 QPushButton#icon { padding:4px; }
-QPushButton#stock { background:#2a2b2d; border:1px solid #404144; border-radius:8px; }
+QPushButton#stock { background:#2a2b2d; border:1px solid #404144; border-radius:8px; font:600 16px "Segoe UI"; color:#e4e3e1; }
 QPushButton#stock:hover { border-color:#b28253; background:#303134; }
 QPushButton#stock:checked { border-color:#ffb463; background:#332c26; }
 QPushButton#stock:focus { border-color:#ffcf9a; }
@@ -147,19 +147,17 @@ class Segments(QWidget):
 
 class _FilmButton(QPushButton):
     """One film, with an independent guide action in both the rail and library."""
-    def __init__(self, stock, current=None):
+    def __init__(self, stock, *, in_library=False):
         super().__init__()
         self.setObjectName("stock")
-        self.in_library = current is not None
+        self.in_library = in_library
         self.setFixedHeight(80 if self.in_library else 70)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
         self.info = button(glyph="info", action=self.show_info)
         self.info.setParent(self)
         self.stock = stock
-        if self.in_library:
-            self.setCheckable(True)
-            self.setChecked(stock == current)
+        self.setCheckable(in_library)
 
     @property
     def stock(self):
@@ -167,9 +165,16 @@ class _FilmButton(QPushButton):
 
     @stock.setter
     def stock(self, i):
-        if getattr(self, "_stock", None) == i:
+        if hasattr(self, "_stock") and self._stock == i:
             return
         self._stock = i
+        self.info.setHidden(i is None)
+        self.setText("Original" if i is None else "")
+        if i is None:
+            self.recommended = False
+            self.setAccessibleName("Original")
+            self.setToolTip("")
+            return
         record = CATALOG[i]
         self.recommended = self.in_library and record.key in RECOMMENDED
         self.setAccessibleName(f"Select {record.name}" + (", recommended" if self.recommended else ""))
@@ -185,6 +190,8 @@ class _FilmButton(QPushButton):
         self.position_info()
 
     def position_info(self):
+        if self.stock is None:
+            return
         self.title_font = font(16,600)
         if self.in_library:
             self.info.move(self.width()-40,25)
@@ -217,6 +224,8 @@ class _FilmButton(QPushButton):
 
     def paintEvent(self,e):
         super().paintEvent(e)
+        if self.stock is None:
+            return
         p=QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         i=self.stock
@@ -263,6 +272,7 @@ class _FilmButton(QPushButton):
 
 class FilmLibrary(QDialog):
     picked = Signal(int)
+    originalPicked = Signal()
 
     def __init__(self, parent, current):
         super().__init__(parent)
@@ -292,9 +302,11 @@ class FilmLibrary(QDialog):
         body.addWidget(self.empty, 1)
         # Only sort the presentation. Saved recipes and the 1–6 shortcuts use catalog IDs.
         rank = {key: n for n, key in enumerate(RECOMMENDED)}
+        order = sorted(range(len(CATALOG)), key=lambda i: rank.get(CATALOG[i].key, len(rank)))
         self.cards = []
-        for i in sorted(range(len(CATALOG)), key=lambda i: rank.get(CATALOG[i].key, len(rank))):
-            card = _FilmButton(i, current)
+        for i in [None, *order]:
+            card = _FilmButton(i, in_library=True)
+            card.setChecked(i == current)
             card.clicked.connect(lambda checked=False, i=i: self.choose(i))
             self.cards.append(card)
         self.search.textChanged.connect(self.filter_films)
@@ -310,9 +322,12 @@ class FilmLibrary(QDialog):
             self.grid.takeAt(0)
         query = query.strip().casefold()
         for card in self.cards:
-            film = CATALOG[card.stock]
-            aliases = " Equinox 640T Ember 640T Amber 640T" if film.key == "ember" else ""
-            match = query in f"{film.name} {film.brand} {film.process} {film.iso} {film.category}{aliases}".casefold()
+            if card.stock is None:
+                match = query in card.text().casefold()
+            else:
+                film = CATALOG[card.stock]
+                aliases = " Equinox 640T Ember 640T Amber 640T" if film.key == "ember" else ""
+                match = query in f"{film.name} {film.brand} {film.process} {film.iso} {film.category}{aliases}".casefold()
             if match:
                 self.grid.addWidget(card, *divmod(self.grid.count(), 2))
             card.setVisible(match)
@@ -322,11 +337,15 @@ class FilmLibrary(QDialog):
 
     def choose(self, stock):
         self.accept()
-        self.picked.emit(stock)
+        if stock is None:
+            self.originalPicked.emit()
+        else:
+            self.picked.emit(stock)
 
 
 class StockPicker(_FilmButton):
     picked = Signal(int)
+    originalPicked = Signal()
 
     def __init__(self):
         super().__init__(DEFAULT_STOCK)
@@ -335,6 +354,7 @@ class StockPicker(_FilmButton):
     def popup(self):
         library = FilmLibrary(self.window(), self.stock)
         library.picked.connect(self.picked)
+        library.originalPicked.connect(self.originalPicked)
         library.open()
 
 class Track(QSlider):

@@ -104,6 +104,16 @@ function nearest(n) {
   return n-floor===.5 ? floor+(floor&1) : Math.round(n);
 }
 
+// Use the same framing for the untreated source and the developed print.
+export function frameGeometry(w,h,format,gate) {
+  const square=format==='6x6', n=Math.min(w,h);
+  const sourceWidth=square?n:w, sourceHeight=square?n:h;
+  const sourceX=Math.floor((w-sourceWidth)/2), sourceY=Math.floor((h-sourceHeight)/2);
+  const framePitch=square ? 56000/n : Math.min(1000*gate[0]/Math.max(w,h),1000*gate[1]/n);
+  const frameWidth=framePitch*sourceWidth, frameHeight=framePitch*sourceHeight;
+  return {sourceWidth,sourceHeight,sourceX,sourceY,framePitch,frameWidth,frameHeight};
+}
+
 export async function plan(image,settings={},opts={}) {
   const library=await catalog(), s={...library.defaults,...settings};
   const stock=library.stocks[s.stock], gate=library.gates[s.format];
@@ -113,11 +123,7 @@ export async function plan(image,settings={},opts={}) {
   const {width:w,height:h,data}=image, region=opts.region;
   if (![w,h].every(v=>Number.isInteger(v)&&v>0) || data?.BYTES_PER_ELEMENT!==1 ||
       data.length!==w*h*4) throw new TypeError('Expected sRGB RGBA8 pixels.');
-  const square=s.format==='6x6', n=Math.min(w,h);
-  const sourceWidth=square?n:w, sourceHeight=square?n:h;
-  const sourceX=Math.floor((w-sourceWidth)/2), sourceY=Math.floor((h-sourceHeight)/2);
-  const framePitch=square ? 56000/n : Math.min(1000*gate[0]/Math.max(w,h),1000*gate[1]/n);
-  const frameWidth=framePitch*sourceWidth, frameHeight=framePitch*sourceHeight;
+  const {sourceWidth,sourceHeight,sourceX,sourceY,framePitch,frameWidth,frameHeight}=frameGeometry(w,h,s.format,gate);
   const max=Math.max(sourceWidth,sourceHeight);
   // Only the interactive viewport can request a reduced camera grid for
   // a region. Choose a level no coarser than its aperture. Grains stay

@@ -72,7 +72,7 @@ const name='.cache/reopened.silverframe',solo='.cache/solo.silverframe',site=pro
   assert.equal(await page.isVisible('#sides'),false);
   assert.equal(Number(await page.inputValue('#track-exposure')),.35);
   // A project written before the new field must still restore both recipes.
-  const legacy={...json};delete legacy.active;delete legacy.bOriginal;delete legacy.split;delete legacy.layout;
+  const legacy={...json};delete legacy.active;delete legacy.aOriginal;delete legacy.bOriginal;delete legacy.split;delete legacy.layout;
   const header=Buffer.from(JSON.stringify(legacy)),prefix=Buffer.from(bytes.subarray(0,16));
   prefix.writeUInt32BE(header.length,12);
   await page.setInputFiles('#file',{name:'legacy.silverframe',mimeType:'application/octet-stream',
