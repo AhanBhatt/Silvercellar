@@ -14,7 +14,7 @@ These are captures of the running app in Edge at 390 × 844 CSS pixels with touc
 
 1. The Hansaplatz sample opens on **Chrome 640T**. Use **Open**, drop files or paste a photograph to try **Aura 640T**, the default for new imports. The film name above the controls opens the library. Double-click a slider or tap its value to restore the default.
 2. Use the mouse wheel or spread two fingers over the detail you want. Silvercellar [develops the area under your fingers](#zooming-into-the-print) at progressively finer scales. At high magnification, 3D sites appear around the same point. **Strata** jumps directly in. **Fit** returns to the whole print.
-3. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
+3. Strata starts in **Scientific**, which color-codes the layers and shows undeveloped sites. Choose **Optical** to inspect the developed silver or dye. This choice affects only the microscope. Drag to orbit. Shift-drag, two-finger drag or the pan tool translates the film. Use the small full-frame navigator to move to another part of the same exposure. Tap a site to see its layer, development state, exposure, dimensions and density. The RGB reading comes from the corresponding export-grid aperture. The modeled site itself can be much smaller than that aperture.
 4. **Auto** crosses between the developed photo and grains. Choose **Photo** to keep the print visible at the current magnification. Return to **Grains** to see the same coordinate. **Cross-section** shows a cut through the layers. **Light transport** requires a full set of sites in the viewport. Zoom closer if instructed. Wide microscope views may show a labeled subsample. The export uses its normal aperture integration.
 5. **Split** and **Compare** keep both views at the same position and scale. Tap **A** or **B** to edit that film. The illuminator, cut planes, focus and record colors change the microscope only. Use **Export** for the full photograph or **… → Save view as PNG** for the current microscope.
 
@@ -56,11 +56,13 @@ To remove a photo, touch and hold its thumbnail in the filmstrip, right-click it
 
 ## Picking a film
 
-The first tile, **Original**, shows the source photo. **Resume** returns to your print with its settings intact. While viewing the original, **Export → Save original** saves the full file, including any location metadata. Check it before sharing.
+The first tile, **Original**, shows the source photo. **Resume** returns to your print with its settings intact. While viewing the original, **Export** offers the full file, including any location metadata. Check it before sharing.
 
 **Aura 640T**, **Chrome 640T**, **Arc 640T** and **[Disposable](STOCKS.md#disposable)** follow Original with Recommended ribbons. Tap **ⓘ** beside the current film for a guide. In the library, press **ⓘ** on desktop or hold a film for about half a second on a phone. With a keyboard, focus a film and press **Shift+F10**. Close the guide to return to the same list and search. A short tap selects a film.
 
-The **Export** panel can stay open. Changing the format or switching between print and negative clears the last file and cancels any pending save. Press **Develop and save** for the new file. **Save again** repeats an unchanged export. If your browser cannot encode WebP, choose JPEG or PNG.
+The **Export** panel can stay open. Changing the format or switching between print and negative clears the last file and cancels any pending save. Press **Develop and save** for the new file. **Save again** repeats a download. If your browser cannot encode WebP, choose JPEG or PNG.
+
+**On iPhone and iPad**, choose **Save Image** in the share sheet to add a JPEG or PNG to Photos. If development takes a while or you dismiss the sheet, tap **Save to Photos** to open it with the finished image. If sharing is unavailable, touch and hold the full-resolution preview to save it. **Save to Files** keeps a separate file. Linear TIFF, OpenEXR, project files and ZIP archives still download to Files.
 
 <a id="arc-and-ember-640t"></a>
 <a id="arc-and-equinox-640t"></a>
@@ -100,7 +102,7 @@ The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 1
 
 ## What leaves your device?
 
-Visiting the page requests app files, demo images and film tables from GitHub Pages. Silvercellar reads the file you choose into the browser. The app sends no photograph, filename or edit history to GitHub. The **Share photo** button opens the system share sheet. You choose whether to send a developed copy to another app. Your own photo library or download folder may have cloud sync enabled.
+Visiting the page requests app files, demo images and film tables from GitHub Pages. Silvercellar reads the file you choose into the browser. The app sends no photograph, filename or edit history to GitHub. In the system share sheet, you choose whether to send a copy to another app. Your own photo library or download folder may have cloud sync enabled.
 
 A [browser test](../web/tests/local-files.cjs) loads the app in Edge with a fresh phone viewport, then imports a generated PNG and saves a developed print. It disconnects the browser, reloads, imports a second PNG and exports again. The test checks both saved files and rejects unexpected web requests during these steps. On [the deployed app](https://ahanbhatt.github.io/Silvercellar/) it observed only reads of static resources. It covers this workflow in a clean browser. It cannot check device backups, extensions or the behavior of apps chosen in the share sheet.
 
@@ -259,6 +261,8 @@ node web/tests/film-guide.cjs --webkit --cpu
 node web/tests/export-switch.cjs
 node web/tests/export-switch.cjs --fallback
 node web/tests/export-switch.cjs --webkit --cpu
+node web/tests/iphone-export.cjs
+node web/tests/iphone-export.cjs --webkit --cpu
 node web/tests/tungsten.cjs
 node web/tests/tungsten.cjs --cpu
 node web/tests/aura-mixed.cjs

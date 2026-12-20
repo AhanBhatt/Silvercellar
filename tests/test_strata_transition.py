@@ -82,6 +82,7 @@ def test_wheel_follows_full_frame_into_sites(workspace,expanded,point):
     wait(lambda:not p.pending)
     assert p.volume_opacity()==1
     assert p.surface.scene.grains is p.batch and len(p.batch)>0
+    assert p.surface.scene.scientific and s.appearance.buttons[1].isChecked()
     np.testing.assert_array_equal(c.rotation,np.eye(3))
     s.magnify(.0001,p)
     assert w.mode==0 and v.zoom==1 and w.panel.isChecked()==expanded
@@ -93,6 +94,8 @@ def test_photo_wheel_and_microscope_optics(workspace):
     s=w.strata
     p=s.panes[0]
     wait(lambda:p.batch is not None and not p.pending)
+    assert p.surface.scene.scientific and s.appearance.buttons[1].isChecked()
+    s.appearance.buttons[0].click()
     w.modes.pick(0)
     s.fit()
     s.magnify(s.camera.pitch/(p.field.cell*.14))
@@ -103,6 +106,7 @@ def test_photo_wheel_and_microscope_optics(workspace):
     wheel(p,midpoint,3)
     wait(lambda:not p.pending)
     assert not p.flat and s.camera.mode=="grains" and w.modes.buttons[1].isChecked()
+    assert not p.surface.scene.scientific and s.appearance.buttons[0].isChecked()
     wait(lambda:s.objective.isVisible())
     s.objective.click()
     assert s.optics.isVisible()

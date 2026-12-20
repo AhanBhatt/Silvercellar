@@ -12,9 +12,9 @@ Scroll back to the full frame or press **0** to return to the darkroom. For a de
 
 1. Open the bundled Hansaplatz photograph. Choose **Portrait 400**, then press **M**. Select **Photo** and **Fit**. Double-click a window or the edge of a lamp. Use the wheel for smaller moves. Drag the navigator to move to a distant part of the frame.
 2. Once **Grains** appears, drag to orbit. Click a dye cloud to read its position, estimated size, exposure and development state. Choose **Photo** again. The ring locates the site on the film plane. Photo looks straight through the film and preserves the camera target and magnification.
-3. Choose **Scientific** in Grains. The colors identify the sensitivity records. The pale amber plates mark undeveloped silver-halide sites in the model before fixing. Turn on **Optical** to hide them.
+3. In **Grains**, **Scientific** is the default in the browser and current Windows source. The colors identify the sensitivity records. The pale amber plates mark undeveloped silver-halide sites in the model before fixing. Turn on **Optical** to hide them.
 4. Choose **Cross-section**. Widen **Y slice** or adjust **Spread** to separate the records. Move **Near** and **Far** together to examine a thin interval in depth. Press **R** to restore the default scale, orientation and cuts around the current location.
-5. Switch to **Light transport**. Inspect transmission or choose **Scientific** to see absorption. Orbit to increase the path through the coating. The full-film probe always reads along the film normal.
+5. Switch to **Light transport**. **Scientific** shows absorption and **Optical** shows transmission. Orbit to increase the path through the coating. The full-film probe always reads along the film normal.
 6. Choose **Split**. Pick **Silver 400** for B and try a one-stop push. Drag the divider over the grains, then click **Compare** to put the two views side by side. Hold Shift and drag in either pane. Both follow the same location. Return to **Photo** and **Fit** to see the prints. Exit with **M** or **Esc**.
 
 | Photo | Grains |
@@ -45,7 +45,7 @@ Scroll back to the full frame or press **0** to return to the darkroom. For a de
 
 The navigator outlines the projected footprint of the camera in A. When the footprint is smaller than the reticle, the reticle marks its location. The scale bar reports film distance per logical screen pixel. Magnification uses the display's logical DPI. For measurements use the bar and the film coordinates, as physical display size varies. The film origin is the upper left of the cropped source. Depth increases toward the support.
 
-At wide angles of view Strata shows an integrated image. As you zoom in, the viewer builds only the tiles near the camera. It blends the print into the optical view over a range of magnifications determined by the spacing of the selected film's sites. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
+At wide angles of view Strata shows an integrated image. As you zoom in, the viewer builds only the tiles near the camera. It blends the print into the selected microscope view over a range of magnifications determined by the spacing of the selected film's sites. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
 
 The continuous zoom starts from the developed photograph. Return to **Default view**, turn off **Negative** and release the original preview first. For an uninterrupted look at print pixels, choose **Photo** and hold Shift while scrolling past the grain transition. You can always switch directly between **Photo** and **Grains** at the current location.
 

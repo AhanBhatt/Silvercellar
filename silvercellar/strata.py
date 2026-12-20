@@ -93,7 +93,7 @@ class Strata(QWidget):
         self.sample = None
         self.through = False
         self.comparison = "single"
-        self.scientific = False
+        self.scientific = True
         self.layer = -1
         self.separation,self.near,self.far,self.section = 0.,0.,1.,6.
         self.angle,self.lamp,self.aperture,self.focus = LIGHT_ANGLE,0.,0.,0.
@@ -145,6 +145,7 @@ class Strata(QWidget):
         self.position.setToolTip("Source pixel and film distance per logical display pixel. Magnification uses logical screen DPI.")
         layout.addWidget(self.position)
         self.appearance = Segments(["Optical","Scientific"])
+        self.appearance.select(int(self.scientific))
         self.appearance.selected.connect(self.appear)
         self.appearance.setToolTip("Scientific identifies sensitivity records and shows pre-fix halide sites. In Light transport it maps absorbed light.")
         layout.addWidget(self.appearance)
@@ -240,7 +241,6 @@ class Strata(QWidget):
             self.camera.rotations["grains"] = np.eye(3)
             self.camera.xy[:] = v.center.toTuple()
             self.camera.pitch = v.screen_pitch()
-            self.appearance.pick(0)
         self.host.modes.select(MODES.index(self.camera.mode))
         self.recipes[0].load(self.host.settings)
 

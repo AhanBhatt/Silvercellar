@@ -82,6 +82,8 @@ async function run(name){
           await page.waitForFunction(()=>document.querySelector('#a .badge').textContent.includes('Cross-section'));
           await shot(prefix+'section');
           await page.locator('#mode').selectOption('light');
+          await page.waitForFunction(()=>document.querySelector('#a .badge').textContent.includes('Absorption'));
+          await page.locator('#optical').click();
           await page.waitForFunction(()=>document.querySelector('#a .badge').textContent.includes('Transmission'));
           await shot(prefix+'light');
           evidence.strata=['grains','section','light'];

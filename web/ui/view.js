@@ -16,7 +16,7 @@ const surface=img=>{
   return c;
 };
 const defaultCut=()=>({near:0,far:100,gap:0,slice:6,layer:-1,lightAngle:230,aperture:0,focus:0,exposure:0});
-const start=()=>({x:.5,y:.5,pitch:0,mode:'auto',rotation:ORIGIN,depth:.5,native:false,pan:false,scientific:false,...defaultCut()});
+const start=()=>({x:.5,y:.5,pitch:0,mode:'auto',rotation:ORIGIN,depth:.5,native:false,pan:false,scientific:true,...defaultCut()});
 
 export class Workspace{
   cam=start();

@@ -50,8 +50,9 @@ function failed(e){
   else notice(e.message||'Could not complete edit',6500);
 }
 
-let aux,dialogVersion=0;
+let aux,dialogVersion=0,clearPhotos;
 function dismiss(){
+  clearPhotos?.();clearPhotos=null;
   aux?.close();aux=null;dialogVersion++;
 }
 function show(title,large=false){
@@ -627,13 +628,72 @@ function parseRecipe(raw){
   }
   return values;
 }
+// A download on iOS goes to Files. Hand the encoded file to the system
+// share sheet so the photographer can choose Save Image or Save Video.
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const forPhotos=blob=>ios&&/^(image\/(jpeg|png|webp|heic|heif|gif|avif)|video\/mp4)$/.test(blob.type);
+function canShareFile(file){
+  try{return !!navigator.share&&!!navigator.canShare?.({files:[file]});}
+  catch{return false;}
+}
+function offerPhotos(parent,blob,name,auto=false){
+  const file=blob instanceof File?blob:new File([blob],name,{type:blob.type});
+  const video=file.type==='video/mp4',choice=video?'Save Video':'Save Image';
+  const box=el('div',undefined,'stack photoSave'),hint=el('p');
+  const photos=action('Save to Photos',()=>share(false),'primary');
+  const files=action('Save to Files',()=>save(file,name));
+  hint.setAttribute('role','status');
+  const instructions='Tap Save to Photos, then choose “'+choice+'”.';
+  hint.textContent=instructions;
+  box.append(hint,photos,files);parent.append(box);
+  let url;
+  function manual(){
+    photos.hidden=true;
+    if(video){hint.textContent='This browser can only save this recording to Files.';return;}
+    // Leave the native touch callout enabled on the full-resolution image.
+    const image=el('img');
+    image.alt='Touch and hold to save to Photos';
+    image.onerror=()=>{hint.textContent='This browser cannot display the image. Try Save to Files.';image.remove();};
+    image.src=url=URL.createObjectURL(file);
+    hint.textContent='Touch and hold this image, then choose “Save to Photos” or “Save Image”.';
+    photos.before(image);
+  }
+  async function share(automatic){
+    photos.disabled=true;
+    try{await navigator.share({files:[file]});}
+    catch(e){
+      if(!box.isConnected||e.name==='AbortError')return;
+      if(automatic&&e.name==='NotAllowedError')hint.textContent='Ready. '+instructions;
+      else manual();
+    }finally{photos.disabled=false;}
+  }
+  if(!canShareFile(file))manual();
+  // A full-resolution render can outlive the tap that started development.
+  // Keep the finished file ready for a fresh tap, including after cancellation.
+  else if(auto&&navigator.userActivation?.isActive!==false)share(true);
+  return ()=>{box.remove();if(url)URL.revokeObjectURL(url);};
+}
+function saveMedia(blob,name){
+  if(!forPhotos(blob))return save(blob,name);
+  // A capture can finish over another tool, including the negative editor.
+  const dialog=el('dialog'),head=el('div',undefined,'dialogHead');
+  const title=blob.type==='video/mp4'?'Save video':'Save image';
+  dialog.setAttribute('aria-label',title);
+  head.append(el('h2',title),action('Close',()=>dialog.close()));
+  dialog.append(head);document.body.append(dialog);
+  const release=offerPhotos(dialog,blob,name);
+  dialog.onclose=()=>{release();dialog.remove();};
+  dialog.showModal();
+}
 async function exportPhoto(){
   const v=work.views[work.active],s=settings(),f=library.stocks[s.stock];
   const body=show('Export photograph'),size=v.info;
   if(viewingSource()){
     const {blob}=current,name=blob.name||stem()+'.jpg';
-    body.append(el('p','Save the full original file with all metadata, including location if present.'),
-      action('Save original',()=>save(blob,name),'primary'));
+    body.append(el('p','Save the full original file with all metadata, including location if present.'));
+    if(forPhotos(blob))clearPhotos=offerPhotos(body,blob,name);
+    else body.append(action('Save original',()=>save(blob,name),'primary'));
     return;
   }
   if(!size){body.append(el('p','Wait until the development is ready.'));return;}
@@ -643,7 +703,8 @@ async function exportPhoto(){
   const side=el('select');side.setAttribute('aria-label','Print or negative');
   for(const option of [['Developed print','print'],['Negative','negative']])side.add(new Option(...option));
   const controls=el('div',undefined,'row');controls.append(format,side);
-  const status=el('small');
+  const status=el('small'),destination=el('div');
+  status.setAttribute('role','status');
   let file=null;
   const share=action('Share photo',()=>navigator.share({files:[file]}));
   const download=action('Develop and save',async()=>{
@@ -664,10 +725,18 @@ async function exportPhoto(){
         return;
       }
       const filename=name+'.'+(ext||(kind==='jpeg'?'jpg':kind));
+      status.textContent=filename+' · '+(blob.size/1048576).toFixed(2)+' MB';
+      if(forPhotos(blob)){
+        // Release the full-size worker buffers before iOS opens the share sheet.
+        aux.close();aux=null;
+        download.hidden=true;destination.hidden=false;
+        clearPhotos=offerPhotos(destination,blob,filename,true);
+        return;
+      }
       file=new File([blob],filename,{type:blob.type});
-      save(file,filename);status.textContent=filename+' · '+(file.size/1048576).toFixed(2)+' MB';
+      save(file,filename);
       download.textContent='Save again';
-      share.hidden=!navigator.canShare?.({files:[file]});
+      share.hidden=!canShareFile(file);
     }catch(e){
       if(rev===dialogVersion)status.textContent=e.message||'Unable to save this photograph.';
     }finally{if(rev===dialogVersion)download.disabled=false;}
@@ -675,14 +744,16 @@ async function exportPhoto(){
   const note=el('small','High-precision files preserve the computed film response. Source images enter the web engine as 8-bit sRGB. Linear files use sRGB primaries.');
   const reset=()=>{
     // Cancel pending work and invalidate late canvas callbacks without closing the dialog.
-    if(download.disabled)dismiss();
+    if(download.disabled||clearPhotos)dismiss();
     file=null;share.hidden=true;
+    destination.hidden=true;download.hidden=false;
     download.disabled=false;download.textContent='Develop and save';
-    status.textContent='Full resolution · saved on this device';
+    status.textContent=ios?(['tiff32','exr'].includes(format.value)?'Full resolution · downloads to Files':
+      'Full resolution · Choose “Save Image” in the share sheet for Photos.'):'Full resolution · saved on this device';
     note.hidden=!['png16','tiff32','exr'].includes(format.value);
   };
   format.onchange=side.onchange=reset;reset();
-  body.append(controls,note,status,download,share,action('Save .silver recipe',recipe));
+  body.append(controls,note,status,download,destination,share,action('Save .silver recipe',recipe));
 }
 async function offline(){
   const body=show('Offline library'),rev=dialogVersion;
@@ -716,7 +787,7 @@ async function menu(){
       options.append(action(t.name,t.run));
     options.append(action('Invert a negative',async()=>{
       const frame=current,{inversion}=await import('./invert.js');
-      await inversion({show,close,notice,save,frame,apply:value=>{
+      await inversion({show,close,notice,save:saveMedia,frame,apply:value=>{
         if(frame!==current)return;
         remember();frame.negativeScan=value;work.render();sync();
       }});
@@ -742,7 +813,7 @@ async function menu(){
   if(current){
     const capture=async video=>{
       const {recording}=await import('./record.js');
-      recorder??=recording({work,save,notice,onChange:active=>$('stopRecording').hidden=!active});
+      recorder??=recording({work,save:saveMedia,notice,onChange:active=>$('stopRecording').hidden=!active});
       close();
       if(video)await recorder.toggle();
       else await recorder.still();
