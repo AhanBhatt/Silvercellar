@@ -224,8 +224,9 @@ CATALOG = (
 
 # Aura retains the original 'ember' key so saved recipes keep working.
 # Display order is independent of the IDs stored in recipes and catalogs.
-RECOMMENDED = ('chrome', 'ember', 'arc', 'disposable')
+RECOMMENDED = ('ember', 'chrome', 'arc', 'disposable')
 DEFAULT_STOCK = next(i for i, stock in enumerate(CATALOG) if stock.key == RECOMMENDED[0])
+HANSAPLATZ_STOCK = next(i for i, stock in enumerate(CATALOG) if stock.key == 'chrome')
 
 STOCKS = tuple(s.name for s in CATALOG)
 NOTES = ('Creative  ·  Tungsten', 'Creative  ·  Cool shadows', '5219  ·  ECN-2',

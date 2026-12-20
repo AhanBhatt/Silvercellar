@@ -8,7 +8,7 @@ const site=process.env.SITE||'http://127.0.0.1:7142/';
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(site);
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&!document.getElementById('export').disabled,null,{timeout:90000});
-    // A fresh install must open on the default even before the full download.
+    // The bundled night photo has its own stock available before the full download.
     await p.context().setOffline(true);await p.reload({waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>!document.getElementById('export').disabled);
     assert.equal(await p.innerText('#stock strong'),'Chrome 640T');

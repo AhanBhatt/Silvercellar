@@ -29,10 +29,12 @@ async function exercise(browser,phone){
   try{
     await page.goto(site+'?nosw'+(phone?'&cpu':''));
     await idle();
-    const input=fs.readFileSync('build/site/demos/day.jpg');
-    await page.setInputFiles('#file',{name:'street.jpg',mimeType:'image/jpeg',buffer:input});
+    assert.equal(await stock(),'Chrome 640T','bundled Hansaplatz uses its own stock');
+    // Even an identical photo imported by the user should get the normal default.
+    const input=fs.readFileSync('build/site/demos/night.jpg');
+    await page.setInputFiles('#file',{name:'Hansaplatz.jpg',mimeType:'image/jpeg',buffer:input});
     await idle();
-    assert.equal(await stock(),'Chrome 640T');
+    assert.equal(await stock(),'Aura 640T');
     await page.locator('#track-exposure').evaluate(s=>{s.value='0.5';s.dispatchEvent(new Event('input'));});
     await idle();
     const print=await photo();
@@ -46,8 +48,8 @@ async function exercise(browser,phone){
     assert.equal(await tile.locator('button').count(),1);
     assert.equal(await tile.locator('button *').count(),0);
     const bounds=await tile.locator('button').boundingBox();
-    const chrome=await page.locator('button.stock[data-key=chrome]').boundingBox();
-    assert.ok(Math.abs(bounds.width-chrome.width)<1&&bounds.height===chrome.height);
+    const aura=await page.locator('button.stock[data-key=ember]').boundingBox();
+    assert.ok(Math.abs(bounds.width-aura.width)<1&&bounds.height===aura.height);
     await press('.originalChoice');
     assert.equal(await stock(),'Original');
     assert.ok(await photo()===source,'Original should match the source in Split');
@@ -61,7 +63,7 @@ async function exercise(browser,phone){
     await press('#more');
     const archive=await download('Save frame with original');
     await press('#resumePrint');
-    assert.equal(await stock(),'Chrome 640T');
+    assert.equal(await stock(),'Aura 640T');
     assert.equal(await page.inputValue('#track-exposure'),'0.5');
     assert.ok(await photo()===print);
     await page.setInputFiles('#file',{name:'street.silverframe',mimeType:'application/octet-stream',buffer:archive});

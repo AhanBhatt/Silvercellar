@@ -843,10 +843,10 @@ async function boot(){
   const sample='demos/night.jpg';
   try{
     const r=await fetch(sample);if(!r.ok)throw new Error('Demo photograph unavailable');
-    const f=add(await r.blob(),'Hansaplatz', {...defaults(),seed:417},sample);
+    const f=add(await r.blob(),'Hansaplatz',{...library.defaults,stock:library.sampleStocks.hansaplatz,seed:417},sample);
     if(!current)switchFrame(f);
     const day=await fetch('demos/day.jpg');if(!day.ok)return;
-    const second=add(await day.blob(),'Urban Street',{...defaults(),stock:3,seed:829},'demos/day.jpg');
+    const second=add(await day.blob(),'Urban Street',{...library.defaults,stock:library.sampleStocks.urbanStreet,seed:829},'demos/day.jpg');
     if(current)sync();else switchFrame(second);
   }catch(e){notice('Open a photo to begin.');}
 }

@@ -18,7 +18,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from silvercellar.model import Settings, GATES, SCANNERS, DATA
-from silvercellar.stocks import CATALOG, RECOMMENDED
+from silvercellar.stocks import CATALOG, HANSAPLATZ_STOCK, RECOMMENDED
 from silvercellar.film_guide import GUIDE
 
 def _constants(module, keys):
@@ -79,6 +79,7 @@ def build(out):
         profiles[stock.profile] = dict(file=name, sha256=sha, tables=tables,
                                        size=len(data), compressed=path.stat().st_size)
     catalog = dict(stocks=records, recommended=RECOMMENDED, gates=GATES, defaults=asdict(Settings()), scanners=SCANNERS,
+                   sampleStocks=dict(hansaplatz=HANSAPLATZ_STOCK, urbanStreet=3),
                    devices=DEVICES, prints=PRINTS, profiles=profiles,
                    lamplight=json.loads((DATA/"Lamplight.silver").read_text(encoding="utf-8")))
     (target / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")),

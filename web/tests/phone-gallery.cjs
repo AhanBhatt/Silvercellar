@@ -68,7 +68,7 @@ async function main() {
     assert.equal(await page.locator('.libraryGrid > :first-child').innerText(),'Original');
     assert.deepEqual(await page.locator('.filmCard .ribbon').evaluateAll(labels=>
       labels.map(r=>r.parentElement.querySelector('strong').textContent)),
-      ['Chrome 640T','Aura 640T','Arc 640T','Disposable']);
+      ['Aura 640T','Chrome 640T','Arc 640T','Disposable']);
     await shoot('phone-library');
     await page.tap('#close');
     await page.tap('#compare');

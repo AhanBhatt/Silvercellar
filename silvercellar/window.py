@@ -13,15 +13,13 @@ from PySide6.QtWidgets import (QWidget, QMainWindow, QApplication, QMenu, QFileD
 from . import __version__
 from .catalog import Catalog
 from .exports import ExportDialog, Queue
-from .model import DATA, Settings, STOCKS
+from .model import DATA, DEMOS, Settings, STOCKS, default_stock
 from .panels import Adjustments, Roll, LightTable
 from .theme import button, box, label, icon, Segments, GOLD
 from .viewer import Viewer, Comparison
 from .workers import Lane, Developer, sheet_offset, thumbnail
 
 MODES=["Darkroom","Contact sheet","Test strip","Light table"]
-
-DEMOS=[DATA / "demos"/p for p in ("Hansaplatz.jpg","Urban Street 02.jpg")]
 
 def reduced_motion():
     if os.name=="nt":
@@ -259,6 +257,7 @@ class Window(QMainWindow):
         self.catalog.set("last",key)
         self.path=f['path']
         self.settings=Settings.load(f['edits'])
+        self.rail.default_stock=default_stock(self.path)
         self.rail.load(self.settings)
         if rebuild:
             frames=self.catalog.frames()

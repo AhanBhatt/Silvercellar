@@ -3,7 +3,7 @@
 const {chromium,webkit}=require('playwright-core'),assert=require('node:assert/strict');
 const site=process.env.SITE||'http://127.0.0.1:7142/';
 const wk=process.argv.includes('--webkit'),cpu=process.argv.includes('--cpu');
-const picks=['chrome','ember','arc','disposable'];
+const picks=['ember','chrome','arc','disposable'];
 
 async function exercise(browser,mobile){
   const page=await browser.newPage(mobile?{
@@ -53,6 +53,7 @@ async function exercise(browser,mobile){
     await dialog.waitFor({state:'hidden'});
   }
 
+  assert.equal(await page.innerText('#filename'),'Hansaplatz');
   assert.equal(await active(''),'Chrome 640T');
   assert.equal(await page.getAttribute('#stockInfo','aria-label'),'About Chrome 640T');
   const title=await page.locator('#stock strong').boundingBox(),icon=await page.locator('#stockInfo').boundingBox();

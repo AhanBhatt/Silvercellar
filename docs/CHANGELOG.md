@@ -2,7 +2,7 @@
 
 ## Browser preview after the 2.2.0 Windows release
 
-**Chrome 640T** is the recommended default for new photographs in the browser and Windows source. The [film library](BROWSER.md#picking-a-film) opens with an **Original** tile that shows the source while preserving the current recipe. Chrome, Aura, Arc and Disposable follow it. Existing edits keep their film.
+**Aura 640T** is the recommended default for new photographs in the browser and Windows source. The bundled Hansaplatz sample opens on **Chrome 640T**. The [film library](BROWSER.md#picking-a-film) opens with an **Original** tile that shows the source while preserving the current recipe. Aura, Chrome, Arc and Disposable follow it. Existing edits keep their film.
 
 Equinox 640T is now **Aura 640T**. The name change preserves compatibility with older recipes, including those saved as Ember. Portrait 400 stays available. Every film has a guide. On phones, hold a film in the list to read it. Automatic Lamplight imports are optional.
 

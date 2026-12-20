@@ -144,9 +144,6 @@ async function exercise(p,driver,errors,stock){
     await p.waitForFunction(()=>!document.querySelector('#export').disabled);
     await p.setInputFiles('#file',{name:'grating.png',mimeType:'image/png',buffer:Buffer.from(await p.evaluate(chart),'base64')});
     await p.waitForFunction(()=>prints.length&&!document.querySelector('#export').disabled&&document.querySelector('#a .photo').width>1);
-    await p.evaluate(()=>{prints.length=0;});
-    await p.tap('#stock');await p.tap('#content button.stock[data-key=ember]');
-    await p.waitForFunction(()=>prints.length&&document.querySelector('#progress').hidden);
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     await exercise(p,driver,errors,54);
     await p.evaluate(()=>{prints.length=0;window.nativeTile=null;});

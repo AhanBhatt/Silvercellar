@@ -1,24 +1,33 @@
 from dataclasses import replace
 import pytest
-from silvercellar.model import Settings
+from silvercellar.model import DEMOS, Settings
+from silvercellar.stocks import DEFAULT_STOCK, HANSAPLATZ_STOCK
 from silvercellar.catalog import Catalog, atomic_output, destination
 
 
-def test_chrome_default_keeps_existing_portrait_and_ember_edits(tmp_path):
+def test_aura_default_keeps_existing_edits_and_hansaplatz_preset(tmp_path):
     c = Catalog(tmp_path)
     src = tmp_path / "prior.jpg"
     portrait = Settings(stock=4, seed=181)
     ember = Settings(stock=54, seed=87, exposure=-.25)
     first = c.add(src, portrait)
     second = c.add(src, ember)
+    demo = c.add(DEMOS[0])
+    assert Settings.load(c.frame(demo)['edits']).stock == HANSAPLATZ_STOCK == 1
+    c.edit(demo, portrait)
     c.db.close()
     c = Catalog(tmp_path)
     try:
         assert c.add(src) == first
         assert Settings.load(c.frame(first)['edits']) == portrait
         assert Settings.load(c.frame(second)['edits']) == ember
-        fresh = c.add(tmp_path / "today.jpg")
-        assert Settings.load(c.frame(fresh)['edits']).stock == 1
+        assert c.add(DEMOS[0]) == demo
+        assert Settings.load(c.frame(demo)['edits']) == portrait
+        fresh = c.add(tmp_path / DEMOS[0].name)
+        assert Settings.load(c.frame(fresh)['edits']).stock == DEFAULT_STOCK == 54
+        c.remove(demo)
+        replacement = c.add(DEMOS[0])
+        assert Settings.load(c.frame(replacement)['edits']).stock == HANSAPLATZ_STOCK
         assert Settings.load('{"seed": 9}') == Settings(stock=0, seed=9)
     finally:
         c.db.close()

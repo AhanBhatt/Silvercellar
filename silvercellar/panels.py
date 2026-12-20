@@ -27,6 +27,7 @@ class Adjustments(QScrollArea):
     def __init__(self,catalog):
         super().__init__()
         self.catalog=catalog
+        self.default_stock=DEFAULT_STOCK
         self.active=Settings(stock=DEFAULT_STOCK)
         self.setWidgetResizable(True)
         self.setFixedWidth(288)
@@ -124,7 +125,7 @@ class Adjustments(QScrollArea):
         self.changed.emit(replace(self.active,**edits),True)
 
     def reset(self):
-        self.changed.emit(Settings(stock=DEFAULT_STOCK,seed=self.active.seed),True)
+        self.changed.emit(Settings(stock=self.default_stock,seed=self.active.seed),True)
 
     def save(self):
         name,ok=QInputDialog.getText(self,"Save recipe","Recipe name")

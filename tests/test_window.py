@@ -11,7 +11,7 @@ from silvercellar.__main__ import app
 from silvercellar.window import Window, DEMOS
 from silvercellar.exports import ExportDialog
 from silvercellar.model import Settings
-from silvercellar.stocks import CATALOG, DEFAULT_STOCK
+from silvercellar.stocks import CATALOG, DEFAULT_STOCK, HANSAPLATZ_STOCK
 from silvercellar.film_guide import GUIDE
 from silvercellar.theme import FilmLibrary
 
@@ -59,7 +59,8 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
 
     monkeypatch.setattr(QDialog, "open", hidden_open)
     picker = window.rail.picker
-    assert window.settings.stock == picker.stock == DEFAULT_STOCK == 1
+    assert Path(window.path) == DEMOS[0]
+    assert window.settings.stock == picker.stock == HANSAPLATZ_STOCK == 1
     seed = window.settings.seed
     check_guide(picker)
     picker.click()
@@ -69,22 +70,22 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
     original, *cards = library.cards
     assert original.text() == "Original" and not original.recommended and original.info.isHidden()
     assert original.height() == cards[0].height() and abs(original.width()-cards[0].width()) <= 1
-    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Chrome 640T", "Aura 640T", "Arc 640T", "Disposable"]
+    assert [CATALOG[c.stock].name for c in cards if c.recommended] == ["Aura 640T", "Chrome 640T", "Arc 640T", "Disposable"]
     assert all(c.recommended for c in cards[:4])
     assert sorted(c.stock for c in cards) == list(range(len(CATALOG)))
     assert [c.stock for c in cards[4:]] == sorted(c.stock for c in cards[4:])
-    assert [c.stock for c in cards if c.isChecked()] == [DEFAULT_STOCK]
+    assert [c.stock for c in cards if c.isChecked()] == [HANSAPLATZ_STOCK]
     for card in cards:
         check_guide(card)
-    assert window.settings.stock == DEFAULT_STOCK and library.isVisible()
+    assert window.settings.stock == HANSAPLATZ_STOCK and library.isVisible()
     for query in ("Aura 640T", "Equinox 640T", "Ember 640T", "amber"):
         library.search.setText(query)
-        assert [c for c in library.cards if c.isVisible()] == [cards[1]]
+        assert [c for c in library.cards if c.isVisible()] == [cards[0]]
     library.search.setText("Portrait 400")
     assert [c.stock for c in cards if c.isVisible()] == [4]
     library.search.setText("missing film")
     QTest.keyClick(library.search, Qt.Key_Return)
-    assert library.empty.isVisible() and window.settings.stock == DEFAULT_STOCK
+    assert library.empty.isVisible() and window.settings.stock == HANSAPLATZ_STOCK
     library.search.setText("DISPOSABLE")
     assert [c for c in cards if c.isVisible()] == [cards[3]]
     cards[3].click()
@@ -104,7 +105,7 @@ def test_film_picker_and_guides(window, qt, monkeypatch):
     assert not window.viewer.original_held and not picker.info.isHidden()
     assert window.settings.stock == picker.stock == 2
     window.rail.reset()
-    assert window.settings == Settings(seed=seed, stock=DEFAULT_STOCK)
+    assert window.settings == Settings(seed=seed, stock=HANSAPLATZ_STOCK)
 
 
 def test_original_keeps_development_and_export_preference(window,qt,tmp_path):
@@ -144,7 +145,10 @@ def test_drop_paste_and_edit(window,qt,tmp_path):
     mime.setUrls([QUrl.fromLocalFile(str(root))])
     w.paste(mime)
     assert Path(w.path)==path
-    assert w.settings.stock == DEFAULT_STOCK
+    assert w.settings.stock == w.rail.picker.stock == DEFAULT_STOCK == 54
+    w.rail.apply(stock=HANSAPLATZ_STOCK)
+    w.rail.reset()
+    assert w.settings.stock == w.rail.picker.stock == DEFAULT_STOCK
     wait(qt,lambda:not w.viewer.positive.isNull())
     seed=w.settings.seed
     assert w.roll.count()==3

@@ -29,7 +29,7 @@ Watch the glowing sign in Hamburg’s Hansaplatz resolve into individual dye clo
 
 ## In your pocket
 
-Open the [street scene](https://ahanbhatt.github.io/Silvercellar/) or pick a photo from your phone. **Chrome 640T** is selected by default. Touch and hold any film in the library for a shooting tip.
+The [Hansaplatz street scene](https://ahanbhatt.github.io/Silvercellar/) opens on **Chrome 640T**. Pick a photo from your phone and it starts on **Aura 640T**. Touch and hold any film in the library for a shooting tip.
 
 <p align="center">
   <a href="docs/gallery/phone-library.png"><img width="248" src="docs/gallery/phone-library.png" alt="Original and the recommended films in the phone library, with Chrome 640T selected"></a>
@@ -76,7 +76,7 @@ The [film engine](docs/ENGINE.md) uses linear RGB and the film’s spectral resp
 
 **Two slide films came out finer than expected.** Through a simulated 48 µm aperture, the Velvia 100 and Ektachrome E100 profiles measured 6.66 and 6.92 on the RMS granularity scale. Both manufacturers report 8. The [test](docs/STRATA_SCIENCE.md#two-held-out-granularity-measurements) approximates the measuring instrument. Individual grain shapes and depths are estimates.
 
-The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Chrome, Aura, Arc and Disposable are creative films. The measurements above apply to the named stocks.
+The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates and seven artistic interpretations. Aura, Chrome, Arc and Disposable are creative films. The measurements above apply to the named stocks.
 
 [Source readings](docs/measurements.md) · [Real film and other renderers](docs/comparison.md) · [Blind comparison](docs/comparison.md#reproduction) · [Latency and memory](docs/performance.md)
 
@@ -84,8 +84,8 @@ The [library](docs/STOCKS.md) distinguishes 42 fitted profiles, seven estimates 
 
 The first tile, **Original**, shows your source photo and keeps your edits ready to resume. Four recommended films follow it.
 
-* **[Chrome 640T](docs/gallery/proofs/02-chrome.jpg)** starts new photographs with cool shadows and crisp contrast. Try it on city streets at dusk.
-* **[Aura 640T](docs/gallery/proofs/55-ember.jpg)** keeps window light quiet and gives a lone lamp a copper glow.
+* **[Aura 640T](docs/gallery/proofs/55-ember.jpg)** is the default for your photos. It keeps window light soft and gives a lone lamp a copper glow.
+* **[Chrome 640T](docs/gallery/proofs/02-chrome.jpg)** gives city streets cool shadows and crisp contrast. Try it at dusk.
 * **[Arc 640T](docs/gallery/arc-print.jpg)** brings out cobalt shadows and cyan halos around neon and fluorescent lights.
 * **[Disposable](docs/gallery/disposable-print.jpg)** pairs soft edges with visible grain and olive shadows. Try a close flash portrait.
 

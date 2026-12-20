@@ -26,7 +26,7 @@ def test_real_host_return_and_reopen(host, tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     target = host.with_name("Søndags sol.tiff")
     session = Session.begin(host, target)
-    assert session.settings.stock == 1
+    assert session.settings.stock == 54
     existing = digest(host)
     errors = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _, title, message: errors.append(message))
