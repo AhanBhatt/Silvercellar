@@ -46,14 +46,29 @@ async function exercise(browser,phone){
       }
       await page.waitForFunction(r=>window.lastPose.rotation.some((v,i)=>v!==r[i]),before.rotation);
     };
-    const zoom=async out=>{
+    const zoom=async(out,small=false,staggeredLift=false)=>{
       if(phone){
         const fingers=d=>[[x-d,y],[x+d,y]];
-        await touch('touchStart',fingers(out?100:25));
-        await touch('touchMove',fingers(out?25:100));
+        const near=small?50:25,far=small?80:100;
+        if(staggeredLift)await page.evaluate(()=>{
+          const stage=document.querySelector('#views');
+          window.contacts=[];
+          stage.addEventListener('pointerdown',function track(e){
+            if(window.contacts.push(e.pointerId)===2)stage.removeEventListener('pointerdown',track);
+          });
+        });
+        await touch('touchStart',fingers(out?far:near));
+        await touch('touchMove',fingers(out?near:far));
+        if(staggeredLift)await page.evaluate(({x,y})=>{
+          // CDP ends all contacts at once. Replay the ordinary one-finger
+          // lift and small residual motion before releasing both contacts.
+          const stage=document.querySelector('#views'),[a,b]=window.contacts;
+          stage.dispatchEvent(new PointerEvent('pointerup',{pointerId:b,pointerType:'touch'}));
+          stage.dispatchEvent(new PointerEvent('pointermove',{pointerId:a,pointerType:'touch',buttons:1,clientX:x+10,clientY:y+4}));
+        },{x:x-far,y});
         await touch('touchEnd');
       }else{
-        await page.mouse.move(x,y);await page.mouse.wheel(0,out?450:-450);
+        await page.mouse.move(x,y);await page.mouse.wheel(0,(out?1:-1)*(small?100:450));
         await page.waitForTimeout(150);
       }
     };
@@ -62,6 +77,14 @@ async function exercise(browser,phone){
     await zoom(true);
     await page.waitForFunction(()=>window.lastPose.pitch>.27);
     assert.deepEqual((await pose()).rotation,tilted.rotation,'keep the angle within the grains');
+    // Stop as soon as the Strata button turns off, before the last grains fade.
+    await zoom(true,true);
+    await page.waitForFunction(()=>document.querySelector('#strata').getAttribute('aria-pressed')==='false'&&
+      +document.querySelector('#a .volume').style.opacity>0);
+    assert.deepEqual((await pose()).rotation,ORIGIN,'clear tilt immediately on leaving Strata');
+    await zoom(false,true);await zoom(false,false,true);await grains();
+    assert.deepEqual((await pose()).rotation,ORIGIN,'reverse a shallow exit face-on');
+    await orbit();await zoom(true);
     await zoom(true);
     await page.waitForFunction(()=>document.querySelector('#a .volume').style.opacity==='0');
     assert.ok(!await page.locator('#views.fitted').count(),'return to the print short of Fit');
@@ -69,6 +92,30 @@ async function exercise(browser,phone){
     const back=await pose();
     assert.deepEqual(back.rotation,ORIGIN,'re-enter face-on');
     assert.equal(back.z,first.z);assert.equal(back.scientific,first.scientific);
+    await orbit();await page.selectOption('#mode','photo');
+    await page.waitForSelector('#strata[aria-pressed="false"]');
+    await page.selectOption('#mode','auto');await grains();
+    assert.deepEqual((await pose()).rotation,ORIGIN,'leave via Photo');
+    await orbit();await press('[data-tab="Film"]');
+    await page.waitForFunction(()=>window.lastPose.rotation[0]===1);
+    await press('[data-tab="Strata"]');
+    assert.deepEqual((await pose()).rotation,ORIGIN,'leave via the controls');
+    await orbit();
+    // Interrupt the close before the zoom-out animation can cross a scale boundary.
+    await page.evaluate(()=>{
+      document.querySelector('#strata').click();
+      document.querySelector('#strata').click();
+    });
+    await page.waitForFunction(()=>window.lastPose.rotation[0]===1);
+    await grains();
+    assert.deepEqual((await pose()).rotation,ORIGIN,'leave via the toolbar');
+    await orbit();await press('#one');await page.waitForSelector('#one[aria-pressed="true"]');
+    await press('#one');await grains();
+    assert.deepEqual((await pose()).rotation,ORIGIN,'leave via 1:1');
+    await orbit();await press('#frames [aria-label="Urban Street"]');
+    await page.waitForSelector('#views.fitted');
+    await press('#frames [aria-label="Hansaplatz"]');await grains();
+    assert.deepEqual((await pose()).rotation,ORIGIN,'discard the tilt before saving per-photo camera state');
     await orbit();await page.selectOption('#mode','section');
     await page.waitForFunction(()=>window.lastPose.rotation[5]===1);
     await orbit();await press('#fit');await page.waitForSelector('#views.fitted');
@@ -89,7 +136,7 @@ async function exercise(browser,phone){
       assert.deepEqual((await pose()).rotation,ORIGIN,'reset on returning from Light transport');
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS',phone?'pinch':'wheel',await page.innerText('#device'),'partial zoom, print, Fit and cross-section');
+    console.log('PASS',phone?'pinch':'wheel',await page.innerText('#device'),'shallow exit, Photo, tabs, toolbar, 1:1, frame switch, Fit and section');
   }finally{await page.close();}
 }
 (async()=>{

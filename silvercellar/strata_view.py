@@ -255,7 +255,7 @@ class Overlay(QWidget):
             plate(w-tw-16,h-50,tw,34)
             line(w-tw-4,h-29,text,TEXT,12,True)
         selection = v.scope.panes[v.scope.active].selection
-        if v.flat and selection is not None:
+        if selection is not None and v.print_dominates:
             # The picked site's physical position survives photo / volume switching.
             p.setPen(QPen(QColor(GOLD),1.5))
             p.setBrush(Qt.NoBrush)
@@ -342,6 +342,12 @@ class Pane(QWidget):
     def flat(self):
         return (self.field is None or self.field.settings.invert or
                 self.scope.camera.mode=="photo" or self.scope.integrated())
+
+    @property
+    def print_dominates(self):
+        # Switch controls before the last grains disappear. Use the zoom
+        # blend alone, independent of the loading animation on new tiles.
+        return self.flat or self.scope.grain_opacity()<=.45
 
     @property
     def layer(self):
@@ -632,7 +638,7 @@ class Pane(QWidget):
             return
         self.scope.cancel_zoom()
         self.drag = self.last = e.position()
-        self.panning = (self.flat or e.button()!=Qt.LeftButton or bool(e.modifiers()&Qt.ShiftModifier))
+        self.panning = (self.print_dominates or e.button()!=Qt.LeftButton or bool(e.modifiers()&Qt.ShiftModifier))
         self.rolling = bool(e.modifiers() & Qt.AltModifier)
         self.setCursor(Qt.ClosedHandCursor)
 
@@ -644,8 +650,9 @@ class Pane(QWidget):
             return
         d = pos-self.last
         self.last = pos
-        if self.panning:
-            self.scope.camera.pan(d.x(),d.y(),self.field,np.eye(3) if self.flat else None)
+        flat = self.print_dominates
+        if self.panning or flat:
+            self.scope.camera.pan(d.x(),d.y(),self.field,np.eye(3) if flat else None)
         else:
             self.scope.camera.orbit(d.x(),d.y(),self.rolling)
         self.scope.refresh()
@@ -654,7 +661,7 @@ class Pane(QWidget):
         self.setCursor(Qt.OpenHandCursor)
         if (self.drag is not None and (self.drag-e.position()).manhattanLength()<3 and
                 e.button()==Qt.LeftButton and self.field is not None):
-            if self.flat:
+            if self.print_dominates:
                 self.pick_pixel(e.position())
             elif self.batch is not None:
                 self.pick(e.position())
@@ -710,8 +717,9 @@ class Pane(QWidget):
         if self.field:
             d = e.position()-QPointF(self.width()/2,self.height()/2)
             cam = self.scope.camera
-            cam.pan(-d.x(),-d.y(),self.field,np.eye(3) if self.flat else None)
-            self.scope.magnify(max(2,cam.pitch/.085) if self.flat else 2, self,follow=True)
+            flat = self.print_dominates
+            cam.pan(-d.x(),-d.y(),self.field,np.eye(3) if flat else None)
+            self.scope.magnify(max(2,cam.pitch/.085) if flat else 2, self,follow=True)
 
     def wheelEvent(self,e):
         n = e.angleDelta().y()/120. if e.angleDelta().y() else e.pixelDelta().y()/60.

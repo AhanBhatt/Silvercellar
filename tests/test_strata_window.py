@@ -8,6 +8,7 @@ from PySide6.QtGui import QWheelEvent, QImage
 from PySide6.QtTest import QTest
 
 from silvercellar.__main__ import app
+from silvercellar.catalog import Catalog
 from silvercellar.model import Settings
 from silvercellar.window import Window
 
@@ -80,14 +81,28 @@ def test_orbit_pan_rollers_mode_and_reopen(workspace):
     assert p.detail[0][-1]==power
     w.modes.buttons[1].click()
     wait(lambda:not p.pending)
-    np.testing.assert_array_equal(c.center(p.field),pose)
-    assert c.pitch==power
+    np.testing.assert_array_equal(c.center(p.field)[:2],pose[:2])
+    assert c.pitch==power and c.depth==.5
+    np.testing.assert_array_equal(c.rotation,np.eye(3))
+    c.orbit(15,-20)
+    tilted = c.rotation.tolist()
     ids = p.batch.copy()
     w.close()
+    # A bookmark written before exit reset could still contain an orbit.
+    catalog = Catalog(w.catalog.root)
+    try:
+        bookmarks = catalog.get("strata_positions")
+        saved = bookmarks[str(w.key)]
+        saved["angles"]["grains"] = tilted
+        saved["depth"] = .32
+        catalog.set("strata_positions",bookmarks)
+    finally:
+        catalog.db.close()
     again = workspace()
     other = again.strata
-    np.testing.assert_array_equal(other.camera.rotation,c.rotation)
-    np.testing.assert_array_equal(other.camera.center(other.panes[0].field),pose)
+    np.testing.assert_array_equal(other.camera.rotation,np.eye(3))
+    np.testing.assert_array_equal(other.camera.center(other.panes[0].field)[:2],pose[:2])
+    assert other.camera.pitch==power and other.camera.depth==.5
     np.testing.assert_array_equal(other.panes[0].batch,ids)
 
 

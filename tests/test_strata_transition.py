@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QImage, QWheelEvent
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from silvercellar.__main__ import app
@@ -155,6 +156,45 @@ def test_zoom_back_from_photo_clears_orbit(workspace):
     np.testing.assert_array_equal(p.surface.scene.axes,np.eye(3))
 
 
+def test_reverse_zoom_halfway_through_grain_fade(workspace):
+    w,wait=workspace
+    w.scope.click()
+    s=w.strata
+    p,c=s.panes[0],s.camera
+    wait(lambda:p.batch is not None and not p.pending)
+    midpoint=QPointF(p.width()/2,p.height()/2)
+    c.orbit(17,-12)
+    rotated=c.rotation.copy()
+    s.magnify(c.pitch/(p.field.cell*.09),p)
+    assert s.grain_opacity()>.45
+    np.testing.assert_array_equal(c.rotation,rotated)
+    wheel(p,midpoint,-1)
+    assert not p.flat and 0<s.grain_opacity()<=.45
+    np.testing.assert_array_equal(c.rotation,np.eye(3))
+    # Dragging the visible photo should pan it without starting a new orbit.
+    origin=midpoint.toPoint()
+    QTest.mousePress(p,Qt.LeftButton,pos=origin)
+    QTest.mouseMove(p,origin+QPoint(20,10))
+    QTest.mouseRelease(p,Qt.LeftButton,pos=origin+QPoint(20,10))
+    assert tuple(c.xy)!=(.5,.5)
+    np.testing.assert_array_equal(c.rotation,np.eye(3))
+    wheel(p,midpoint,1)
+    wait(lambda:not p.pending)
+    np.testing.assert_array_equal(p.surface.scene.axes,np.eye(3))
+
+    # Section has no partial fade. It remains interactive at the same scale.
+    w.modes.pick(2)
+    section=c.rotation.copy()
+    c.orbit(12,18)
+    rotated=c.rotation.copy()
+    wheel(p,midpoint,-1)
+    assert not p.flat
+    np.testing.assert_array_equal(c.rotation,rotated)
+    wheel(p,midpoint,-1)
+    assert p.flat
+    np.testing.assert_array_equal(c.rotation,section)
+
+
 def test_fit_restores_section_and_hidden_angles(workspace):
     w,wait=workspace
     w.scope.click()
@@ -171,3 +211,32 @@ def test_fit_restores_section_and_hidden_angles(workspace):
     np.testing.assert_array_equal(c.rotation,section)
     for mode in ("grains","light"):
         np.testing.assert_array_equal(c.rotations[mode],np.eye(3))
+
+
+def test_close_strata_clears_orbit_before_saving_or_reopening(workspace):
+    w,wait=workspace
+    w.scope.click()
+    s=w.strata
+    p,c=s.panes[0],s.camera
+    wait(lambda:p.batch is not None and not p.pending)
+    section=c.rotations["section"].copy()
+    c.xy[:]=(.41,.58)
+    c.depth=.32
+    for mode in (1,3,2):
+        w.modes.pick(mode)
+        c.orbit(17,-12)
+    s.tracks["separation"][0].setValue(210)
+    w.scope.click()
+    assert w.mode==0 and c.depth==.5
+    np.testing.assert_array_equal(c.rotation,section)
+    for mode in ("grains","light"):
+        np.testing.assert_array_equal(c.rotations[mode],np.eye(3))
+    for bookmark in (w.catalog.get("strata"),w.catalog.get("strata_positions")[str(w.key)]):
+        assert bookmark["depth"]==.5
+        np.testing.assert_array_equal(bookmark["angles"]["grains"],np.eye(3))
+    w.scope.click()
+    wait(lambda:p.batch is not None and not p.pending)
+    assert tuple(c.xy)==(.41,.58) and p.surface.scene.gap==2.1
+    np.testing.assert_array_equal(p.surface.scene.axes,section)
+    w.modes.pick(1)
+    np.testing.assert_array_equal(p.surface.scene.axes,np.eye(3))

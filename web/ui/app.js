@@ -130,17 +130,23 @@ function photoReady(v){
   if(work.active===v.id)histogram(v.info);
 }
 function drawStatus(){
-  const micro=work.visible().some(v=>v.alpha>.45);
+  const micro=work.inStrata();
   press($('strata'),micro);press($('one'),work.cam.native);
   press($('negative'),work.negative);press($('original'),work.original);
   $('guide').textContent=micro?'Drag to orbit  ·  Shift to pan  ·  Click a grain':
     work.original||current?.aOriginal&&!work.pair?'Original photograph':'Scroll to explore the emulsion  ·  Hold Space for original';
   if(micro&&!work.wasMicro)mode('Strata');
-  work.wasMicro=micro||work.wasMicro&&work.blend>.25;
+  // A held source preview is momentary. A change to a flat view (including
+  // Negative or an Original-only layout) ends the current orbit.
+  if(!work.original){
+    if(work.wasMicro&&!micro)work.resetOrientation();
+    work.wasMicro=micro;
+  }
   $('mode').value=work.cam.mode;
   recorder?.drawn();
 }
 function mode(name){
+  if(tab==='Strata'&&name!=='Strata')work.resetOrientation();
   if(name!==tab)$('panel').scrollTop=0;
   tab=name;
   for(const b of all('[data-tab]'))press(b,b.dataset.tab===name);
@@ -346,6 +352,7 @@ function switchFrame(f){
   if(current===f)return;
   if(!current)emptyRoll(false);
   if(current){
+    work.resetOrientation();
     current.camera={...work.cam};
     current.layout=work.layout;
     current.active=work.active;

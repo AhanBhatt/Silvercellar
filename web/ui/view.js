@@ -204,11 +204,12 @@ export class Workspace{
     this.cam.depth=.5;
     this.pose=null; // Don't restore an old orbit on leaving Cross-section.
   }
-  atPrintScale(pitch){
-    if(pitch>=this.cell*this.transition)return true;
-    // Light transport returns to the print earlier if it can't draw every site.
-    return this.cam.mode==='light'&&this.visible().every(({source,info,el})=>
-      source||!info||exceedsLightBudget(info,reach(el.clientWidth,el.clientHeight,pitch,info.cell)));
+  // Use the same boundary for the toolbar and camera. Batch loading can
+  // temporarily hide the volume without the user actually leaving Strata.
+  inStrata(pitch=this.pitch){
+    if(this.blendAt(pitch)<=.45)return false;
+    return this.cam.mode!=='light'||this.visible().some(({source,info,el})=>
+      !source&&info&&!exceedsLightBudget(info,reach(el.clientWidth,el.clientHeight,pitch,info.cell)));
   }
   fit(){
     this.stop();this.resetOrientation();
@@ -229,7 +230,6 @@ export class Workspace{
     c.native=false;
     const fit=this.fitPitch(),end=clamp(dest,.0075,fit);
     const wide=end===fit&&p<fit;
-    let atPrint=this.atPrintScale(p);
     this.lastGesture=t;
     this.goal=end;
     const animate=now=>{
@@ -240,11 +240,8 @@ export class Workspace{
       c.y=clamp(startY+(wide?(.5-startY)*mix:(p-c.pitch)*dy/h));
       if(f>=1){this.motion=this.goal=null;c.pitch=end===fit?0:end;}
       else this.motion=requestAnimationFrame(animate);
-      // Wait for the last grains to fade. A temporary Original or 1:1
-      // preview, or an interrupted zoom still inside Strata, keeps the orbit.
-      const print=this.atPrintScale(this.pitch);
-      if(print!==atPrint)this.resetOrientation();
-      atPrint=print;
+      // Pinches can leave and re-enter between two animation frames.
+      if(!this.inStrata())this.resetOrientation();
       this.schedule();
     };
     animate(ms?t:performance.now());
@@ -252,18 +249,19 @@ export class Workspace{
   zoom(factor,dx=0,dy=0,ms){this.zoomTo((this.goal||this.pitch)/factor,dx,dy,ms);}
   native(){
     this.stop();
-    if(this.cam.native){this.cam.native=false;}
-    else {this.cam.native=true;}
+    this.cam.native=!this.cam.native;
+    if(this.cam.native)this.resetOrientation();
     this.schedule();
   }
   microscope(){
     const c=this.cam;
-    if(this.blend>.25||this.goal&&this.goal<.15){
+    if(this.inStrata(this.goal??this.pitch)){
+      this.resetOrientation();
       const dest=this.back||this.fitPitch();
       this.zoomTo(dest,0,0,530);
       this.back=null;this.hooks.mode('Film');
     }else{
-      this.back=this.pitch;c.native=false;
+      this.back=this.goal??this.pitch;c.native=false;
       this.negative=false;
       if(c.mode==='photo')c.mode='auto';
       if(this.views[0].imageNegative)this.render();
@@ -280,6 +278,7 @@ export class Workspace{
     if(mode==='section'&&c.mode!=='section'){this.pose=c.rotation;c.rotation=SECTION;c.depth=.5;}
     else if(mode!=='section'&&c.mode==='section'){c.rotation=this.pose||ORIGIN;c.depth=.5;}
     c.mode=mode;
+    if(mode==='photo')this.resetOrientation();
     if(!['auto','photo'].includes(mode)&&this.pitch>this.cell*this.transition)this.microscope();
     this.schedule();
   }
@@ -287,15 +286,16 @@ export class Workspace{
   // A given grain already spans more physical pixels on a dense display.
   // Limit the earlier handoff so the 3D renderer stays within its site budget.
   get transition(){return .135*Math.min(4/3,Math.sqrt(ratio()));}
-  get blend(){
+  get blend(){return this.blendAt(this.pitch);}
+  blendAt(pitch){
     if(this.cam.native||this.original||this.negative||this.cam.mode==='photo'||this.views[0].failed||this.visible().every(v=>v.source))return 0;
-    return smooth(clamp((1-this.pitch/(this.cell*this.transition))*(.135/.08)));
+    return smooth(clamp((1-pitch/(this.cell*this.transition))*(.135/.08)));
   }
   pan(dx,dy){
     this.lastGesture=performance.now();
     const c=this.cam,a=this.views[0].info;
     if(!a)return;
-    const r=this.blend>.5?c.rotation:ORIGIN,p=this.pitch;
+    const r=this.inStrata()?c.rotation:ORIGIN,p=this.pitch;
     c.x=clamp(c.x-(dx*r[0]+dy*r[3])*p/a.frameWidth);
     c.y=clamp(c.y-(dx*r[1]+dy*r[4])*p/a.frameHeight);
     c.depth=clamp(c.depth-(dx*r[2]+dy*r[5])*p/(6*a.layers));
@@ -347,6 +347,8 @@ export class Workspace{
       target.setPointerCapture(e.pointerId);
       const start=local(e,v);
       points.set(e.pointerId,{v,pt:start});
+      // The last finger lifting from a pinch is not a new orbit gesture.
+      if(points.size>1)for(const point of points.values())point.pinched=true;
       dragging=points.size===1&&target===handle;
       down=points.size===1&&!dragging?start:null;
     };
@@ -360,11 +362,11 @@ export class Workspace{
         const dist=p=>Math.max(4,Math.hypot(other[0]-p[0],other[1]-p[1]));
         this.zoom(dist(next)/dist(last),(other[0]+last[0])/2,(other[1]+last[1])/2,0);
         this.pan(dx/2,dy/2);
-      }else if(points.size===1){
+      }else if(points.size===1&&!point.pinched){
         if(down&&Math.hypot(next[0]-down[0],next[1]-down[1])<4)return;
         down=null;
         if(e.pointerType==='touch'&&!this.cam.pitch&&!this.cam.native)return;
-        if(this.blend>.5&&!this.cam.pan&&!e.shiftKey&&e.buttons===1)
+        if(this.inStrata()&&!this.cam.pan&&!e.shiftKey&&e.buttons===1)
           this.cam.rotation=orbit(this.cam.rotation,dx,dy,e.altKey);
         else this.pan(dx,dy);
         this.schedule();

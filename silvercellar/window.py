@@ -444,8 +444,6 @@ class Window(QMainWindow):
         else:
             self.viewer.reset()
             if self.mode==4:
-                # Wheel entry goes straight back to the darkroom on Fit.
-                self.strata.camera.reset_angles(face_on=True)
                 self.switch(0)
 
     def switch(self,mode,*,through=False):

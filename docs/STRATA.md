@@ -4,7 +4,7 @@
 
 Open a photograph, choose a film and scroll into any point on the developed print. Keep the pointer on a detail such as a window frame. The print stays under the pointer as individual grains come into view. Drag to turn the film over, or hold Shift and drag to follow the window frame into a shadow. Each part of the photograph has its own modeled emulsion.
 
-Scroll back to the full frame or press **0** to return to the darkroom. For a dedicated inspection, press **M**. This opens at the center on first use and recalls your last camera position on later visits. In this workspace **0** fits the frame and **Esc** returns to the darkroom. Choosing a view, **Compare** or **1:1** during a continuous zoom also keeps the microscope open at full frame.
+Scroll back to the full frame or press **0** to return to the darkroom. For a dedicated inspection, press **M**. This opens at the center on first use. On later visits it recalls the spot and magnification with the viewing angle reset. In this workspace **0** fits the frame and **Esc** returns to the darkroom. Choosing a view, **Compare** or **1:1** during a continuous zoom also keeps the microscope open at full frame.
 
 [![Strata with an individual grain selected in Portrait 400](gallery/strata-inspect.png)](gallery/strata-inspect.png)
 
@@ -47,7 +47,7 @@ The navigator outlines the projected footprint of the camera in A. When the foot
 
 At wide angles of view Strata shows an integrated image. As you zoom in, the viewer builds only the tiles near the camera. It blends the print into the selected microscope view over a range of magnifications determined by the spacing of the selected film's sites. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
 
-Zooming within the grains keeps your viewing angle. Zoom back to the photograph or choose **Fit** to reset it. The next time you zoom in, Grains and Light transport face the film head-on and Cross-section opens edge-on.
+Zooming within the grains keeps your viewing angle. The angle resets as soon as you leave Strata or zoom back to the photograph, even if some grains are still fading. Choosing **Photo**, **1:1** or **Fit** also resets it. The next time you zoom in, Grains and Light transport face the film head-on and Cross-section opens edge-on.
 
 The continuous zoom starts from the developed photograph. Return to **Default view**, turn off **Negative** and release the original preview first. For an uninterrupted look at print pixels, choose **Photo** and hold Shift while scrolling past the grain transition. You can always switch directly between **Photo** and **Grains** at the current location.
 

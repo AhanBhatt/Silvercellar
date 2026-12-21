@@ -219,11 +219,12 @@ class Strata(QWidget):
             self.other = None
             self.saved = self.bookmarks.get(str(key),{})
             if self.saved.get("key")==key and key is not None:
+                # Older bookmarks include a tilt. Only restore the film location
+                # and magnification, never an earlier inspection's orbit.
+                self.camera.reset_angles(face_on=True)
                 self.camera.xy = np.array(self.saved["xy"],float)
                 self.camera.pitch = self.saved["pitch"]
-                self.camera.depth = self.saved["depth"]
                 self.camera.fitted = self.saved["fit"]
-                self.camera.rotations = {k:np.array(v) for k,v in self.saved["angles"].items()}
                 self.camera.mode = self.saved["mode"]
                 self.camera.native_from = self.saved.get("native_from")
         # Match the darkroom's image area exactly when the wheel takes
@@ -255,6 +256,9 @@ class Strata(QWidget):
         self.resize_later.stop()
         self.redraw.stop()
         cam = self.camera
+        # Closing Strata can bypass the zoom transition. Clear the live
+        # camera before persisting either bookmark or reopening this frame.
+        cam.reset_angles(face_on=True)
         if self.key is not None:
             self.saved = dict(key=self.key,xy=cam.xy.tolist(),pitch=cam.pitch,depth=cam.depth,
                               fit=cam.fitted,angles={k:v.tolist() for k,v in cam.rotations.items()},
@@ -423,19 +427,13 @@ class Strata(QWidget):
                 self.tween.start()
             return
         cam = self.camera
-        was_integrated = self.integrated()
+        follow = follow and cam.mode=="photo" and factor>1 and self.integrated()
         cam.zoom(factor,pane.field,pane.width(),pane.height(),x,y,
-                 np.eye(3) if pane.flat else None)
+                 np.eye(3) if pane.print_dominates else None)
         if self.through and cam.fitted:
             self.host.fit_view()
             return
-        integrated = self.integrated()
-        if not cam.fitted and integrated!=was_integrated:
-            # Crossing the print boundary ends the orbit in every microscope
-            # mode. Keep the chosen spot, zoom level and inspection settings.
-            cam.reset_angles(face_on=True)
-        if (follow and cam.mode=="photo" and factor>1 and was_integrated
-                and not integrated and not pane.field.settings.invert):
+        if follow and not self.integrated() and not pane.field.settings.invert:
             cam.mode = "grains"
             self.host.modes.select(1)
         self.refresh()
@@ -481,6 +479,10 @@ class Strata(QWidget):
         native = self.camera.native_from is not None
         if native and self.panes[0].field:
             self.camera.pitch = self.panes[0].field.pitch*self.panes[0].devicePixelRatioF()
+        # Zoom, Photo and 1:1 all leave the volume. Keep the chosen spot and
+        # magnification, but end the shared orbit once neither pane needs it.
+        if self.panes[0].field and all(v.print_dominates for v in self.panes):
+            self.camera.reset_angles(face_on=True)
         self.actual.setChecked(native)
         for v in self.panes:
             v.refresh()
@@ -499,7 +501,7 @@ class Strata(QWidget):
         row = min(round(f.height/f.pitch)-1,int(y/f.pitch))
         self.position.setText(f"px  {column}, {row}    ·    {cam.pitch:.3g} µm/px")
         self.position.setToolTip(f"Film center   {x:.3f}, {y:.3f}, {z:.3f} µm\nMagnification uses logical screen DPI.")
-        self.guide.setText(("Drag to pan   ·   Click for RGB   ·   Double-click to resolve   ·   Scroll to zoom" if view.flat
+        self.guide.setText(("Drag to pan   ·   Click for RGB   ·   Double-click to resolve   ·   Scroll to zoom" if view.print_dominates
                             else GUIDE if view.width()>560 or self.comparing else "Drag to orbit  ·  Shift to pan  ·  Scroll to zoom"))
         self.device.setText(view.surface.backend if view.surface and not view.flat else
                             "Negative scan  ·  no synthetic grains" if f.settings.invert else "Integrated aperture")

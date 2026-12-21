@@ -65,9 +65,11 @@ def test_native_camera_and_rgb(tmp_path):
         c,f=s.camera,p.field
         c.xy[:]=(.431289,.608307)
         previous=c.center(f)
+        c.orbit(12,-7)
         s.actual.click()
         wait(lambda:p.detail is not None and not p.pending)
         assert c.mode=="photo" and s.actual.isChecked()
+        np.testing.assert_array_equal(c.rotations["grains"],np.eye(3))
         assert c.pitch==pytest.approx(f.pitch*p.devicePixelRatioF())
         assert p.detail[0][-1]==f.pitch
         np.testing.assert_array_equal(c.center(f),previous)
@@ -96,14 +98,17 @@ def test_native_camera_and_rgb(tmp_path):
         s.actual.click()
         wait(lambda: not p.pending)
         assert c.mode=="grains" and c.pitch==.085 and not s.actual.isChecked()
+        np.testing.assert_array_equal(c.rotation,np.eye(3))
         np.testing.assert_array_equal(c.center(f),previous)
         # Frame-specific positions survive a round trip through the roll.
+        c.orbit(-6,11)
         w.roll.setCurrentRow(1)
         wait(lambda:p.field is not None and p.field.image is not f.image)
         s.camera.xy[:]=(.724,.22)
         w.roll.setCurrentRow(0)
         wait(lambda:p.field is not None and p.field.settings==f.settings and not p.pending)
         np.testing.assert_array_equal(s.camera.center(p.field),previous)
+        np.testing.assert_array_equal(s.camera.rotation,np.eye(3))
     finally:
         w.close()
         qt.processEvents()
