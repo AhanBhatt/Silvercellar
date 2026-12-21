@@ -47,6 +47,8 @@ The navigator outlines the projected footprint of the camera in A. When the foot
 
 At wide angles of view Strata shows an integrated image. As you zoom in, the viewer builds only the tiles near the camera. It blends the print into the selected microscope view over a range of magnifications determined by the spacing of the selected film's sites. The site count includes the surrounding tile margin. A subsample label indicates that only an aligned subset of sites is visible. Light transport switches to the integrated view when the full set would exceed its budget.
 
+Zooming within the grains keeps your viewing angle. Zoom back to the photograph or choose **Fit** to reset it. The next time you zoom in, Grains and Light transport face the film head-on and Cross-section opens edge-on.
+
 The continuous zoom starts from the developed photograph. Return to **Default view**, turn off **Negative** and release the original preview first. For an uninterrupted look at print pixels, choose **Photo** and hold Shift while scrolling past the grain transition. You can always switch directly between **Photo** and **Grains** at the current location.
 
 ## Focus through the coating

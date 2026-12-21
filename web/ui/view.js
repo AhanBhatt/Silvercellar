@@ -7,6 +7,7 @@ const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 const smooth=x=>x*x*(3-2*x);
 const $=id=>document.getElementById(id);
 const mobile=()=>matchMedia('(pointer:coarse)').matches || innerWidth<760;
+const exceedsLightBudget=(a,need)=>(2*(need+2*a.cell)*1.2/a.cell+6)**2*a.layers>(mobile()?116000:225000);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const ratio=()=>Math.min(devicePixelRatio||1,3);
 const surface=img=>{
@@ -198,10 +199,24 @@ export class Workspace{
   schedule(){
     if(!this.raf)this.raf=requestAnimationFrame(t=>{this.raf=0;this.draw(t);});
   }
-  fit(){this.stop();Object.assign(this.cam,{x:.5,y:.5,pitch:0,native:false});this.back=null;this.schedule();}
+  resetOrientation(){
+    this.cam.rotation=this.cam.mode==='section'?SECTION:ORIGIN;
+    this.cam.depth=.5;
+    this.pose=null; // Don't restore an old orbit on leaving Cross-section.
+  }
+  atPrintScale(pitch){
+    if(pitch>=this.cell*this.transition)return true;
+    // Light transport returns to the print earlier if it can't draw every site.
+    return this.cam.mode==='light'&&this.visible().every(({source,info,el})=>
+      source||!info||exceedsLightBudget(info,reach(el.clientWidth,el.clientHeight,pitch,info.cell)));
+  }
+  fit(){
+    this.stop();this.resetOrientation();
+    Object.assign(this.cam,{x:.5,y:.5,pitch:0,native:false});this.back=null;this.schedule();
+  }
   home(){
-    this.stop();
-    Object.assign(this.cam,defaultCut(),{rotation:this.cam.mode==='section'?SECTION:ORIGIN,depth:.5,pan:false});
+    this.stop();this.resetOrientation();
+    Object.assign(this.cam,defaultCut(),{pan:false});
     this.clearSelection();this.hooks.sync();this.render();
   }
   // Exponential motion keeps a gesture's anchor fixed, including the transition
@@ -214,6 +229,7 @@ export class Workspace{
     c.native=false;
     const fit=this.fitPitch(),end=clamp(dest,.0075,fit);
     const wide=end===fit&&p<fit;
+    let atPrint=this.atPrintScale(p);
     this.lastGesture=t;
     this.goal=end;
     const animate=now=>{
@@ -224,6 +240,11 @@ export class Workspace{
       c.y=clamp(startY+(wide?(.5-startY)*mix:(p-c.pitch)*dy/h));
       if(f>=1){this.motion=this.goal=null;c.pitch=end===fit?0:end;}
       else this.motion=requestAnimationFrame(animate);
+      // Wait for the last grains to fade. A temporary Original or 1:1
+      // preview, or an interrupted zoom still inside Strata, keeps the orbit.
+      const print=this.atPrintScale(this.pitch);
+      if(print!==atPrint)this.resetOrientation();
+      atPrint=print;
       this.schedule();
     };
     animate(ms?t:performance.now());
@@ -521,7 +542,7 @@ export class Workspace{
       setSize(v.photo,ratio());
       const left=w/2-x/pitch,top=h/2-y/pitch,fw=a.frameWidth/pitch,fh=a.frameHeight/pitch;
       const need=reach(w,h,pitch,a.cell);
-      const lightLimit=!v.source&&c.mode==='light'&&(2*(need+2*a.cell)*1.2/a.cell+6)**2*a.layers>(mobile()?116000:225000);
+      const lightLimit=!v.source&&c.mode==='light'&&exceedsLightBudget(a,need);
       // Fetch grains before they become visible, without advancing the
       // blend or changing the point under the fingers.
       const approaching=pitch<this.cell*this.transition*1.2&&!c.native&&!this.original&&!this.negative&&c.mode!=='photo';

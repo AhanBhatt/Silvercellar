@@ -423,17 +423,20 @@ class Strata(QWidget):
                 self.tween.start()
             return
         cam = self.camera
-        enter = follow and cam.mode=="photo" and factor>1 and self.integrated()
+        was_integrated = self.integrated()
         cam.zoom(factor,pane.field,pane.width(),pane.height(),x,y,
                  np.eye(3) if pane.flat else None)
         if self.through and cam.fitted:
             self.host.fit_view()
             return
-        if enter and not self.integrated() and not pane.field.settings.invert:
-            # At the scale where a site first resolves use the same straight
-            # ray as Photo. An orbit is deliberate, never an automatic tilt.
+        integrated = self.integrated()
+        if not cam.fitted and integrated!=was_integrated:
+            # Crossing the print boundary ends the orbit in every microscope
+            # mode. Keep the chosen spot, zoom level and inspection settings.
+            cam.reset_angles(face_on=True)
+        if (follow and cam.mode=="photo" and factor>1 and was_integrated
+                and not integrated and not pane.field.settings.invert):
             cam.mode = "grains"
-            cam.rotations["grains"] = np.eye(3)
             self.host.modes.select(1)
         self.refresh()
 

@@ -43,8 +43,8 @@ def wheel(widget,point,n,*,pixels=False,shift=False):
     QApplication.sendEvent(widget,event)
 
 
-@pytest.mark.parametrize("expanded,point",[(True,(.083,.909)),(False,(.956,.127))])
-def test_wheel_follows_full_frame_into_sites(workspace,expanded,point):
+@pytest.mark.parametrize("expanded,point,fit_button",[(True,(.083,.909),False),(False,(.956,.127),True)])
+def test_wheel_follows_full_frame_into_sites(workspace,expanded,point,fit_button):
     w,wait=workspace
     v=w.viewer
     if not expanded:
@@ -84,8 +84,13 @@ def test_wheel_follows_full_frame_into_sites(workspace,expanded,point):
     assert p.surface.scene.grains is p.batch and len(p.batch)>0
     assert p.surface.scene.scientific and s.appearance.buttons[1].isChecked()
     np.testing.assert_array_equal(c.rotation,np.eye(3))
-    s.magnify(.0001,p)
+    c.orbit(17,12)
+    if fit_button:
+        w.fit.click()
+    else:
+        s.magnify(.0001,p)
     assert w.mode==0 and v.zoom==1 and w.panel.isChecked()==expanded
+    np.testing.assert_array_equal(c.rotation,np.eye(3))
 
 
 def test_photo_wheel_and_microscope_optics(workspace):
@@ -122,3 +127,47 @@ def test_photo_wheel_and_microscope_optics(workspace):
     wait(lambda:not s.optics.isVisible() and not s.objective.isVisible())
     w.scope.click()
     assert w.mode==0 and w.viewer.zoom==1
+
+
+def test_zoom_back_from_photo_clears_orbit(workspace):
+    w,wait=workspace
+    w.scope.click()
+    s=w.strata
+    p,c=s.panes[0],s.camera
+    wait(lambda:p.batch is not None and not p.pending)
+    midpoint=QPointF(p.width()/2,p.height()/2)
+    c.xy[:]=(.41,.58)
+    c.depth=.32
+    c.orbit(17,-12)
+    rotated=c.rotation.copy()
+    s.tracks["separation"][0].setValue(210)
+    wheel(p,midpoint,-1)
+    assert not p.flat and c.depth==.32
+    np.testing.assert_array_equal(c.rotation,rotated)
+    # Stop as soon as the integrated image replaces the grains, well before Fit.
+    wheel(p,midpoint,-8)
+    assert p.flat and not c.fitted
+    wheel(p,midpoint,9)
+    wait(lambda:not p.pending)
+    assert not p.flat and c.mode=="grains"
+    assert tuple(c.xy)==(.41,.58) and c.depth==.5
+    assert p.surface.scene.gap==2.1 and p.surface.scene.scientific
+    np.testing.assert_array_equal(p.surface.scene.axes,np.eye(3))
+
+
+def test_fit_restores_section_and_hidden_angles(workspace):
+    w,wait=workspace
+    w.scope.click()
+    s=w.strata
+    p,c=s.panes[0],s.camera
+    wait(lambda:p.batch is not None and not p.pending)
+    section=c.rotations["section"].copy()
+    for mode in (1,3,2):
+        w.modes.pick(mode)
+        c.orbit(12,23)
+    w.fit.click()
+    s.magnify(c.pitch/.085)
+    assert not p.flat and c.mode=="section"
+    np.testing.assert_array_equal(c.rotation,section)
+    for mode in ("grains","light"):
+        np.testing.assert_array_equal(c.rotations[mode],np.eye(3))

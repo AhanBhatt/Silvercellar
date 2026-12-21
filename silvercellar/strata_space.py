@@ -33,9 +33,9 @@ class Camera:
         self.native_from = None
         self.reset_angles()
 
-    def reset_angles(self):
+    def reset_angles(self, *, face_on=False):
         self.rotations = {
-            "grains": spin(0., 0., -.14) @ spin(-.62, .15, 0.),
+            "grains": np.eye(3) if face_on else spin(0., 0., -.14) @ spin(-.62, .15, 0.),
             "section": spin(-math.pi/2, 0., 0.),
             "light": np.eye(3),
         }
@@ -70,7 +70,7 @@ class Camera:
         self.native_from = None
         self.pitch = self.fit_pitch(field, w, h)
         self.xy[:] = .5
-        self.depth = .5
+        self.reset_angles(face_on=True)
         self.fitted = True
 
     def zoom(self, factor, field, w, h, dx=0., dy=0., rotation=None):
