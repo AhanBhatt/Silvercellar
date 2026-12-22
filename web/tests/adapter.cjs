@@ -47,6 +47,7 @@ async function run(blocked){
     for(const width of [1440,1280,1231,1100,1051,1024,950,900,881,820,768,390]){
       await p.setViewportSize({width,height:800});
       assert.equal(await p.isVisible('#gpu'),width>760);
+      assert.equal(await p.isVisible('#device'),width>760);
       const overlap=await p.evaluate(()=>{
         const boxes=['header .center','header .end','#open'].map(x=>document.querySelector(x).getBoundingClientRect());
         const [center,right,left]=boxes;
@@ -62,6 +63,17 @@ async function run(blocked){
     assert.equal(await p.textContent('#stock strong'),film);
     assert.equal(await p.getAttribute('#gpu','data-state'),state);
     assert.deepEqual(errors,[]);
+    const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await phone.goto(site+'?nosw'+(blocked?'&cpu':''));
+    await phone.waitForFunction(()=>!document.querySelector('#export').disabled&&
+      /WebGPU|WebAssembly/.test(document.querySelector('#device').textContent));
+    for(const viewport of [{width:390,height:844},{width:844,height:390}]){
+      await phone.setViewportSize(viewport);
+      assert.equal(await phone.isVisible('#gpuBox'),false);
+      assert.equal(await phone.isVisible('#device'),false);
+      assert.ok(await phone.isVisible('#filename')&&await phone.isVisible('#dimensions'));
+    }
+    console.log('Phone renderer active, status hidden in both orientations:',await phone.textContent('#device'));
   }finally{await browser.close();}
 }
 run(false).then(()=>run(true)).catch(e=>{console.error(e);process.exitCode=1;});
