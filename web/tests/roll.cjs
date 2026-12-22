@@ -26,6 +26,9 @@ const site=process.env.SITE||'http://127.0.0.1:7142/';
     });
     assert.equal(plan[0].seed,0);assert.equal(plan[0].wb,.25);
     assert(Math.abs(plan[0].exposure-.9)<1e-5);assert.equal(plan[1].exposure,.3);
+    // A slow first visit creates the range control before either demo arrives.
+    await p.waitForFunction(()=>document.querySelectorAll('#frames .thumb').length===2&&
+      !document.querySelector('#export').disabled&&document.querySelector('#progress').hidden);
     const initial=await p.locator('#track-exposure').inputValue();
     await open();
     const offsets=p.locator('#content input[type=number]'),n=await offsets.count();
