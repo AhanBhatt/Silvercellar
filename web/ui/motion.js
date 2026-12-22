@@ -104,6 +104,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
   const recovery=check('Keep export checkpoints on this device',false);
   const warning=node('small','Checkpoints keep completed segments on this device until export or removal.');
   const status=node('span','','moStatus');status.setAttribute('role','status');
+  const renderer=node('span','','moBackend');
   const bar=node('progress');bar.hidden=true;
   const statusRow=group('moStatusRow',bar,status,resume,discard);
   const rail=node('fieldset','','motionRail'),sliders={};
@@ -161,8 +162,12 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
   const wrap=group('motion',top,landing,columns,statusRow);
   body.append(wrap);
   rail.onscroll();
-  const say=(text,done=0,total=0)=>{
+  const say=(text,done=0,total=0,backend)=>{
     status.textContent=text;bar.hidden=!total;
+    if(backend){
+      renderer.textContent=' · '+backend;
+      status.append(renderer);
+    }
     if(total){bar.max=total;bar.value=done;}
   };
   const undos=[],redos=[];
@@ -438,7 +443,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
   function receive(data){
     if(disposed)return;
     switch(data.type){
-      case 'status':say(data.message,data.done,data.total);break;
+      case 'status':say(data.message,data.done,data.total,data.backend);break;
       case 'index':
         clip=data.clip;busy='';
         if(n>=clip.pts.length||line.keys.at(-1)?.[0]>=clip.pts.length){

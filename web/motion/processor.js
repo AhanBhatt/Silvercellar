@@ -8,7 +8,7 @@ import {checkpoint,clear,begin,put,digest} from './checkpoints.js';
 import {init,openFile,analyze,decodeFrames,segment,assemble,micros,loadHEVC} from './codec.js';
 
 let engine,clip,paused=false,source,previewFrame,mobile=false;
-const status=(message,done=0,total=0)=>postMessage({type:'status',message,done,total});
+const status=(message,done=0,total=0,backend)=>postMessage({type:'status',message,done,total,backend});
 const cpuOnly=new URL(self.location).searchParams.has('cpu');
 // One exposure, seed and physical gate for playback, inspection and export.
 function exposure(line,n){
@@ -109,7 +109,7 @@ async function renderMovie({line,recover,position,split=false}){
           throw Error('Full-size linear video frame unavailable.');
         if(split)splitFrame(image,result.data);
         output.push(encode48(result.data,line.output_curve));
-        status('Developing frame '+(i+j+1)+' of '+total+' · '+engine.backend,i+j+1,total);
+        status('Developing frame '+(i+j+1)+' of '+total,i+j+1,total,engine.backend);
         // Let pending pause messages run even with cached WebAssembly tables.
         await new Promise(r=>setTimeout(r,0));
       }

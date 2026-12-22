@@ -6,9 +6,10 @@ const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'../..');
 const python=process.env.PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
-const dir=path.join(root,'.cache/motion-test');
-const site=process.env.SITE||'http://127.0.0.1:7142/';
+const phone=process.argv.includes('--phone');
 const cpu=process.argv.includes('--cpu');
+const dir=path.join(root,'.cache/motion-test'+(phone?'-phone':'')+(cpu?'-cpu':''));
+const site=process.env.SITE||'http://127.0.0.1:7142/';
 const py=(code,...args)=>execFileSync(python,['-c',code,...args],{cwd:dir,stdio:'inherit'});
 
 async function test(p){
@@ -25,7 +26,7 @@ async function test(p){
   }
   await p.goto(site+'?nosw'+(cpu?'&cpu':''));
   await p.waitForSelector('#export:enabled');
-  await p.click('#more');await p.getByText('Motion · Develop video').click();
+  await p.click('#motion');
   await input('source.mp4');await waitFor('Editing the entire clip.');
   assert.match(await p.locator('.motionStage output').textContent(),/Shot 1 \/ 2/);
   await button('Add key').click();
@@ -39,6 +40,17 @@ async function test(p){
   await input('source.mp4');await waitFor('Keyframes on');
   assert.match(await p.locator('.motionStage output').textContent(),/Frame 12 \/ 29/);
   await p.getByLabel('Keep export checkpoints on this device').check();
+  // Capture rendered text while frames are developing. The last progress
+  // message is replaced by the encoding and completion notices.
+  await p.evaluate(()=>{
+    const status=document.querySelector('.moStatus');
+    window.exportProgress=[];
+    new MutationObserver(()=>{
+      if(status.textContent.startsWith('Developing frame ')){
+        window.exportProgress.push({text:status.innerText,landscape:innerWidth>innerHeight});
+      }
+    }).observe(status,{childList:true});
+  });
   // Pause during the second segment so recovery can reuse the first.
   await p.evaluate(()=>{
     const status=document.querySelector('.motion [role=status]');
@@ -51,9 +63,18 @@ async function test(p){
   });
   await button('Export video').click();
   await waitFor('24 frames saved');
+  if(phone)await p.setViewportSize({width:844,height:390});
   await button('Resume export').click();await waitFor('Select the matching source');
   const [file]=await Promise.all([p.waitForEvent('download'),input('source.mp4')]);
   await file.saveAs(path.join(dir,'print0.mp4'));
+  const progress=await p.evaluate(()=>window.exportProgress);
+  assert.ok(progress.some(s=>s.landscape&&s.text.includes('frame 29 of 29')));
+  if(phone)assert.ok(progress.some(s=>!s.landscape));
+  for(const {text} of progress){
+    if(phone)assert.match(text,/^Developing frame \d+ of 29$/);
+    else assert.match(text,/^Developing frame \d+ of 29 · (WebGPU|WebAssembly)$/);
+  }
+  console.log('PASS',phone?'phone portrait and landscape':'desktop','export progress and resume');
   for(const codec of [0,1,2]){
     if(codec!==0){
       await select('Encoder',codec);await select('Output transfer',codec===1?3:4);
@@ -103,7 +124,8 @@ with av.open('source.mp4','w') as out:
     for pk in a.encode():out.mux(pk)
 `);
   const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
-  const p=await b.newPage({viewport:{width:1200,height:900}});
+  const p=await b.newPage({viewport:phone?{width:390,height:844}:{width:1200,height:900},
+    hasTouch:phone,isMobile:phone});
   try{await test(p);}
   catch(e){console.error(await p.locator('.motion [role=status]').textContent({timeout:500}).catch(()=>''));throw e;}
   finally{await b.close();}

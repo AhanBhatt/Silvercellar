@@ -15,6 +15,6 @@
   #gpu{padding-inline:3px}
 }
 @media(min-width:881px) and (max-width:925px){header .brand{font-size:0;gap:0}}
-/* The header and the photo status row both report the same desktop renderer. */
-@media(max-width:760px),(pointer:coarse){#gpuBox,#device{display:none}}
+/* Keep renderer diagnostics desktop-only, including during Motion exports. */
+@media(max-width:760px),(pointer:coarse){#gpuBox,#device,.moBackend{display:none}}
 @media(prefers-reduced-motion:reduce){#gpu[data-state=on] .fan{animation:none}}
