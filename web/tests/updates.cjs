@@ -145,6 +145,8 @@ async function main(){
     await context.setOffline(true);
     assert.ok((await page.reload()).fromServiceWorker());
     await checkNext(page);
+    await page.click('#more');await button('Check for updates').click();
+    await button('Offline · Retry').waitFor();await page.click('#close');
     assert.equal(await old.inputValue('#edit'),'unsaved');
     assert.deepEqual(errors,[]);
     console.log('PASS offline reload after stale JS and unavailable HTML were rejected');

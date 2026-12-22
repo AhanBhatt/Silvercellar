@@ -55,6 +55,8 @@ export function watchUpdates(notice,canRefresh){
 
   return async function checkNow(button){
     if(available){banner.hidden=false;return;}
+    // An offline browser can resolve update() against its cached registration.
+    if(!navigator.onLine){button.textContent='Offline · Retry';return;}
     button.disabled=true;
     button.textContent='Checking for updates…';
     try{
