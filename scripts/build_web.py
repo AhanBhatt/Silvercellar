@@ -1,7 +1,7 @@
 """Build the static offline-capable application. All paths are repository relative."""
 from pathlib import Path
 from hashlib import sha256
-import argparse, json, os, runpy, shutil, subprocess
+import argparse, base64, json, os, runpy, shutil, subprocess
 from web_profiles import build as profiles, DATA, ROOT
 
 SITE=ROOT/"build/site"
@@ -67,7 +67,12 @@ def main():
         sw=SITE/'sw.js'
         body=sw.read_text(encoding='utf8')
         digest=sha256((body+json.dumps(items)).encode()).hexdigest()[:16]
-        sw.write_text(body.replace('__REVISION__',digest).replace('/* SHELL */ []',json.dumps(list(items))),
+        # Stamp the document before calculating its final subresource integrity.
+        index=SITE/'index.html'
+        index.write_text(index.read_text(encoding='utf8').replace('__REVISION__',digest),encoding='utf8',newline='\n')
+        items['index.html']=sha256(index.read_bytes()).hexdigest()
+        integrity={key:'sha256-'+base64.b64encode(bytes.fromhex(value)).decode() for key,value in items.items()}
+        sw.write_text(body.replace('__REVISION__',digest).replace('/* SHELL */ {}',json.dumps(integrity)),
                       encoding='utf8',newline='\n')
     print('Built',SITE,'with',len(list(SITE.rglob('*'))),'entries')
 

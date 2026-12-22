@@ -5,9 +5,10 @@ import {catalog,filmSlug} from '../engine/profile.js';
 import {Workspace} from './view.js';
 import {Renderer,save} from './client.js';
 import {devicePanel} from './device.js';
+import {watchUpdates} from './updates.js';
 import {localLibrary} from './catalog.js';
 import {editorExchange} from './exchange.js';
-let shelf,updateDevice,exchange;
+let shelf,updateDevice,exchange,checkForUpdates;
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
@@ -932,6 +933,13 @@ async function menu(){
   }
   const auto=el('label','Auto-apply Lamplight to warm night photos on import'),toggle=el('input');
   organize.append(...shelf.actions(),action('Offline library',offline));
+  if(checkForUpdates){
+    const check=action('Check for updates',async()=>{
+      await checkForUpdates(check);
+      if(check.isConnected&&!$('updateReady').hidden)close();
+    });
+    organize.append(check);
+  }
   if(current)organize.append(action('Remove frame',()=>{close();frameOptions(current);}));
   files.append(action('External editor',()=>exchange.open()));
   options.append(action('Motion · Develop video',()=>openMotion()));
@@ -949,7 +957,7 @@ async function menu(){
     el('p','M toggles Strata, G toggles the thirds grid, 0 fits the frame and R resets the camera. Hold Space for the original or press N for the negative.'),
     el('p','Press V for Motion. In Motion, use the arrow keys to step through frames, S for Split, K for a keyframe and M to inspect the film in Strata.'),
     el('p','Use the arrow keys to change photos and 1–6 for the first six films. Ctrl+D makes a copy, Ctrl+Z undoes, Ctrl+Y redoes and Ctrl+J opens the queue. F1 opens this menu.'),
-    el('h3','Silvercellar for the web · Preview'),
+    el('h3','Silvercellar for the web · Build '+document.querySelector('meta[name=silvercellar-revision]').content.slice(0,8)),
     el('p','Your files are processed on this device. Save before reloading. If you enable the local catalog, this browser stores copies of photos, edits and queued files. You can also save motion checkpoints. A saved .silverframe includes the original and its metadata. Share a developed image or recipe to keep the original private.'),
     el('small','Supported RAW, 16-bit PNG, TIFF, HDR and OpenEXR inputs retain high precision. Browser-decoded images can be limited to 8-bit sRGB. Use External editor for TIFF exchange. Direct plug-ins require Windows.'));
   const nav=el('div',undefined,'row');
@@ -1030,8 +1038,9 @@ async function boot(){
   work=new Workspace(library,{done:photoReady,drawn:drawStatus,sync,notice,mode,device:()=>updateDevice?.()});
   updateDevice=devicePanel(work);
   controlsInit();emptyRoll(true);
-  if('serviceWorker' in navigator && !location.search.includes('nosw'))
-    navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notice('Offline storage unavailable.'));
+  const samples=new WeakSet();
+  checkForUpdates=watchUpdates(notice,()=>!document.querySelector('dialog[open]')&&
+    frames.every(f=>samples.has(f)&&!f.undo.length));
   shelf=localLibrary({library,work,frames,current:()=>current,add,switchFrame,removeFrame,accept,action,show,close,notice,settings,apply});
   exchange=editorExchange({frames,current:()=>current,settings,work,library,accept,notice,action,show,close,parseRecipe});
   const restored=await shelf.restore();
@@ -1041,9 +1050,11 @@ async function boot(){
   try{
     const r=await fetch(sample);if(!r.ok)throw new Error('Demo photograph unavailable');
     const f=add(await r.blob(),'Hansaplatz',{...library.defaults,stock:library.sampleStocks.hansaplatz,seed:417},sample);
+    samples.add(f);
     if(!current)switchFrame(f);
     const day=await fetch('demos/day.jpg');if(!day.ok)return;
     const second=add(await day.blob(),'Urban Street',{...library.defaults,stock:library.sampleStocks.urbanStreet,seed:829},'demos/day.jpg');
+    samples.add(second);
     if(current)sync();else switchFrame(second);
   }catch(e){notice('Open a photo to begin.');}
 }

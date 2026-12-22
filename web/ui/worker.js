@@ -34,9 +34,12 @@ async function decode(blob){
 }
 const notify=(id,update)=>postMessage({id,...update});
 function deviceStatus(reason=''){
-  const {backend,info={},device,software}=engine;
-  postMessage({deviceStatus:{backend,software,reason,adapter:[info.vendor,info.architecture,info.description].filter(Boolean).join(' · '),
-    buffer:device?.limits?.maxStorageBufferBindingSize}});
+  const {backend,info,device,software}=engine;
+  // Copy only the fields exposed for this worker's chosen WebGPU device.
+  // The storage binding limit is requested by Silvercellar and says nothing about VRAM.
+  const gpu=device?.adapterInfo??info;
+  const adapter=gpu&&{vendor:gpu.vendor,architecture:gpu.architecture,description:gpu.description};
+  postMessage({deviceStatus:{backend,software,reason,adapter}});
 }
 let extra,secondImage,exposure;
 async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,depthMap,cpu,second}){

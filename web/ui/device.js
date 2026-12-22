@@ -1,11 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Report the actual film workers, never infer acceleration from WebGL or navigator.gpu.
+import {matchingRenderer} from './adapter-name.js';
+
+const reports=new WeakMap();
+const title=name=>name.replace(/^./,c=>c.toUpperCase());
+function rendererDetails({id,renderer},paired){
+  const stats=document.createElement('span'),s=renderer.status;
+  stats.className='gpuRenderer';
+  const row=(label,value)=>{
+    const key=document.createElement('span'),detail=document.createElement('span');
+    key.textContent=label;detail.textContent=value;
+    stats.append(key,detail);
+  };
+  row(paired?'Pane '+'AB'[id]:'Renderer',!s?'Finding a graphics adapter…':
+    s.backend==='WebAssembly'?'CPU · WebAssembly':s.software?'WebGPU · Software adapter':s.backend);
+  if(s?.backend==='WebGPU'){
+    const {vendor='',architecture='',description=''}=s.adapter||{};
+    // A vendor and an architecture can describe many models.
+    if(description.trim())row('Adapter',description.trim());
+    else if(!s.software)row('WebGPU model','Not reported by browser');
+    if(vendor)row('Vendor',/^(amd|nvidia|arm)$/i.test(vendor)?vendor.toUpperCase():title(vendor));
+    if(architecture)row('Architecture',title(architecture).replace(/^rdna-/i,'RDNA '));
+    if(!s.software&&vendor&&!description.trim()){
+      // A new worker status (including Retry) gets a fresh, optional report.
+      if(!reports.has(s))reports.set(s,matchingRenderer(vendor));
+      if(reports.get(s)){
+        row('WebGL reports',reports.get(s));
+        const note=document.createElement('small');
+        note.textContent='WebGPU may use a different adapter.';
+        stats.append(note);
+      }
+    }
+  }
+  if(s?.reason)row('Details',s.reason);
+  return stats;
+}
+
 export function devicePanel(work){
   const by=id=>document.getElementById(id),button=by('gpu'),panel=by('gpuDetails'),box=by('gpuBox');
   let pinned=false,timer,previous;
+  const renderers=()=>work.visible().filter(v=>v.renderer&&(!v.source||!v.id));
+  function details(panes=renderers()){
+    if(panel.hidden||!box.getClientRects().length)return;
+    const stats=by('gpuStats');
+    if(panes.length)stats.replaceChildren(...panes.map(v=>rendererDetails(v,panes.length>1)));
+    else stats.textContent='Open a photo to check the processor.';
+  }
   const open=show=>{
     clearTimeout(timer);
     panel.hidden=!show;button.setAttribute('aria-expanded',String(show));
+    if(show)details();
   };
   button.onclick=()=>{pinned=!pinned;open(pinned);};
   box.onmouseenter=()=>open(true);
@@ -15,6 +59,8 @@ export function devicePanel(work){
   document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)){pinned=false;open(false);}});
   box.onkeydown=e=>{if(e.key==='Escape'){pinned=false;button.focus();open(false);e.stopPropagation();}};
   by('gpuRetry').onclick=()=>{
+    // Retry is disabled during the new probe. Keep Escape in this panel.
+    button.focus();
     const url=new URL(location.href);
     if(url.searchParams.has('cpu')){
       url.searchParams.delete('cpu');
@@ -26,7 +72,7 @@ export function devicePanel(work){
     work.render();update();
   };
   function update(){
-    const panes=work.visible().filter(v=>v.renderer&&(!v.source||!v.id));
+    const panes=renderers();
     const active=work.views[work.active]?.renderer||panes[0]?.renderer;
     const all=panes.map(v=>v.renderer.status);
     const key=JSON.stringify([!!work.frame,work.active,all]);
@@ -43,13 +89,7 @@ export function devicePanel(work){
     const backend=active?.status?.backend;
     by('device').textContent=!work.frame?'':backend||'Starting…';
     by('device').dataset.gpu=String(accelerated(active?.status));
-    by('gpuStats').textContent=panes.map(({id,renderer})=>{
-      const s=renderer.status;
-      return (panes.length>1?'AB'[id]+' · ':'')+(!s?'Finding a graphics adapter…':[
-        s.backend==='WebAssembly'?'CPU · WebAssembly':s.software?'WebGPU · Software adapter':s.backend,
-        s.adapter,s.buffer?Math.floor(s.buffer/1048576)+' MiB per storage binding':'',s.reason
-      ].filter(Boolean).join('\n'));
-    }).join('\n\n')||'Open a photo to check the processor.';
+    details(panes);
     by('gpuHelp').hidden=ok||checking;
     by('gpuRetry').disabled=!work.frame||checking;
   }

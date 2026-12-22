@@ -703,7 +703,8 @@ This JPEG came directly from the Lake export with Chrome 640T.
 
 1. Open a photograph on a computer. Hover over the GPU symbol near **Export**, click it to keep the details open, or focus it with the keyboard. The phone layout hides the processor indicators while keeping acceleration available.
 2. **GPU connected** means the active film workers are using hardware WebGPU. **GPU not connected** means the app is using a software path. **Mixed GPU / CPU** can appear when the panes use different backends. The panel shows what each worker actually obtained.
-3. If needed, check hardware acceleration in the browser, save edits before restarting and choose **Retry GPU**. You can continue working through WebAssembly. Press **Escape** to close the details. [Renderer limits and troubleshooting](BROWSER.md#hardware-and-feature-limits)
+3. Read **Architecture** as the GPU family. If the browser withholds the exact WebGPU model, **WebGL reports** may identify a graphics card from the same vendor. The two systems can use different cards.
+4. If needed, check hardware acceleration in the browser, save edits before restarting and choose **Retry GPU**. You can continue working through WebAssembly. Press **Escape** to close the details. [Renderer limits and troubleshooting](BROWSER.md#hardware-and-feature-limits)
 
 ![A connected desktop GPU with renderer details and the Retry GPU button](gallery/tutorials/editor-device.jpg)
 
