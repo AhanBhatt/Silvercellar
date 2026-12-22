@@ -1,15 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {createCPU} from '../cpu/index.js';
 import {createEngine} from '../engine/index.js';
-import {displayRGB} from '../engine/profile.js';
+import {displayRGB,profile} from '../engine/profile.js';
+import {describeEngine,accelerated} from '../engine/device.js';
+import {browserAVC} from './avc.js';
 import {at,frameSeed,shotAt,record,exportPlan,savedLine,validateRate} from './timeline.js';
 import {linearize,encode48} from './color.js';
 import {checkpoint,clear,begin,put,digest} from './checkpoints.js';
 import {init,openFile,analyze,decodeFrames,segment,assemble,micros,loadHEVC} from './codec.js';
 
-let engine,clip,paused=false,source,previewFrame,mobile=false;
-const status=(message,done=0,total=0,backend)=>postMessage({type:'status',message,done,total,backend});
-const cpuOnly=new URL(self.location).searchParams.has('cpu');
+let engine,clip,paused=false,source,previewFrame,mobile=false,deviceStatus;
+let cpuOnly=new URL(self.location).searchParams.has('cpu');
+const status=(message,done=0,total=0,phase,stats)=>postMessage({
+  type:'status',message,done,total,phase,stats,deviceStatus,
+  backend:phase==='film'?engine.backend:undefined
+});
+function release(){
+  const old=engine;
+  engine=deviceStatus=null;
+  old?.destroy();
+}
+async function startEngine(retry=false){
+  let reason=cpuOnly?'CPU mode was selected for this session.':'';
+  if(!cpuOnly){
+    try{
+      engine=await createEngine();
+      if(retry)engine.tileSize=Math.floor(engine.tileSize/2);
+    }catch(e){reason=e.message;}
+  }
+  engine??=await createCPU();
+  const active=engine;
+  active.device?.lost.then(info=>{
+    if(engine!==active)return;
+    deviceStatus={backend:'Disconnected',reason:info.message||'Motion lost its graphics device.'};
+    status('Motion will retry film development on the next frame.',0,0,'lost');
+  });
+  deviceStatus=describeEngine(engine,reason);
+}
 // One exposure, seed and physical gate for playback, inspection and export.
 function exposure(line,n){
   const grade=at(line,n);
@@ -17,18 +44,28 @@ function exposure(line,n){
   const meterEV=line.meter===2?0:line.meter===1?clip.first:clip.levels[shotAt(clip.cuts,n)];
   return {settings,meterEV};
 }
-async function develop(image,line,n,linear){
-  if(!engine){
-    if(!cpuOnly)try{engine=await createEngine();}catch{ /* Local CPU fallback below. */ }
-    engine??=await createCPU();
-  }
+async function develop(image,line,n,linear,split=false){
   const {settings,meterEV}=exposure(line,n);
-  const render=()=>engine.develop(image,settings,{meterEV,linear});
-  try{return await render();}
-  catch(e){
-    if(engine.backend==='WebAssembly')throw e;
-    engine.destroy();engine=await createCPU();
-    return await render();
+  // Profile downloads and integrity checks are independent of the adapter.
+  await profile(settings.stock);
+  if(!engine)await startEngine();
+  for(let attempt=0;;attempt++){
+    const videoCurve=linear&&!split&&engine.backend==='WebGPU'?line.output_curve:undefined;
+    try{
+      const result=await engine.develop(image,settings,{meterEV,linear,videoCurve});
+      if(engine.failure)throw engine.failure;
+      return result;
+    }catch(e){
+      if(engine.backend==='WebAssembly'||e.name==='AbortError')throw e;
+      release();
+      // Reacquire after device loss or allocation failure. Smaller tiles
+      // reduce transient GPU memory without changing the film or resolution.
+      if(!attempt)await startEngine(true);
+      else{
+        engine=await createCPU();
+        deviceStatus=describeEngine(engine,e.message||'GPU development failed after a retry.');
+      }
+    }
   }
 }
 function frame(decoded,i){
@@ -36,7 +73,8 @@ function frame(decoded,i){
   frames[i]=null;
   return {width,height,linear};
 }
-async function preview({n,line,original,split,id,maxSize=800}){
+async function preview({n,line,original,split,id,maxSize=800,retryGPU}){
+  if(retryGPU){cpuOnly=false;release();}
   // Reuse the last decode when editing a paused frame. A split always
   // develops the complete image so halation and grain span the divider.
   if(previewFrame?.n!==n||previewFrame.maxSize!==maxSize){
@@ -46,7 +84,7 @@ async function preview({n,line,original,split,id,maxSize=800}){
   const data=sourceOnly?displayRGB(image.linear):(await develop(image,line,n,false)).data;
   const sourceData=split?displayRGB(image.linear):undefined;
   postMessage({type:'frame',id,n,width:image.width,height:image.height,data,sourceData,
-    backend:sourceOnly?'Original':engine.backend},sourceData?[data.buffer,sourceData.buffer]:[data.buffer]);
+    deviceStatus,backend:sourceOnly?'Original':engine.backend},sourceData?[data.buffer,sourceData.buffer]:[data.buffer]);
 }
 async function inspect({n,line,id}){
   // Transfer a new native-resolution frame. The engine can still refer to
@@ -86,8 +124,13 @@ async function renderMovie({line,recover,position,split=false}){
   previewFrame=null;
   paused=false;
   const {timeline,indices}=exportPlan(clip,line.output_fps);
+  if(line.codec===5&&(recover||line.output_curve!==0||!await browserAVC(clip,line.output_fps)))
+    throw Error('Browser H.264 is unavailable for this export. Select standard H.264 and try again.');
+  // A failed preview must not force the entire export onto the CPU.
+  if(engine&&!cpuOnly&&!accelerated(deviceStatus))release();
   if(line.codec===1)await loadHEVC();
   const {width,height,pts}=timeline,total=pts.length,parts=[];
+  const stats={gpu:0,cpu:0,held:0,restored:0,total,codec:line.codec};
   // Up to 24 frames per checkpoint. Use smaller groups at high resolution
   // to keep transient RGB48 storage bounded on phones and at 4K.
   const budget=(mobile?24:96)*1024**2;
@@ -103,39 +146,49 @@ async function renderMovie({line,recover,position,split=false}){
     const count=Math.min(total-i,batch);
     let item=recover&&await checkpoint(i);
     if(!item||item.key!==key||!(item.data instanceof Blob)||await digest(item.data)!==item.hash){
+      status('Decoding frames '+(i+1)+'–'+(i+count),i,total,'decode',stats);
       const selected=indices&&[...new Set(indices.subarray(i,i+count))];
       const decoded=await decodeFrames(clip,selected?.[0]??i,selected?.length??count,undefined,selected),output=[];
+      status('Preparing film…',i,total,'prepare',stats);
       let frameIndex=0;
       for(let j=0;j<count;j++){
         if(paused)break;
         const n=indices?.[i+j]??i+j;
-        if(j&&n===indices?.[i+j-1]){
+        const hold=j&&n===indices?.[i+j-1];
+        if(hold){
           // A held frame in a variable-rate recording keeps its grain.
           output.push(output.at(-1));
+          stats.held++;
         }else{
-          const image=frame(decoded,frameIndex++),result=await develop(image,line,n,true);
-          if(!(result.data instanceof Float32Array)||result.width!==width||result.height!==height)
+          const image=frame(decoded,frameIndex++),result=await develop(image,line,n,true,split);
+          const rgb48=result.data instanceof Uint16Array;
+          if((!rgb48&&!(result.data instanceof Float32Array))||result.width!==width||result.height!==height)
             throw Error('Full-size linear video frame unavailable.');
           if(split)splitFrame(image,result.data);
-          output.push(encode48(result.data,line.output_curve));
+          output.push(rgb48?result.data:encode48(result.data,line.output_curve));
+          // Count completed readbacks, never adapter requests or restored frames.
+          if(accelerated(deviceStatus))stats.gpu++;else stats.cpu++;
         }
-        status('Developing frame '+(i+j+1)+' of '+total,i+j+1,total,engine.backend);
+        status((hold?'Holding':'Developing')+' frame '+(i+j+1)+' of '+total,i+j+1,total,hold?'hold':'film',stats);
         // Let pending pause messages run even with cached WebAssembly tables.
         await new Promise(r=>setTimeout(r,0));
       }
       if(paused)break;
-      status('Encoding frames '+(i+1)+'–'+(i+count),i+count,total);
+      status('Encoding frames '+(i+1)+'–'+(i+count),i+count,total,'encode',stats);
       const data=await segment(timeline,line,i,output);
       item={data,duration:(micros(timeline,i+count)-micros(timeline,i))/1e6};
       if(recover)await put(i,{...item,key,hash:await digest(data)});
-    }else status('Restored frames '+(i+1)+'–'+(i+count),i+count,total);
+    }else{
+      stats.restored+=count;
+      status('Restored frames '+(i+1)+'–'+(i+count),i+count,total,'restore',stats);
+    }
     parts.push(item);
   }
-  if(paused){postMessage({type:'paused',completed:Math.min(total,parts.length*batch)});return;}
-  status('Assembling video'+(clip.audio&&line.audio?' and audio':'')+'…',total,total);
+  if(paused){postMessage({type:'paused',completed:Math.min(total,parts.length*batch),stats,deviceStatus});return;}
+  status('Assembling video'+(clip.audio&&line.audio?' and audio':'')+'…',total,total,'assemble',stats);
   const file=await assemble(clip,line,parts);
   if(recover)await clear();
-  postMessage({type:'finished',file,frames:total});
+  postMessage({type:'finished',file,frames:total,stats,deviceStatus});
 }
 let queue=Promise.resolve();
 onmessage=({data})=>{

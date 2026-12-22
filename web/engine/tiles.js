@@ -34,7 +34,7 @@ export function siteBox(a,{x,y,radius,stride=1}) {
   return {x:x0,y:y0,width,height,sites:{firstX,firstY,nx,ny,stride,box}};
 }
 
-export async function compose(a,opts,maxSide,render) {
+export async function compose(a,opts,maxSide,render,Output=opts.linear?Float32Array:Uint8ClampedArray) {
   const {width,height,pitch,frameWidth,frameHeight,sourceWidth,sourceHeight,cell,layers,ev}=a;
   const linear=!!opts.linear;
   const post=!a.negative && a.layer<0;
@@ -54,7 +54,7 @@ export async function compose(a,opts,maxSide,render) {
   const fits=!opts.region && Math.max(width,height)<=limit;
   const side=Math.max(16,fits?limit:limit-2*guard);
   const channels=linear?3:4;
-  const data=linear?new Float32Array(width*height*3):new Uint8ClampedArray(width*height*4);
+  const data=new Output(width*height*channels);
   for (let y=0;y<height;y+=side) {
     for (let x=0;x<width;x+=side) {
       if (opts.cancel?.()) throw new DOMException('Superseded','AbortError');

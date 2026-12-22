@@ -148,6 +148,13 @@ For a 10-bit deliverable, choose **HEVC** for MP4 or **ProRes 422 HQ** for a MOV
 
 ![Silver 400 on the lake with H.264, Rec. 709, audio and local checkpoints selected](gallery/tutorials/motion-export.jpg)
 
+### Check GPU use during a video export
+
+1. Open a clip in **Motion** on a computer. Click the processor indicator near **Open clip**. **GPU · Film** means the video worker developed the preview with hardware WebGPU. If it used the CPU, the panel shows details and offers **Retry GPU**.
+2. For a Rec. 709 MP4, choose **Output → Encoder → H.264 · Prefer hardware** if offered. The browser chooses the encoder. Keep standard H.264 if you need to pause and resume.
+3. Select **Export video**. Watch the indicator change as Motion decodes a batch, develops the film and encodes the result. CPU decoding between bursts of GPU development is normal.
+4. When the download starts, check the totals. **GPU 48 · CPU 0** means the GPU developed all 48 frames. The panel lists encoding separately. Frames restored from checkpoints have their own count.
+
 ### Pause and recover an export
 
 1. Enable **Keep export checkpoints on this device**, then select **Export video**. Motion saves completed segments in this browser. Keep Motion open while it works.
@@ -712,6 +719,8 @@ This JPEG came directly from the Lake export with Chrome 640T.
 ## Device setup and shortcuts
 
 ### Check which processor is working
+
+For video, [check the processor inside Motion](#check-gpu-use-during-a-video-export).
 
 1. Open a photograph on a computer. Hover over the GPU symbol near **Export**, click it to keep the details open, or focus it with the keyboard. The phone layout hides the processor indicators while keeping acceleration available.
 2. **GPU connected** means the active film workers are using hardware WebGPU. **GPU not connected** means the app is using a software path. **Mixed GPU / CPU** can appear when the panes use different backends. The panel shows what each worker actually obtained.

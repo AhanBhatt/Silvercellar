@@ -277,9 +277,10 @@ class Developer {
     }
     const u=parameters(a,job,tile);
     u[124]=+!!image.linear;
+    u[125]=job.videoCurve??-1;
     const srcBytes=u[44]*u[45]*(image.linear?12:4);
     const outBytes=job.sites ? job.sites.nx*job.sites.ny*a.layers*72 :
-                      job.width*job.height*(job.linear?12:4);
+                      job.width*job.height*(job.videoCurve!==undefined?8:job.linear?12:4);
     const capacity=Math.max(job.width*job.height,tile.width*tile.height)*16;
     if (Math.max(capacity,srcBytes,outBytes)>this.limit) throw new RangeError('GPU tile size limit exceeded.');
     const usage=GPUBufferUsage;
@@ -332,6 +333,14 @@ class Developer {
       const bytes=readable.getMappedRange(0,outBytes);
       // Scanner convolution borrows the log-exposure and density buffers.
       if (!a.scanner && a.s.print_mode!=='Slide projection') this.cache={image,key,tile};
+      if (job.videoCurve!==undefined) {
+        const rgba=new Uint16Array(bytes),rgb=new Uint16Array(job.width*job.height*3);
+        for (let i=0,j=0;i<rgba.length;i+=4) {
+          if (rgba[i+3]) throw Error('Nonfinite video sample.');
+          rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];
+        }
+        return rgb;
+      }
       return job.linear||job.sites ? new Float32Array(bytes.slice(0)) : new Uint8ClampedArray(bytes.slice(0));
     } finally {
       readable.unmap();
@@ -352,6 +361,9 @@ class Developer {
     }
   }
   async develop(image,settings,opts={}) {
+    const {videoCurve}=opts;
+    if (videoCurve!==undefined && (!opts.linear||![0,3,4].includes(videoCurve)))
+      throw new RangeError('Unsupported video output transfer.');
     const a=await plan(image,settings,opts);
     const srcFactor=Math.max(a.sourceWidth/a.sampledWidth,a.sourceHeight/a.sampledHeight);
     // Exports and microscope crops retain the small tiled working set.
@@ -363,7 +375,8 @@ class Developer {
     const cost=a.preview||!a.grain ? 12 : Math.max(12,a.pitch/a.cell);
     const maxSide=Math.min(this.tileSize,Math.max(32,this.tileSize*24/cost),
                Math.min(inputBudget,this.tileSize)*a.sourcePitch/a.pitch);
-    const result=await compose(a,opts,maxSide,job=>this.execute(image,a,job));
+    const result=await compose(a,opts,maxSide,job=>this.execute(image,a,{...job,videoCurve}),
+      videoCurve!==undefined?Uint16Array:undefined);
     this.last={image,settings:a.s,ev:a.ev};
     return result;
   }

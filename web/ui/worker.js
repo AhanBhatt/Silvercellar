@@ -4,6 +4,7 @@ import {lighting,lamplight} from './lamplight.js';
 import {catalog,profile,displayRGB} from '../engine/profile.js';
 import {signature,applyLens} from '../optics/index.js';
 import {createEngine,meter} from '../engine/index.js';
+import {describeEngine} from '../engine/device.js';
 import {createCPU} from '../cpu/index.js';
 
 let image,maskedBy,optics,engine,latest=0,discarded=0,lastSettings,source,queue=Promise.resolve();
@@ -34,12 +35,7 @@ async function decode(blob){
 }
 const notify=(id,update)=>postMessage({id,...update});
 function deviceStatus(reason=''){
-  const {backend,info,device,software}=engine;
-  // Copy only the fields exposed for this worker's chosen WebGPU device.
-  // The storage binding limit is requested by Silvercellar and says nothing about VRAM.
-  const gpu=device?.adapterInfo??info;
-  const adapter=gpu&&{vendor:gpu.vendor,architecture:gpu.architecture,description:gpu.description};
-  postMessage({deviceStatus:{backend,software,reason,adapter}});
+  postMessage({deviceStatus:describeEngine(engine,reason)});
 }
 let extra,secondImage,exposure;
 async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,depthMap,cpu,second}){

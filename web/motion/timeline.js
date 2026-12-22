@@ -72,8 +72,13 @@ export function savedLine({output_fps,...line}){
   return line;
 }
 export function record(clip,line,frame,split=false){
+  // Windows and older readers understand standard H.264. Keep the browser
+  // preference outside their shared timeline and checkpoint identity.
+  const timeline=savedLine(line),preferHardware=timeline.codec===5;
+  if(preferHardware)timeline.codec=0;
   return {path:clip.name,digest:clip.digest,frame,destination:'',...(split?{split:true}:{}),
-    timeline:{...savedLine(line),base:JSON.stringify(line.base),keys:line.keys.map(([i,s])=>[i,JSON.stringify(s)])}};
+    ...(preferHardware?{preferHardware}:{}),
+    timeline:{...timeline,base:JSON.stringify(line.base),keys:line.keys.map(([i,s])=>[i,JSON.stringify(s)])}};
 }
 export function parseProject(project,library){
   const {digest,frame,timeline:q}=project;
@@ -82,6 +87,8 @@ export function parseProject(project,library){
   validate(typeof digest==='string'&&/^[a-f0-9]{64}$/.test(digest)&&Number.isSafeInteger(frame)&&frame>=0);
   validate(Array.isArray(q?.keys)&&Number.isInteger(q.input_curve)&&q.input_curve>=-1&&q.input_curve<curves.length&&
     [0,3,4].includes(q.output_curve)&&[0,1,2,3,4].includes(q.codec)&&[0,1,2].includes(q.meter)&&typeof q.audio==='boolean');
+  validate(project.preferHardware===undefined||typeof project.preferHardware==='boolean');
+  validate(!project.preferHardware||(q.codec===0&&q.output_curve===0));
   validate(q.output_fps===undefined||q.output_fps===0||rates.includes(q.output_fps));
   const grade=raw=>{
     const s=JSON.parse(raw);
@@ -103,7 +110,7 @@ export function parseProject(project,library){
     last=i;return [i,grade(s)];
   });
   return {base:grade(q.base),keys,input_curve:q.input_curve,output_curve:q.output_curve,
-    codec:q.codec,meter:q.meter,audio:q.audio,output_fps:q.output_fps??0};
+    codec:project.preferHardware?5:q.codec,meter:q.meter,audio:q.audio,output_fps:q.output_fps??0};
 }
 
 export function signature(linear){

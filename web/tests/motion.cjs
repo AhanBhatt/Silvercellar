@@ -8,7 +8,8 @@ const root=path.resolve(__dirname,'../..');
 const python=process.env.PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
 const phone=process.argv.includes('--phone');
 const cpu=process.argv.includes('--cpu');
-const dir=path.join(root,'.cache/motion-test'+(phone?'-phone':'')+(cpu?'-cpu':''));
+const failure=process.argv.includes('--failure');
+const dir=path.join(root,'.cache/motion-test'+(phone?'-phone':'')+(cpu?'-cpu':'')+(failure?'-failure':''));
 const site=process.env.SITE||'http://127.0.0.1:7142/';
 const py=(code,...args)=>execFileSync(python,['-c',code,...args],{cwd:dir,stdio:'inherit'});
 
@@ -24,10 +25,43 @@ async function test(p){
     const [file]=await Promise.all([p.waitForEvent('download'),button(name).click()]);
     await file.saveAs(path.join(dir,target));
   }
+  if(failure){
+    // A healthy photo worker must not hide loss of the separate Motion device.
+    await p.context().route('**/motion/processor.js',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:await response.text()+`
+        const send=self.postMessage.bind(self),submit=GPUQueue.prototype.submit;
+        let faults=0;
+        self.postMessage=(msg,...args)=>{
+          if(msg.done===3&&msg.phase==='film')faults=2;
+          send(msg,...args);
+        };
+        GPUQueue.prototype.submit=function(...args){
+          if(faults>0){faults--;throw Error('Simulated allocation failure');}
+          return submit.apply(this,args);
+        };`});
+    });
+  }
   await p.goto(site+'?nosw'+(cpu?'&cpu':''));
   await p.waitForSelector('#export:enabled');
   await p.click('#motion');
   await input('source.mp4');await waitFor('Editing the entire clip.');
+  const chip=p.locator('.moChip');
+  assert.equal(await chip.isVisible(),!phone);
+  if(cpu)assert.equal(await chip.innerText(),'CPU · Film');
+  if(failure){
+    assert.equal(await chip.innerText(),'GPU · Film');
+    await get('Export video','fallback.mp4');
+    assert.equal(await chip.innerText(),'GPU 3 · CPU 26');
+    assert.equal(await chip.getAttribute('data-state'),'mixed');
+    await button('Motion processor details').click();
+    assert.match(await p.locator('#moDeviceDetails').innerText(),/Simulated allocation failure/);
+    await button('Retry GPU').click();
+    await p.waitForFunction(()=>document.querySelector('.moChip').innerText==='GPU · Film',null,{timeout:15000});
+    assert.deepEqual(errors,[]);
+    console.log('PASS Motion GPU failure, CPU fallback, completed film counts and retry');
+    return;
+  }
   assert.match(await p.locator('.motionStage output').textContent(),/Shot 1 \/ 2/);
   await button('Add key').click();
   await button('Next shot').click();
@@ -73,7 +107,19 @@ async function test(p){
   if(phone)assert.ok(progress.some(s=>!s.landscape));
   for(const {text} of progress){
     if(phone)assert.match(text,/^Developing frame \d+ of 29$/);
-    else assert.match(text,/^Developing frame \d+ of 29 · (WebGPU|WebAssembly)$/);
+    else assert.match(text,/^Developing frame \d+ of 29 · (WebGPU|WebAssembly|CPU · Software WebGPU)$/);
+  }
+  assert.equal(await chip.isVisible(),!phone);
+  if(!phone){
+    const gpu=progress.slice(-5).filter(s=>s.text.endsWith(' · WebGPU')).length;
+    if(cpu)assert.equal(gpu,0);
+    assert.equal(await chip.innerText(),'GPU '+gpu+' · CPU '+(5-gpu));
+    await button('Motion processor details').click();
+    const details=p.locator('#moDeviceDetails');
+    assert.match(await details.innerText(),/CPU · H.264/);
+    assert.match(await details.innerText(),/Restored 24/);
+    await p.keyboard.press('Escape');
+    assert.ok(await details.isHidden());
   }
   console.log('PASS',phone?'phone portrait and landscape':'desktop','export progress and resume');
   for(const codec of [0,1,2]){

@@ -38,6 +38,21 @@
 .moInfo>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .moInfo strong{font-weight:550}
 .moInfo small{font-size:11px;margin-top:2px;color:var(--mo-quiet)}
+.moDevice{position:relative;flex:none}
+#content .motion .moChip{font-size:11.5px;font-weight:600;gap:7px;padding:4px 8px;color:#c3c5ca;font-variant-numeric:tabular-nums}
+#content .motion .moChip[data-state=on]{color:#8fd8ab}
+#content .motion .moChip[data-state=off]{color:#ff9189}
+#content .motion .moChip[data-state=mixed]{color:var(--gold)}
+.moChip svg{width:25px;height:19px}
+@media(prefers-reduced-motion:no-preference){
+ .moChip[data-state=on][data-active=true] .fan{animation:fan-spin 1.8s linear infinite;transform-box:fill-box;transform-origin:center}
+}
+.moDeviceDetails{position:absolute;top:calc(100% + 6px);right:0;z-index:40;width:304px;padding:16px;max-height:calc(100dvh - 65px);overflow:auto;background:#222427;border-radius:10px;border:1px solid #414245;box-shadow:0 8px 24px #0008;display:grid;gap:12px;overflow-wrap:anywhere;line-height:1.45}
+.moDeviceDetails[hidden]{display:none}
+.moDeviceDetails .gpuRenderer{grid-template-columns:96px minmax(0,1fr);gap:4px 10px}
+.moDeviceDetails small{color:#b9bcc0;font-size:12px}
+.moCounts{border-top:1px solid #414245;padding-top:10px;font-variant-numeric:tabular-nums;color:#ffd09c}
+@media(max-width:760px),(pointer:coarse){.moDevice{display:none}}
 .moLanding{flex:1;overflow:auto;align-content:center;padding:30px 18px;width:min(100%,780px);margin:auto}
 .moDrop{display:flex;align-items:center;flex-direction:column;gap:14px;text-align:center;padding:clamp(22px,6vh,68px) 24px;border:1px dashed #68645d;border-radius:18px;background:linear-gradient(145deg,#272726,#1c1d21)}
 .moDrop>.moIcon{width:38px;height:38px;color:var(--gold);stroke-width:1.3}

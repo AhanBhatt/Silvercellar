@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {curves,fields,at,fresh,setKey,record,parseProject,shotAt,rateOptions} from '../motion/timeline.js';
 import {motionLibrary} from '../motion/rolls.js';
+import {browserAVC} from '../motion/avc.js';
+import {motionDevice} from './motion-device.js';
 import {checkpoint,clear} from '../motion/checkpoints.js';
 import {node,group,icon,control,stamp,timeline} from './motion-controls.js';
 
@@ -63,7 +65,15 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   };
   const home=group('moHome',icon('clip'),node('strong','Motion'));
   const info=group('moInfo',title,meta);
-  const top=group('moTop',home,info,input,open,project,send,pause);
+  let retryGPU=false;
+  const processor=motionDevice({retry:()=>{
+    if(!clip||busy)return;
+    stop();leave();retryGPU=true;
+    if(mode==='original')mode='film';
+    processor.update({reset:true,phase:'start'});
+    sync();request();
+  }});
+  const top=group('moTop',home,info,processor.box,input,open,project,send,pause);
   const pick=control('Choose video','open',()=>input.click(),'primary');
   const landing=group('moLanding',
     group('moDrop',icon('clip'),node('h2','Develop a video on film'),
@@ -112,6 +122,33 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   const transfer=select('Input transfer',[[-1,'Auto · clip metadata'],...numbered(curves)]);
   const meter=select('Exposure meter',numbered(['Per shot','Lock to first frame','Manual']));
   const codec=select('Encoder',[[0,'H.264 · 8-bit MP4'],[1,'HEVC · 10-bit MP4'],[2,'ProRes 422 HQ · 10-bit MOV']]);
+  const preferred=new Option('H.264 · Prefer hardware','5');
+  const codecHint=node('small','The browser chooses the encoder. Choose standard H.264 to use checkpoints.');
+  let probe=0;
+  async function updateEncoders(){
+    const token=++probe;
+    const supported=await browserAVC(clip,line.output_fps);
+    if(token!==probe||disposed||!clip)return;
+    if(supported){
+      if(!preferred.parentNode)codec.add(preferred,1);
+    }else{
+      preferred.remove();
+      if(line.codec===5){
+        line.codec=0;
+        say('Hardware preference unavailable at this size or rate. Standard H.264 selected.');
+      }
+    }
+    syncEncoder();
+  }
+  function syncEncoder(){
+    const hardware=line.codec===5;
+    codec.value=String(line.codec);
+    if(hardware)recovery.input.checked=false;
+    recovery.input.disabled=hardware||!storage;
+    codecHint.hidden=!hardware;
+    if(storage)warning.hidden=hardware;
+    processor.update({codec:line.codec,busy:busy==='export',available:!!preferred.parentNode});
+  }
   const output=select('Output transfer',[0,3,4].map(i=>[i,curves[i]]));
   const fps=select('Output FPS',[]);
   const paper=check('Simulate paper print',false),audio=check('Include source audio',true);
@@ -137,7 +174,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   const inputSection=group('moSection',node('h3','Source'),sourceDetails,row('Input',transfer),row('Meter',meter));
   const outSection=group('moSection',node('h3','Output'),row('Frame rate',fps),
     node('small','Source keeps the original frame timing. Lower rates keep the same running time.'),
-    row('Encoder',codec),row('Color space',output),
+    row('Encoder',codec),codecHint,row('Color space',output),
     audio.label,splitExport.label,node('small','One video. Original on the left, film on the right.'),recovery.label,warning);
   for(const [field,[caption,min,max]] of Object.entries(fields)){
     const value=node('input'),slider=node('input'),label=node('label',caption);
@@ -184,6 +221,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   const stage=group('motionStage',monitor,view,group('moReadout',time,sound),strip.root,transport);
   const columns=group('motionColumns',stage,group('moSide',group('moSideTop',jump,scopeHint),rail));
   const wrap=group('motion',top,landing,columns,statusRow);
+  wrap.addEventListener('pointerdown',processor.dismiss);
   body.append(wrap);
   rail.onscroll();
   const say=(text,done=0,total=0,backend)=>{
@@ -232,7 +270,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     about.setAttribute('aria-label',about.title);
     stock.style.setProperty('--can',f.color);stock.dataset.speed=f.iso;
     stockInfo.textContent=f.brand+' · ISO '+f.iso+' · '+f.process;
-    transfer.value=line.input_curve;codec.value=line.codec;output.value=line.output_curve;
+    transfer.value=line.input_curve;syncEncoder();output.value=line.output_curve;
     audio.input.checked=!!clip.audio&&line.audio;audio.input.disabled=!clip.audio;
     resetLabel(send,splitExport.input.checked?'Export split':'Export video');
     for(const [field,{slider,value}] of Object.entries(sliders)){
@@ -256,8 +294,9 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     id++;
     if(pending){wanted=true;return;}
     wanted=false;pending=true;
-    worker.postMessage({type:'preview',id,n,line,original:mode==='original',split:mode==='split',
+    worker.postMessage({type:'preview',id,n,line,retryGPU,original:mode==='original',split:mode==='split',
       maxSize:playing?800:mobile()?1024:1440});
+    retryGPU=false;
   }
   function draw(data){
     canvas.width=data.width;canvas.height=data.height;
@@ -385,18 +424,18 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
       busy='';pendingProject=null;resuming=false;accept(sample);
     }catch(e){busy='';refresh();say(e.message);}
   }
-  fps.onchange=()=>{line.output_fps=+fps.value;};
+  fps.onchange=()=>{line.output_fps=+fps.value;updateEncoders();};
   paper.input.onchange=()=>edit({paper:paper.input.checked});
   meter.onchange=()=>{leave();stop();line.meter=+meter.value;request();};
   audio.input.onchange=()=>{line.audio=audio.input.checked;};
   splitExport.input.onchange=()=>previewMode(splitExport.input.checked?'split':'film');
   output.onchange=()=>{
     line.output_curve=+output.value;
-    if(line.output_curve&&line.codec===0)line.codec=1;
+    if(line.output_curve&&(line.codec===0||line.codec===5))line.codec=1;
     sync();
   };
   codec.onchange=()=>{
-    line.codec=+codec.value;if(line.codec===0)line.output_curve=0;sync();
+    line.codec=+codec.value;if(line.codec===0||line.codec===5)line.output_curve=0;sync();
   };
   transfer.onchange=()=>{
     leave();line.input_curve=+transfer.value;stop();busy='index';refresh();
@@ -405,7 +444,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   function load(p,resume=false){
     try{
       const decoded=parseProject(p,library);
-      if(![0,1,2].includes(decoded.codec))throw Error('This project requires a Windows NVENC encoder.');
+      if(![0,1,2,5].includes(decoded.codec))throw Error('This project requires a Windows NVENC encoder.');
       leave();stop();pendingProject={line:decoded,frame:p.frame,digest:p.digest,split:p.split===true};resuming=resume;
       resetLabel(open,'Choose source clip');resetLabel(pick,'Choose source clip');
       say('Select the matching source for '+String(p.path).split(/[\\/]/).at(-1)+'.');
@@ -421,6 +460,8 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
       return;
     }
     leave();stop();worker?.terminate();
+    probe++;preferred.remove();retryGPU=false;
+    processor.update({reset:true});
     rendered=-1;canvas.width=1;wipe.hidden=true;meta.textContent='';
     undos.length=redos.length=0;lastEdit=null;
     splitExport.input.checked=!!pendingProject?.split;
@@ -463,6 +504,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
       say('Resume or discard the previous export first, or turn off checkpoints.');return;
     }
     leave();stop();busy='export';id++;wanted=false;refresh();say('Preparing export…');
+    processor.update({reset:true,phase:'start',busy:true,codec:line.codec});
     worker.postMessage({type:'export',position:n,line,split:splitExport.input.checked,recover:recovery.input.checked});
   }
   async function getJob(){
@@ -473,7 +515,9 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   function receive(data){
     if(disposed)return;
     switch(data.type){
-      case 'status':say(data.message,data.done,data.total,data.backend);break;
+      case 'status':
+        if(data.phase)processor.update(data);
+        say(data.message,data.done,data.total,data.backend&&data.deviceStatus?.software?'CPU · Software WebGPU':data.backend);break;
       case 'index':
         clip=data.clip;busy='';
         if(n>=clip.pts.length||line.keys.at(-1)?.[0]>=clip.pts.length){
@@ -481,6 +525,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
         }
         pendingProject=null;resetLabel(open,'Open clip');resetLabel(pick,'Choose video');
         fps.replaceChildren(...rateOptions(clip,line.output_fps).map(([value,label])=>new Option(label,value)));
+        updateEncoders();
         title.textContent=clip.name;meta.textContent=clip.width+' × '+clip.height+' · '+clip.fps.toFixed(2)+' fps · '+
           curves[clip.curve]+' · '+(clip.audio?clip.audio.toUpperCase():'Silent');
         sourceDetails.textContent=clip.name+' · '+meta.textContent;
@@ -495,6 +540,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
         if(busy)return;
         if(wanted){request();return;}
         if(data.id===id){
+          processor.update({phase:data.backend==='Original'?'original':'film',deviceStatus:data.deviceStatus});
           draw(data);
           say(mode==='split'&&!splitExport.input.checked?'Split preview. To save it, choose Output → Export split video.':
             line.keys.length?'Keyframes on. Edits add a key at the current frame.':'Editing the entire clip.');
@@ -503,13 +549,17 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
         break;
       case 'paused':
         busy='';
+        processor.update({...data,phase:'paused',busy:false});
         say(recovery.input.checked?'Paused. '+data.completed+' frames saved on this device.':'Export canceled.');
         getJob();break;
       case 'finished':
         busy='';saveMedia(data.file,stem()+(line.codec===2?'.mov':'.mp4'));
+        processor.update({...data,phase:'finished',busy:false});
         say('Developed '+data.frames+' frames at '+clip.width+' × '+clip.height+' · '+(+(line.output_fps||clip.fps).toFixed(3))+' fps.');getJob();break;
       case 'error':
         if(data.task==='inspect'){if(data.id===inspectId){leave();say(data.message);}return;}
+        if(data.task==='export')processor.update({phase:'error',busy:false});
+        if(data.task==='index')processor.update({reset:true});
         busy='';pending=wanted=false;stop();
         if(data.task==='index'){clip=null;pendingProject=null;resuming=false;resetLabel(open,'Open clip');resetLabel(pick,'Choose video');}
         say(data.message);getJob();break;

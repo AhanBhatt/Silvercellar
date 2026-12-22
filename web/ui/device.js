@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Report the actual film workers, never infer acceleration from WebGL or navigator.gpu.
 import {matchingRenderer} from './adapter-name.js';
+import {accelerated} from '../engine/device.js';
 
 const reports=new WeakMap();
 const title=name=>name.replace(/^./,c=>c.toUpperCase());
-function rendererDetails({id,renderer},paired){
-  const stats=document.createElement('span'),s=renderer.status;
+export function rendererDetails(s,label,includeWebGL=false){
+  const stats=document.createElement('span');
   stats.className='gpuRenderer';
   const row=(label,value)=>{
     const key=document.createElement('span'),detail=document.createElement('span');
     key.textContent=label;detail.textContent=value;
     stats.append(key,detail);
   };
-  row(paired?'Pane '+'AB'[id]:'Renderer',!s?'Finding a graphics adapter…':
+  row(label,!s?'Finding a graphics adapter…':
     s.backend==='WebAssembly'?'CPU · WebAssembly':s.software?'WebGPU · Software adapter':s.backend);
   if(s?.backend==='WebGPU'){
     const {vendor='',architecture='',description=''}=s.adapter||{};
@@ -21,7 +22,7 @@ function rendererDetails({id,renderer},paired){
     else if(!s.software)row('WebGPU model','Not reported by browser');
     if(vendor)row('Vendor',/^(amd|nvidia|arm)$/i.test(vendor)?vendor.toUpperCase():title(vendor));
     if(architecture)row('Architecture',title(architecture).replace(/^rdna-/i,'RDNA '));
-    if(!s.software&&vendor&&!description.trim()){
+    if(includeWebGL&&!s.software&&vendor&&!description.trim()){
       // A new worker status (including Retry) gets a fresh, optional report.
       if(!reports.has(s))reports.set(s,matchingRenderer(vendor));
       if(reports.get(s)){
@@ -43,7 +44,8 @@ export function devicePanel(work){
   function details(panes=renderers()){
     if(panel.hidden||!box.getClientRects().length)return;
     const stats=by('gpuStats');
-    if(panes.length)stats.replaceChildren(...panes.map(v=>rendererDetails(v,panes.length>1)));
+    if(panes.length)stats.replaceChildren(...panes.map(v=>rendererDetails(v.renderer.status,
+      panes.length>1?'Pane '+'AB'[v.id]:'Photo renderer',true)));
     else stats.textContent='Open a photo to check the processor.';
   }
   const open=show=>{
@@ -79,7 +81,6 @@ export function devicePanel(work){
     if(previous===key)return;
     previous=key;
     const checking=!panes.length||all.some(s=>!s);
-    const accelerated=s=>s?.backend==='WebGPU'&&!s.software;
     const ok=!checking&&all.every(accelerated);
     const partial=!ok&&all.some(accelerated);
     const label=!work.frame?'No photo':checking?'Checking GPU':ok?'GPU connected':partial?'Mixed GPU / CPU':'GPU not connected';

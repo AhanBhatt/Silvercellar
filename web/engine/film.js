@@ -25,7 +25,7 @@ struct Params {
     size: vec4u,       // site count x,y and stage buffer dimensions
     flags: vec4f,      // lens diffusion gain, calibration flag, blur axis, Aura blue light
     calibration: array<vec4f,10>,
-    camera: vec4f,     // linear RGB32F source, reserved
+    camera: vec4f,     // linear RGB32F source, video transfer (-1 for normal readback)
 }
 @group(0) @binding(0) var<uniform> g: Params;
 @group(0) @binding(1) var<storage,read> table: array<f32>;
@@ -402,6 +402,26 @@ fn applyCalibration(rgb:vec3f) -> vec3f {
         +y*y*(g.calibration[8].rgb+y*g.calibration[9].rgb);
     return rgb+clamp(delta,vec3f(-.4),vec3f(.4));
 }
+// Motion RGB48 output. Mirror motion/color.js after the scanner, while the
+// full-precision scene-linear samples are still on the GPU.
+fn videoCode(rgb:vec3f,curve:f32) -> vec3f {
+    if (curve==0.) {
+        // The nearest f32 to .018 lies just below the double-precision knee.
+        return select(1.099*pow(max(rgb,vec3f(0.)),vec3f(.45))-.099,4.5*rgb,rgb<=vec3f(.018));
+    }
+    let wide=max(vec3f(0.),vec3f(
+        dot(rgb,vec3f(.6274039,.32928304,.04331307)),
+        dot(rgb,vec3f(.06909729,.9195404,.01136232)),
+        dot(rgb,vec3f(.01639144,.08801331,.89559525))));
+    if (curve==3.) {
+        let p=pow(wide*(203./10000.),vec3f(2610./16384.));
+        // In PQ, c2-c3 = 1-c1. Factor out 1 so rounding two nearly
+        // equal large terms doesn't get amplified by the final exponent.
+        return pow(1.-(21./128.)*(1.-p)/(1.+(2392./128.)*p),vec3f(2523./32.));
+    }
+    let y=wide*3.17955;
+    return select(.17883277*log(max(y,vec3f(1.))-.28466892)+.55991073,.5*sqrt(y),y<=vec3f(1.));
+}
 @compute @workgroup_size(8,8)
 fn finish(@builtin(global_invocation_id) id:vec3u) {
     if (any(id.xy>=vec2u(g.outputBox.xy))) {return;}
@@ -417,7 +437,17 @@ fn finish(@builtin(global_invocation_id) id:vec3u) {
         if (g.flags.y>0.) {a=applyCalibration(a);}
         if (g.hdr.w!=0.) {a*=exp2(g.hdr.w*smoothstep(.18,1.,dot(a,LUMA)));}
     }
-    if (g.printer.w>0.) {
+    if (g.camera.y>=0.) {
+        // Storage words are 32 bits wide. Use the fourth 16-bit channel
+        // to flag invalid linear samples before packing can hide them.
+        if (any((bitcast<vec3u>(a)&vec3u(0x7f800000u))==vec3u(0x7f800000u))) {
+            result[i*2+1]=0xffff0000u;
+            return;
+        }
+        let code=videoCode(a,g.camera.y);
+        result[i*2]=pack2x16unorm(code.rg);
+        result[i*2+1]=pack2x16unorm(vec2f(code.b,0.));
+    } else if (g.printer.w>0.) {
         result[i*3]=bitcast<u32>(a.r);
         result[i*3+1]=bitcast<u32>(a.g);
         result[i*3+2]=bitcast<u32>(a.b);

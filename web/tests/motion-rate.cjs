@@ -77,6 +77,10 @@ with av.open('source.mp4','w') as out:
   const old=record(clip,line,0);
   assert(!Object.hasOwn(old.timeline,'output_fps'));
   const restored=parseProject(old,library);
+  const preferred=record(clip,{...line,codec:5},0);
+  assert.equal(preferred.timeline.codec,0);
+  assert.equal(parseProject(preferred,library).codec,5);
+  assert.throws(()=>parseProject(record(clip,{...line,codec:5,output_curve:3},0),library));
   assert.equal(restored.output_fps,0);
   assert.equal(JSON.stringify(savedLine(line)),JSON.stringify(savedLine(restored)));
   const invalid=record(clip,fresh({...line.base,format:'6x6'}),0);
@@ -88,6 +92,11 @@ with av.open('source.mp4','w') as out:
     const saved=parseProject(project,library);
     assert.equal(saved.output_fps,fps);
     const result=await task('export',{line:saved,split:true});
+    assert.equal(result.deviceStatus.backend,'WebAssembly');
+    assert.equal(result.stats.gpu,0);
+    assert.equal(result.stats.restored,0);
+    assert.equal(result.stats.cpu+result.stats.held,result.frames);
+    if(fps===18)assert.ok(result.stats.held>0);
     assert.equal(result.frames,fps?Math.round(fps*2.002):58);
     fs.writeFileSync(path.join(dir,'out.mov'),Buffer.from(await result.file.arrayBuffer()));
     py(`

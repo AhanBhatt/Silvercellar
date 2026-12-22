@@ -115,7 +115,11 @@ Use **Split** to see the original on the left and developed film on the right. E
 
 Playback is silent. Pause and choose **Zoom** or **Strata** to inspect the full-resolution developed frame. The inspector uses the frame’s grade, metering and grain seed. **Back** closes the inspector, and **Play** continues playback.
 
-Export to H.264, 10-bit HEVC or ProRes 422 HQ. The app downloads the FFmpeg runtime on first use (about 32 MB). Film computation can use WebGPU. Encoding runs locally in software, including Kvazaar for HEVC. Windows additionally offers NVENC. The [video test](../web/tests/motion.cjs) checks variable frame timing, sound, color tags and resuming an export on generated footage.
+Motion downloads the FFmpeg runtime on first use (about 32 MB). Decoding, audio and file assembly run locally on the CPU. Film development has its own WebGPU worker. It retries with smaller tiles after a GPU failure and can finish on the CPU. For a standard developed frame, the GPU also applies the Rec. 709, PQ or HLG output transfer before readback. Split exports combine both halves in linear light before applying the transfer on the CPU.
+
+On desktop, open the processor indicator inside **Motion** to see the current stage. The GPU and CPU counts track completed film renders in this run. Repeated frames within a batch and frames restored from checkpoints have separate counts. The photo editor reports its own workers.
+
+Standard H.264, 10-bit HEVC and ProRes 422 HQ use software encoding and support checkpoints. For Rec. 709 MP4, supported browsers also offer **H.264 · Prefer hardware**. This requests [hardware acceleration through WebCodecs](https://www.w3.org/TR/webcodecs/#hardware-acceleration). The browser chooses the encoder. This mode disables checkpoints so a resumed job cannot mix incompatible encoder settings. The Windows app also offers NVENC. The [video test](../web/tests/motion.cjs) checks timing, sound, color tags, recovery and CPU fallback. The [browser encoding test](../web/tests/motion-avc.cjs) checks the resulting H.264 stream on generated footage.
 
 For phones, Motion processes smaller batches at the source resolution. A seekable stream feeds RGB frames directly to the encoder. Motion periodically replaces the FFmpeg WebAssembly instance while retaining the compiled module. The [WebKit regression test](../web/tests/motion-memory.cjs) exercises a 426-frame MOV and checks the decoded result. For long jobs, turn on **Keep export checkpoints on this device** before exporting and keep the tab open.
 

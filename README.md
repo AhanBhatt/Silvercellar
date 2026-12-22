@@ -47,6 +47,8 @@ Tap **Motion** on [your phone](docs/gallery/tutorials/motion-phone.jpg) or press
 
 Export with source audio, pause a long job and resume from a saved checkpoint. Choose H.264 for a shareable MP4, 10-bit HEVC for HDR or ProRes 422 HQ for editing.
 
+On desktop, [see how many frames the GPU developed](docs/TUTORIALS.md#check-gpu-use-during-a-video-export). For Rec. 709 video, supported browsers also offer **H.264 · Prefer hardware** for accelerated encoding without checkpoints.
+
 **[See the timeline and try the three-shot tutorial](docs/TUTORIALS.md#develop-a-video-in-motion)** · [Practice clip](docs/gallery/tutorials/motion-source.mp4) · [Finished project](docs/gallery/tutorials/motion-grade.scmotion) · [Result with sound](docs/gallery/tutorials/motion-result.mp4)
 
 | Zoom into a paused frame | Develop the northern lights |

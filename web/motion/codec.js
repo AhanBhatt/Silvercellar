@@ -2,6 +2,7 @@
 // Single-thread FFmpeg runs entirely in the Motion worker. Mount a read-only
 // Blob for each input, rather than copying an entire movie into the WASM heap.
 import {linearize} from './color.js';
+import {encodeAVC} from './avc.js';
 import {indexShot,shotLevels} from './timeline.js';
 import {displayRGB,meter} from '../engine/profile.js';
 
@@ -37,7 +38,7 @@ function job(task){
     if(commands>=64)core=null;
     for(let attempt=0;;attempt++){
       await init();
-      try{return task(...args);}
+      try{return await task(...args);}
       catch(e){
         if(!(e instanceof WebAssembly.RuntimeError))throw e;
         core=null;
@@ -103,15 +104,27 @@ function main10(clip,line,times,tail,path){
       '-i','/frames/developed','-vf','scale=in_range=full:out_range=tv:out_color_matrix='+space+
       ',format=yuv420p10le','-vsync','0','-f','rawvideo',out]));
     if(packets.length!==times.length)throw Error('Incomplete HEVC segment.');
-    core.FS.writeFile('/frame.hevc',new Uint8Array(packets.reduce((a,p)=>a+p.length,0)));
-    const info=core.FS.lookupPath('/frame.hevc').node;
+    muxPackets(packets,times,frameDurations(times,tail),path,true);
+  }finally{hevc.finish();}
+}
+
+function frameDurations(times,tail){
+  return times.map((t,i)=>i===times.length-1?Math.round(tail*1e6):times[i+1]-t);
+}
+// Both elementary streams carry one packet per frame, in presentation
+// order. Restore microsecond timestamps before joining the audio track.
+function muxPackets(packets,times,durations,path,main10){
+  const type=main10?'hevc':'h264',input='/frame.'+type;
+  const labels=main10?'':'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0,';
+  try{
+    core.FS.writeFile(input,new Uint8Array(packets.reduce((a,p)=>a+p.length,0)));
+    const info=core.FS.lookupPath(input).node;
     let offset=0;
     for(const packet of packets){info.contents.set(packet,offset);offset+=packet.length;}
     const expr=values=>values.map((v,i)=>v+'*eq(N\\,'+i+')').join('+');
-    const durations=times.map((t,i)=>i===times.length-1?Math.round(tail*1e6):times[i+1]-t);
-    run(['-f','hevc','-i','/frame.hevc','-c:v','copy','-tag:v','hvc1','-video_track_timescale','1000000',
-      '-bsf:v','setts=time_base=1/1000000:ts='+expr(times)+':duration='+expr(durations),path]);
-  }finally{remove('/frame.hevc');hevc.finish();}
+    run(['-f',type,'-i',input,'-c:v','copy','-tag:v',main10?'hvc1':'avc1','-video_track_timescale','1000000',
+      '-bsf:v',labels+'setts=time_base=1/1000000:ts='+expr(times)+':duration='+expr(durations),path]);
+  }finally{remove(input);}
 }
 
 // Collect whole frames directly from FFmpeg's byte writes.
@@ -267,7 +280,7 @@ function rawFrames(frames){
 
 // A fixed-rate RGB stream is only a transport into the encoder. Restore
 // presentation time individually before encoding, including VFR material.
-export const segment=job(function(clip,line,start,frames){
+export const segment=job(async function(clip,line,start,frames){
   const {width,height,pts,end,timeBase}=clip;
   const hdr=line.output_curve!==0,pro=line.codec===2,space=hdr?'bt2020':'bt709';
   const format=pro?'yuv422p10le':'yuv420p';
@@ -277,7 +290,16 @@ export const segment=job(function(clip,line,start,frames){
   const path='/segment.mov';
   const release=rawFrames(frames);
   try{
-    if(line.codec===1)main10(clip,line,times,tail,path);
+    if(line.codec===5){
+      if(hdr)throw Error('Browser H.264 requires Rec. 709.');
+      const durations=frameDurations(times,tail);
+      const packets=await encodeAVC(clip,start,times,durations,submit=>
+        capture(width*height*3/2,(plane,i)=>submit(new Uint8Array(plane.buffer),i),
+          out=>run(['-f','rawvideo','-pixel_format','rgb48le','-video_size',width+'x'+height,
+            '-i','/frames/developed','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
+            '-vsync','0','-f','rawvideo',out])));
+      muxPackets(packets,times,durations,path,false);
+    }else if(line.codec===1)main10(clip,line,times,tail,path);
     else run(['-f','rawvideo','-pixel_format','rgb48le','-video_size',width+'x'+height,
       '-framerate','1000000/'+Math.max(1,Math.round(tail*1e6)),'-i','/frames/developed',
       '-vf','scale=in_range=full:out_range=tv:out_color_matrix='+space+',format='+format+',settb=AVTB,setpts='+setpts,
@@ -287,6 +309,9 @@ export const segment=job(function(clip,line,start,frames){
         '-bsf:v','prores_metadata=color_primaries='+(hdr?9:1)+':color_trc='+(hdr?line.output_curve===3?16:18:1)+':colorspace='+(hdr?9:1)]:
         ['-c:v','libx264','-crf','16','-preset','veryfast','-bf','0','-tune','zerolatency']),path]);
     return new Blob([read(path)],{type:'video/quicktime'});
+  }catch(error){
+    if(line.codec!==5||error instanceof WebAssembly.RuntimeError)throw error;
+    throw Error('Browser H.264 failed. Choose standard H.264 and retry. '+error.message);
   }finally{remove(path);release();}
 });
 export function micros({pts,end,timeBase},i){return Math.round(1e6*((pts[i]??end)-pts[0])*timeBase);}
