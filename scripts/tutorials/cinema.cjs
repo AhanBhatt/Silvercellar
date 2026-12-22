@@ -20,8 +20,7 @@ const ffmpeg=(...args)=>run(process.env.FFMPEG||'ffmpeg',['-v','error','-y',...a
 async function capture(p){
   await p.goto(site+'?nosw');
   await p.waitForSelector('#export:enabled');
-  await p.click('#more');
-  await p.getByText('Motion · Develop video').click();
+  await p.click('#motion');
   const ui=p.locator('.motion');
   await ui.locator('input[type=file]').setInputFiles(path.join(dir,'aurora.mp4'));
   await ui.getByText('Editing the entire clip.').waitFor();

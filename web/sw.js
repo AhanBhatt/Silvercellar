@@ -8,7 +8,7 @@ const films='silvercellar-tables-v1';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version);
   // Publish a complete shell. Let active tabs finish with their original engine.
-  await cache.addAll(shell.filter(key=>!key.startsWith('motion/ffmpeg-core.')).map(key=>new Request(new URL(key,scope),{cache:'reload'})));
+  await cache.addAll(shell.filter(key=>!key.startsWith('motion/ffmpeg-core.')&&!key.endsWith('.mp4')).map(key=>new Request(new URL(key,scope),{cache:'reload'})));
   const meta=await (await cache.match(new URL('profiles/catalog.json',scope))).json();
   const tables=await caches.open(films);
   // Keep both samples and the import default available on the first offline visit.

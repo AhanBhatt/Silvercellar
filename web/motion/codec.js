@@ -3,9 +3,9 @@
 // Blob for each input, rather than copying an entire movie into the WASM heap.
 import {linearize} from './color.js';
 import {indexShot,shotLevels} from './timeline.js';
-import {meter} from '../engine/profile.js';
+import {displayRGB,meter} from '../engine/profile.js';
 
-let core,listen,hevc;
+let core,compiled,commands=0,listen,hevc,source;
 const video='/source/clip';
 const allow=['-protocol_whitelist','file','-format_whitelist','mov,matroska,avi,mpegts,mxf'];
 const colorName=x=>x===3?'smpte2084':x===4?'arib-std-b67':'bt709';
@@ -16,14 +16,38 @@ const unmount=path=>core.FS.unmount(path);
 
 export async function init(){
   if(core)return;
-  const [{default:create},response]=await Promise.all([
-    import('./ffmpeg-core.js'),fetch(new URL('./ffmpeg-core.wasm',import.meta.url))]);
-  if(!response.ok)throw Error('Open Motion online once to install the video processor.');
-  core=await create({wasmBinary:await response.arrayBuffer()});
+  const {default:create}=await import('./ffmpeg-core.js');
+  if(!compiled){
+    const response=await fetch(new URL('./ffmpeg-core.wasm',import.meta.url));
+    if(!response.ok)throw Error('Open Motion online once to install the video processor.');
+    compiled=await WebAssembly.compile(await response.arrayBuffer());
+  }
+  core=await create({instantiateWasm:(imports,receive)=>receive(new WebAssembly.Instance(compiled,imports),compiled)});
+  commands=0;
   core.setLogger(({message})=>listen?.(message));
   for(const path of ['/source','/frames'])core.FS.mkdir(path);
+  if(source)openFile(source);
+}
+// FFmpeg 0.12.10's reset() only clears the exit code and timeout. In WebKit
+// repeated seeks and encodes can trap after about 100 commands. Renew the
+// instance between jobs, retaining the compiled module and source File.
+// Retry an early WASM trap once from the same frame, without regrading it.
+function job(task){
+  return async(...args)=>{
+    if(commands>=64)core=null;
+    for(let attempt=0;;attempt++){
+      await init();
+      try{return task(...args);}
+      catch(e){
+        if(!(e instanceof WebAssembly.RuntimeError))throw e;
+        core=null;
+        if(attempt)throw Error('The video processor ran out of memory. Close extra tabs and retry the export.');
+      }
+    }
+  };
 }
 function run(args,{probe=false,inspect}={}){
+  commands++;
   const errors=[];
   listen=msg=>{
     if(inspect)inspect(msg);
@@ -90,23 +114,23 @@ function main10(clip,line,times,tail,path){
   }finally{remove('/frame.hevc');hevc.finish();}
 }
 
-// Collect whole frames directly from FFmpeg's byte writes. The video index
-// keeps just two 96px thumbnails, one scalar reading and one PTS per frame.
+// Collect whole frames directly from FFmpeg's byte writes.
 function capture(size,consume,task){
   const path='/raw.rgb',fs=core.FS;
   remove(path);
   fs.writeFile(path,new Uint8Array());
   const node=fs.lookupPath(path).node;
-  let bytes=new Uint8Array(size),used=0,count=0;
+  let bytes,used=0,count=0;
   node.stream_ops={...node.stream_ops,write(stream,buffer,offset,length){
     let end=offset+length;
     while(offset<end){
+      bytes??=new Uint8Array(size);
       const n=Math.min(end-offset,size-used);
       bytes.set(buffer.subarray(offset,offset+n),used);
       used+=n;offset+=n;
       if(used===size){
         consume(new Uint16Array(bytes.buffer),count++);
-        used=0;bytes=new Uint8Array(size);
+        used=0;bytes=null;
       }
     }
     return length;
@@ -125,10 +149,11 @@ function rgb(clip,w,h){
   return 'scale='+w+':'+h+':in_color_matrix='+clip.matrix+':out_range=full,format=rgb48le';
 }
 export function openFile(blob){
+  source=blob;
   if(core.FS.isMountpoint(core.FS.lookupPath('/source',{follow_mount:false}).node))unmount('/source');
   mount('/source',[{name:'clip',data:blob}]);
 }
-export function analyze(name,input,progress){
+export const analyze=job(function(name,input,progress){
   const path='/info.json';
   let metadata;
   try{
@@ -154,9 +179,23 @@ export function analyze(name,input,progress){
     start:+metadata.format.start_time||0,audioStart:+audio?.start_time||0};
   const [w,h]=fit(clip,96);
   const scan={meters:[],cuts:[0]},estimate=+stream.nb_frames||Math.round(fps*+stream.duration)||0;
+  // The metadata frame count can be missing or wrong. Sample the existing
+  // 96px index pass, halving the sample density as the clip grows. This
+  // bounds storage even for long recordings and avoids new decoder seeks.
+  let samples=[],stride=1,last;
+  const slots=14;
+  const sample=(n,linear)=>({n,width:w,height:h,data:displayRGB(linear)});
   const count=capture(w*h*6,(code,i)=>{
     const linear=linearize(code,curve);
     indexShot(scan,linear,meter({linear,width:w,height:h}));
+    last=linear;
+    if(i%stride===0){
+      samples.push(sample(i,linear));
+      if(samples.length>2*slots){
+        stride*=2;
+        samples=samples.filter(t=>t.n%stride===0);
+      }
+    }
     if(i%8===0)progress(i+1,estimate);
   },out=>run(['-nostats','-copyts',...allow,'-i',video,'-map','0:v:0','-an','-vf','showinfo,'+rgb(clip,w,h),
     '-vsync','0','-f','rawvideo',out],{inspect:msg=>{
@@ -169,12 +208,16 @@ export function analyze(name,input,progress){
     if(stamp<=clip.pts.at(-1))throw Error('Video frames must have increasing timestamps.');
     clip.pts.push(stamp);
   }}));
+  if(!count)throw Error('The video has no decodable frames.');
   if(count!==clip.pts.length)throw Error('A frame is missing a presentation timestamp.');
+  if(samples.at(-1).n!==count-1)samples.push(sample(count-1,last));
+  const thumbs=samples.length<=slots?samples:
+    Array.from({length:slots},(_,i)=>samples[Math.round(i*(samples.length-1)/(slots-1))]);
   const span=clip.pts.at(-1)-clip.pts[0],tail=+stream.duration_ts-span;
   clip.end=clip.pts.at(-1)+(tail>0?tail:count>1?clip.pts.at(-1)-clip.pts.at(-2):Math.round(1/timeBase/fps));
-  return {...clip,cuts:scan.cuts,levels:shotLevels(scan),first:scan.meters[0]};
-}
-export function decodeFrames(clip,start,count,max){
+  return {...clip,thumbs,cuts:scan.cuts,levels:shotLevels(scan),first:scan.meters[0]};
+});
+export const decodeFrames=job(function(clip,start,count,max){
   const [width,height]=fit(clip,max),bytes=width*height*6;
   const target=clip.pts[start],seconds=target*clip.timeBase-clip.start;
   const seek=seconds>.05?['-ss',(seconds-.05).toFixed(6)]:[];
@@ -189,11 +232,35 @@ export function decodeFrames(clip,start,count,max){
   if(frames.length!==count||frames.some((_,i)=>stamps[i]!==clip.pts[start+i]))
     throw Error('The decoded frame times no longer match the index. Reopen the source video.');
   return {width,height,frames};
+});
+
+// The decoded RGB48 frames already reside in this worker. Expose a seekable
+// raw stream directly from their buffers. WORKERFS + a new Blob(frames)
+// would copy each batch to the browser storage process, then allocate slices
+// and FileReaderSync buffers for every read back into FFmpeg on iOS.
+function rawFrames(frames){
+  const fs=core.FS,path='/frames/developed';
+  const sources=frames.map(f=>new Uint8Array(f.buffer,f.byteOffset,f.byteLength));
+  const size=sources[0].byteLength,bytes=sources.length*size;
+  fs.writeFile(path,new Uint8Array());
+  const node=fs.lookupPath(path).node;
+  node.usedBytes=bytes;
+  node.stream_ops={...node.stream_ops,read(stream,buffer,offset,length,position){
+    let done=0;
+    while(done<length&&position<bytes){
+      const source=sources[Math.floor(position/size)],start=position%size;
+      const n=Math.min(length-done,size-start);
+      buffer.set(source.subarray(start,start+n),offset+done);
+      position+=n;done+=n;
+    }
+    return done;
+  }};
+  return ()=>{sources.length=0;remove(path);};
 }
 
 // A fixed-rate RGB stream is only a transport into the encoder. Restore
 // presentation time individually before encoding, including VFR material.
-export function segment(clip,line,start,frames){
+export const segment=job(function(clip,line,start,frames){
   const {width,height,pts,end,timeBase}=clip;
   const hdr=line.output_curve!==0,pro=line.codec===2,space=hdr?'bt2020':'bt709';
   const format=pro?'yuv422p10le':'yuv420p';
@@ -201,7 +268,7 @@ export function segment(clip,line,start,frames){
   const setpts=times.map((t,i)=>t+'*eq(N\\,'+i+')').join('+');
   const last=start+frames.length-1,tail=((pts[last+1]??end)-pts[last])*timeBase;
   const path='/segment.mov';
-  mount('/frames',[{name:'developed',data:new Blob(frames)}]);
+  const release=rawFrames(frames);
   try{
     if(line.codec===1)main10(clip,line,times,tail,path);
     else run(['-f','rawvideo','-pixel_format','rgb48le','-video_size',width+'x'+height,
@@ -213,8 +280,8 @@ export function segment(clip,line,start,frames){
         '-bsf:v','prores_metadata=color_primaries='+(hdr?9:1)+':color_trc='+(hdr?line.output_curve===3?16:18:1)+':colorspace='+(hdr?9:1)]:
         ['-c:v','libx264','-crf','16','-preset','veryfast','-bf','0','-tune','zerolatency']),path]);
     return new Blob([read(path)],{type:'video/quicktime'});
-  }finally{remove(path);unmount('/frames');}
-}
+  }finally{remove(path);release();}
+});
 export function micros({pts,end,timeBase},i){return Math.round(1e6*((pts[i]??end)-pts[0])*timeBase);}
 // Container writers backpatch atom lengths after writing media. Keep a
 // seekable sequence of Blob blocks so a long movie never requires a single
@@ -249,7 +316,7 @@ function outputFile(path,type,write){
     return new Blob(chunks,{type});
   }finally{remove(path);}
 }
-export function assemble(clip,line,segments){
+export const assemble=job(function(clip,line,segments){
   const pro=line.codec===2,audio=line.audio&&clip.audio;
   const direct=['aac','mp3','alac','ac3'].includes(audio)||pro&&audio&&audio.startsWith('pcm_');
   const name=pro?'/print.mov':'/print.mp4',list='/parts.txt';
@@ -267,4 +334,4 @@ export function assemble(clip,line,segments){
       '-colorspace',line.output_curve?'bt2020nc':'bt709','-map_metadata','-1','-map_chapters','-1',
       '-video_track_timescale','1000000','-movflags','+write_colr',name]));
   }finally{remove(list);unmount('/frames');}
-}
+});

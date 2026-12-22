@@ -29,19 +29,30 @@ Both projects were huge inspirations. Thank you to Andrea Volpato and the spektr
 
 ## Develop video in your browser
 
-**What would the aurora look like on Velvia 50?** Silvercellar developed all 90 frames of this time lapse from the International Space Station. Watch the city lights cross the bottom of the frame as the green curtain of light turns red.
+**Watch the monarch’s wings cross the line.** Motion splits each frame down the middle, keeps the original on the left and develops the right half on Silver 400. Both halves stay in sync in [one exported MP4](docs/gallery/tutorials/motion-split.mp4).
 
 <p align="center">
-  <a href="docs/gallery/tutorials/motion-cinema.mp4"><img src="docs/gallery/tutorials/motion-cinema.gif" width="650" alt="An orbital view of green and crimson aurora over North America, developed in Motion on Velvia 50"></a>
+  <a href="docs/gallery/tutorials/motion-split.mp4"><img src="docs/gallery/tutorials/motion-split.gif" width="650" alt="A monarch opens its wings across a fixed divider. Its left wing appears in the original color and its right wing in Silver 400 black and white."></a>
 </p>
 
-[Try the aurora grade](docs/TUTORIALS.md#try-the-aurora-grade-from-the-readme) · [Watch the Velvia export](docs/gallery/tutorials/motion-cinema.mp4) · [Original NASA footage](https://svs.gsfc.nasa.gov/31375). Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center.
+Tap **Motion** on [your phone](docs/gallery/tutorials/motion-phone.jpg) or press **V** on a computer. Open [the monarch clip](docs/gallery/tutorials/motion-split-source.mp4) or choose your own video. Pick a film and tap **[Split](docs/gallery/tutorials/motion-split-ui.jpg)** to see the difference as it plays. To save that view, turn on **Output → Export split video** and choose **Export split**.
 
-Open **… → Motion · Develop video**. Jump between detected cuts, ramp exposure with keyframes or change films on the cut. The meter can hold steady within each shot while a new pattern of grain forms on every frame.
+**Change films on the cut.** In the **Three exposures** sample, use keyframes to brighten the harbor, switch to Gold 200 for the flowers and finish in black and white. The meter can hold steady within each shot while a new pattern of grain forms on every frame.
+
+<p align="center">
+  <a href="docs/TUTORIALS.md#develop-a-video-in-motion"><img src="docs/gallery/tutorials/motion-demo.gif" width="820" alt="The Motion playhead moves across three shots, changing film and exposure at the marked keyframes."></a>
+</p>
 
 Export with source audio, pause a long job and resume from a saved checkpoint. Choose H.264 for a shareable MP4, 10-bit HEVC for HDR or ProRes 422 HQ for editing.
 
 **[See the timeline and try the three-shot tutorial](docs/TUTORIALS.md#develop-a-video-in-motion)** · [Practice clip](docs/gallery/tutorials/motion-source.mp4) · [Finished project](docs/gallery/tutorials/motion-grade.scmotion) · [Result with sound](docs/gallery/tutorials/motion-result.mp4)
+
+| Zoom into a paused frame | Develop the northern lights |
+| --- | --- |
+| ![Zooming into a monarch’s wing and rotating the simulated grains in Strata](docs/gallery/tutorials/motion-inspect.gif) | [![Green and crimson aurora seen from the International Space Station, developed on Velvia 50](docs/gallery/tutorials/motion-cinema.gif)](docs/gallery/tutorials/motion-cinema.mp4) |
+| Pause on a detail, choose **Zoom**, then tap **Strata** and drag to rotate the grains. Press **Play** to return to the clip. | [Try the Velvia 50 grade](docs/TUTORIALS.md#try-the-aurora-grade-from-the-readme) on all 90 frames of the **Northern lights** sample, or [watch the export](docs/gallery/tutorials/motion-cinema.mp4). |
+
+Monarch footage by [Truem, CC0](https://commons.wikimedia.org/wiki/File:Monarch_butterfly_3.webm). [Aurora footage](https://svs.gsfc.nasa.gov/31375) courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center.
 
 ## No filter, just physics
 
@@ -173,7 +184,7 @@ The same settings in two kinds of light. For a close portrait after dark, use fl
 
 **No account or installation required.** GitHub Pages delivers the app and film data. Your browser [develops the photo on your device](docs/BROWSER.md#what-leaves-your-device) using WebGPU or, when unavailable, WebAssembly. Silvercellar never uploads your photo. You decide where to save or share an export. You can also [download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
 
-The [browser app](docs/BROWSER.md) can develop [high-precision RAW and HDR images](web/raw/README.md), [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) and proof a print through an ICC profile. Open **…** to build a local catalog, queue a roll or [develop video](docs/BROWSER.md#develop-video). Save 16-bit PNG or TIFF, float TIFF or OpenEXR for further editing.
+The [browser app](docs/BROWSER.md) can develop [high-precision RAW and HDR images](web/raw/README.md), [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) and proof a print through an ICC profile. Open **…** to build a local catalog or queue a roll. Choose **Motion** to [develop video](docs/BROWSER.md#develop-video). Save 16-bit PNG or TIFF, float TIFF or OpenEXR for further editing.
 
 On a computer, the [GPU indicator](docs/BROWSER.md#hardware-and-feature-limits) shows which processor is developing the photo. Hover or click for details. Strata has a software renderer when WebGL 2 is unavailable.
 

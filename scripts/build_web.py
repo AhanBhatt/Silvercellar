@@ -46,6 +46,9 @@ def main():
     runpy.run_path(str(WEB/'motion/build.py'))['build'](SITE,compiler())
     copy(DATA/'demos/Hansaplatz.jpg','demos/night.jpg')
     copy(DATA/'demos/Urban Street 02.jpg','demos/day.jpg')
+    for name in ('motion-source', 'motion-cinema-source'):
+        copy(ROOT/'docs/gallery/tutorials'/f'{name}.mp4', f'demos/{name}.mp4')
+        copy(WEB/'demos'/f'{name}.jpg', f'demos/{name}.jpg')
     copy(ROOT/'LICENSE','licences/GPL-3.0.txt')
     copy(WEB/'WASM-NOTICES.txt','licences/WASM-NOTICES.txt')
     for item in ['licenses/SpectralFilmLUT.txt','licenses/SPEKTRAFILM_LICENSE.txt','licenses/U2Net.txt','profiles/CHANGELOG.txt',

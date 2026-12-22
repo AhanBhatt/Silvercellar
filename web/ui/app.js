@@ -12,6 +12,11 @@ let shelf,updateDevice,exchange;
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
 const paths={
+ movie:'M3 9h18v11H3zM3 9 2 5l18-3 1 4-18 3M6 4l3 4m3-5 3 4m-5 5 5 2.5-5 2.5z',
+ spark:'M10 4c0 5-3 8-8 8 5 0 8 3 8 8 0-5 3-8 8-8-5 0-8-3-8-8ZM18 2v6m-3-3h6m-2 11v4m-2-2h4',
+ mask:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 1v18m0-5 9-8m-9 3 7-6m-7 16 9-8',
+ reference:'M14 9V3H3v12h6M9 9h12v12H9zM9 18l4-4 4 4 2-2 2 2',
+ chart:'M3 4v16h18M7 15v-4m4 4V6m4 9V9m4 6V5',
  folder:'M2 18V5h7l2 3h11v10z M2 11h20',camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  strip:'M2 5h20v14H2zM9 5v14M15 5v14M4 8h1m-1 8h1m13-8h1m-1 8h1',
@@ -316,6 +321,7 @@ function sync(){
   shelf?.changed();updateDevice?.();
   syncComparison();
   const source=viewingSource();
+  $('shortcuts').hidden=source||!current;
   $('originalPanel').hidden=!source;
   $('panel').hidden=$('tabs').hidden=$('reset').hidden=$('stockInfo').hidden=source;
   $('negative').disabled=$('strata').disabled=source&&(!work.pair||current.bOriginal);
@@ -494,6 +500,8 @@ function add(blob,name,s=defaults(),thumbURL,masks=[],negativeScan=null,depthMap
   b.append(f.thumb,f.caption);$('frames').append(b);frames.push(f);return f;
 }
 function accept(files){
+  const clip=[...files].find(f=>f.type.startsWith('video/')||/\.(scmotion|mov|mp4|m4v|mkv|avi|webm|mts|m2ts|mxf)$/i.test(f.name));
+  if(clip){openMotion(clip).catch(failed);return;}
   const projects=[...files].filter(f=>/\.silverframe$/i.test(f.name));
   if(projects.length){
     (async()=>{
@@ -846,6 +854,29 @@ async function offline(){
     }finally{b.disabled=false;}
   },'primary');body.append(b,mark);
 }
+async function openMotion(file){
+  const {motion}=await import('./motion.js');
+  motion({show,save,saveMedia,library,settings:current?settings():defaults(),file});
+}
+async function photoTools(){
+  const {tools}=await import('./tools.js');
+  return tools({show,close,frames,current,render,apply,applyRoll,save,savedRecipes:shelf.savedRecipes,
+    saveThree:shelf.saveThree,namedRolls:shelf.namedRolls,saveRoll:shelf.saveRoll,
+    catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev});
+}
+async function proof(){
+  const image=work.views[work.active].info;
+  if(!image)throw Error('Wait for the print to finish developing.');
+  (await import('./proof.js')).diagnostics(show,image);
+}
+async function adjustments(){
+  const frame=current,{masks}=await import('./masks.js');
+  if(frame!==current)return;
+  await masks({show,close,frame,work,notice,save,apply:layers=>{
+    if(frame!==current)return;
+    remember();frame.masks=layers;work.render();sync();
+  }});
+}
 async function menu(){
   const body=show('Darkroom tools');
   const group=name=>{
@@ -856,18 +887,12 @@ async function menu(){
   };
   const options=group(current&&!viewingSource()?'Photo and video':'Video'),organize=group('Library and queue'),files=group('Save and exchange');
   if(current&&!viewingSource()){
-    const {tools}=await import('./tools.js');
+    const tools=await photoTools();
     if(!body.isConnected||!$('sheet').open)return;
     options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)),
       action(work.grid?'Hide thirds grid':'Show thirds grid',()=>{toggleGrid();close();}));
-    options.append(action('RGB parade and soft proof',async()=>{
-      const image=work.views[work.active].info;
-      if(!image)throw Error('Wait for the print to finish developing.');
-      (await import('./proof.js')).diagnostics(show,image);
-    }));
-    for(const t of tools({show,close,frames,current,render,apply,applyRoll,save,savedRecipes:shelf.savedRecipes,
-      saveThree:shelf.saveThree,namedRolls:shelf.namedRolls,saveRoll:shelf.saveRoll,
-      catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev}))
+    options.append(action('RGB parade and soft proof',proof));
+    for(const t of tools)
       ({files,organize}[t.group]??options).append(action(t.name,t.run));
     options.append(action('Invert a negative',async()=>{
       const frame=current,{inversion}=await import('./invert.js');
@@ -883,14 +908,7 @@ async function menu(){
       const {development}=await import('./development.js');
       await development({show,close,render,frame:current,settings:settings(),apply,notice});
     }));
-    options.append(action('Local adjustments',async()=>{
-      const frame=current,{masks}=await import('./masks.js');
-      if(frame!==current||!$('sheet').open)return;
-      await masks({show,close,frame,work,notice,save,apply:layers=>{
-        if(frame!==current)return;
-        remember();frame.masks=layers;work.render();sync();
-      }});
-    }));
+    options.append(action('Local adjustments',adjustments));
     if(settings().calibration?.length) options.append(action('Remove fitted color response',()=>{apply({...settings(),calibration:[]});close();}));
     files.append(action('Save recipe',recipe));
   }
@@ -916,10 +934,7 @@ async function menu(){
   organize.append(...shelf.actions(),action('Offline library',offline));
   if(current)organize.append(action('Remove frame',()=>{close();frameOptions(current);}));
   files.append(action('External editor',()=>exchange.open()));
-  options.append(action('Motion · Develop video',async()=>{
-    const {motion}=await import('./motion.js');
-    motion({show,close,save,library,settings:current?settings():library.defaults});
-  }));
+  options.append(action('Motion · Develop video',()=>openMotion()));
   toggle.type='checkbox';toggle.id='autoLight';toggle.checked=autoLight;
   toggle.onchange=()=>{
     autoLight=toggle.checked;
@@ -932,6 +947,7 @@ async function menu(){
     el('p','B starts with the original. Tap either film name to change it, then A or B to edit and export that side.'),
     el('p','To remove a photo from this roll, right-click its thumbnail or touch and hold it. The file stays on your device.'),
     el('p','M toggles Strata, G toggles the thirds grid, 0 fits the frame and R resets the camera. Hold Space for the original or press N for the negative.'),
+    el('p','Press V for Motion. In Motion, use the arrow keys to step through frames, S for Split, K for a keyframe and M to inspect the film in Strata.'),
     el('p','Use the arrow keys to change photos and 1–6 for the first six films. Ctrl+D makes a copy, Ctrl+Z undoes, Ctrl+Y redoes and Ctrl+J opens the queue. F1 opens this menu.'),
     el('h3','Silvercellar for the web · Preview'),
     el('p','Your files are processed on this device. Save before reloading. If you enable the local catalog, this browser stores copies of photos, edits and queued files. You can also save motion checkpoints. A saved .silverframe includes the original and its metadata. Share a developed image or recipe to keep the original private.'),
@@ -945,11 +961,14 @@ async function menu(){
 }
 function toggleGrid(){work.grid=!work.grid;work.schedule();}
 function controlsInit(){
-  $('file').accept+=',.silverframe,.tif,.tiff,.exr,.hdr,.heic,.heif,.hif,'+rawAccept;
+  $('file').accept+=',video/*,.scmotion,.silverframe,.tif,.tiff,.exr,.hdr,.heic,.heif,.hif,'+rawAccept;
   buildControls();
   for(const b of all('[data-tab]'))b.onclick=()=>mode(b.dataset.tab);
   $('file').onchange=e=>{accept(e.target.files);e.target.value='';};
   const actions={
+    motion:()=>openMotion(),adjust:adjustments,proof,
+    suggest:async()=> (await photoTools()).find(t=>t.id==='suggest').run(),
+    match:async()=> (await photoTools()).find(t=>t.id==='match').run(),
     stopRecording:()=>recorder?.toggle(),open:()=>$('file').click(),add:()=>$('file').click(),stock:librarySheet,
     stockInfo:()=>filmInfo(library.stocks[settings().stock]),
     undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
@@ -972,7 +991,7 @@ function controlsInit(){
     contact:()=>proofs(),test:()=>proofs(true),darkroom:()=>{work.fit();mode('Film');}
   };
   for(const [key,fn] of Object.entries(actions))$(key).onclick=async()=>{
-    if(!current&&!['open','add','more'].includes(key))return;
+    if(!current&&!['open','add','more','motion'].includes(key))return;
     try{await fn();}catch(e){failed(e);}
   };
   $('mode').onchange=e=>work.setMode(e.target.value);
@@ -982,10 +1001,12 @@ function controlsInit(){
   document.addEventListener('drop',e=>{e.preventDefault();frameMenu.close();close();accept(e.dataTransfer.files);});
   document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!document.querySelector('dialog[open]'))accept(e.clipboardData.files);});
   document.addEventListener('keydown',e=>{
-    if(e.defaultPrevented||e.altKey||document.querySelector('dialog[open]')||!current)return;
+    if(e.defaultPrevented||e.altKey||document.querySelector('dialog[open]'))return;
     if(e.target.matches('input,select,textarea,[contenteditable]')&&!e.ctrlKey&&!e.metaKey)return;
     const k=e.key.toLowerCase();
     const cmd=e.ctrlKey||e.metaKey;
+    if(k==='v'&&!cmd){if(!e.repeat)$('motion').click();e.preventDefault();return;}
+    if(!current)return;
     if(cmd&&(k==='z'||k==='y')){$(k==='y'||e.shiftKey?'redo':'undo').click();e.preventDefault();return;}
     if(cmd&&!['e','o'].includes(k))return;
     if(k==='g'){if(!e.repeat)toggleGrid();e.preventDefault();return;}

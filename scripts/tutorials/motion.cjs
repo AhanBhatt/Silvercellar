@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Run against a local build with Node, playwright-core, Edge and FFmpeg with
 // libx264. Set SITE, BROWSER_CHANNEL and FFMPEG to override the defaults.
+// Pass --split, --inspect or --timeline for one lesson. --sources rebuilds
+// the two bundled input clips (requires curl for the CC0 monarch footage).
 const { chromium } = require('playwright-core');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -16,6 +19,8 @@ const raw = file => path.join(work, file);
 const source = asset('source.mp4');
 const result = asset('result.mp4');
 const projectFile = asset('grade.scmotion');
+const monarch = asset('split-source.mp4');
+const comparison = asset('split.mp4');
 assert(['localhost','127.0.0.1','[::1]'].includes(new URL(site).hostname));
 const ffmpeg = (...args) => execFileSync(process.env.FFMPEG || 'ffmpeg',
   ['-v', 'error', '-y', ...args], {stdio:'inherit'});
@@ -39,10 +44,32 @@ function original() {
     '-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709',
     '-c:a','aac','-movflags','+faststart',source);
 }
+
+// CC0, Truem, https://commons.wikimedia.org/wiki/File:Monarch_butterfly_3.webm
+// A single source crop, centered on the wings. Motion handles both development
+// and the fixed center divider during export, before the H.264 encode.
+function butterfly() {
+  const webm=raw('butterfly.webm');
+  if(!fs.existsSync(webm))execFileSync('curl',['-fLsS',
+    'https://upload.wikimedia.org/wikipedia/commons/6/65/Monarch_butterfly_3.webm','-o',webm]);
+  assert.equal(createHash('sha256').update(fs.readFileSync(webm)).digest('hex'),
+    '5b01f6d2f0077a084055e3cda2dcf32e002c5a201bcbad4b8b2fe4cf2e42901e');
+  ffmpeg('-ss','12.55','-i',webm,'-an','-vf',
+    'fps=20,crop=864:486:560:320,scale=out_color_matrix=bt709,format=yuv420p',
+    '-frames:v','90','-c:v','libx264','-crf','15','-g','20','-color_primaries','bt709',
+    '-colorspace','bt709','-color_trc','bt709','-movflags','+faststart',monarch);
+}
+
+function comparisonGif() {
+  ffmpeg('-i',comparison,'-filter_complex',
+    '[0:v]fps=10,scale=512:-2:flags=lanczos,split[a][b];[a]palettegen[p];'+
+    '[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle','-loop','0',asset('split.gif'));
+}
+
 function animations() {
   const palette='split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle';
   ffmpeg('-framerate','6','-i',raw('%02d.png'),'-frames:v','36','-filter_complex',
-    '[0:v]'+palette,'-loop','0',asset('demo.gif'));
+    '[0:v]scale=856:-2:flags=lanczos,'+palette,'-loop','0',asset('demo.gif'));
   ffmpeg('-i',result,'-filter_complex','[0:v]fps=6,scale=512:-2:flags=lanczos,'+palette,'-loop','0',asset('result.gif'));
 }
 
@@ -68,8 +95,7 @@ async function develop(p) {
   const click=name=>frame(()=>button(name).click());
   await p.goto(site+'?nosw');
   await p.waitForSelector('#export:enabled');
-  await p.click('#more');
-  await p.getByText('Motion · Develop video').click();
+  await p.click('#motion');
   await input(source);
   await status('Editing the entire clip.');
   assert.match(await sheet.locator('.motionStage output').textContent(),/Shot 1 \/ 3/);
@@ -107,6 +133,7 @@ async function develop(p) {
   await shot('project');
   await input(source);
   await status('Keyframes on');
+  await button('Output').click();
   await shot('export');
   await p.evaluate(()=>{
     const label=document.querySelector('.motion [role=status]');
@@ -127,6 +154,10 @@ async function develop(p) {
   await movie.saveAs(result);
   await status('Developed 72 frames');
   await slider('Video frame',0);
+  await button('Output').click();
+  await p.waitForFunction(()=>document.querySelector('.motionRail').scrollTop>0);
+  await button('Grade').click();
+  await p.waitForFunction(()=>document.querySelector('.moJump button').getAttribute('aria-pressed')==='true');
   await p.mouse.move(10,10);
 
   // Only the browser clock is stepped. The live Play control drives the
@@ -147,12 +178,108 @@ async function develop(p) {
     if(n%2===0) await p.screenshot({clip,path:raw(String(n/2).padStart(2,'0')+'.png')});
   }
 }
+
+// Open one clip at a fixed frame in each viewport. Wait on the worker's
+// paint notifications so the controls and the canvas are always in sync.
+async function monarchFrame(p,film){
+  await p.goto(site+'?nosw');
+  await p.waitForSelector('#export:enabled');
+  await p.click('#motion');
+  const ui=p.locator('.motion');
+  await ui.locator('input[type=file]').setInputFiles(monarch);
+  await p.waitForFunction(()=>document.querySelector('.motion [role=status]').textContent.includes('Editing the entire clip.'));
+  await p.evaluate(()=>{
+    window.drawn=0;
+    new MutationObserver(()=>window.drawn++).observe(document.querySelector('.motion [role=status]'),{childList:true});
+  });
+  await ui.getByLabel('Film',{exact:true}).selectOption({label:film});
+  await p.waitForFunction(()=>window.drawn===1);
+  await ui.getByLabel('Video frame',{exact:true}).fill('42');
+  await p.waitForFunction(()=>window.drawn===2);
+  assert.match(await ui.locator('.motionStage output').textContent(),/Frame 43 \/ 90/);
+  return name=>ui.getByRole('button',{name,exact:true});
+}
+
+async function split(p,phone){
+  const button=await monarchFrame(p,'Silver 400');
+  await button('Split').click();
+  await p.waitForFunction(()=>window.drawn===3);
+  await p.mouse.move(0,0);
+  await p.screenshot({path:asset(phone?'phone.jpg':'split-ui.jpg'),quality:93});
+  if(phone)return;
+  await button('Output').click();
+  await p.locator('.motion').getByLabel('Export split video',{exact:true}).check();
+  const [movie]=await Promise.all([p.waitForEvent('download',{timeout:120000}),button('Export split').click()]);
+  await movie.saveAs(comparison);
+  comparisonGif();
+}
+
+async function inspect(p){
+  const button=await monarchFrame(p,'Aura 640T');
+  await button('Zoom').click();
+  const scope=p.locator('.motionScope');
+  await scope.getByRole('button',{name:'Fit frame'}).click();
+  await p.waitForTimeout(550);
+  const clip=await scope.boundingBox();
+  const x=clip.x+clip.width/2,y=clip.y+clip.height/2;
+  let n=0;
+  const nextFile=()=>raw('scope-'+String(n++).padStart(2,'0')+'.png');
+  async function frame(repeats=1){
+    const file=nextFile();
+    await p.screenshot({clip,path:file});
+    for(let i=1;i<repeats;i++)fs.copyFileSync(file,nextFile());
+  }
+  await p.mouse.move(x,y);
+  await frame(5);
+  for(let i=0;i<12;i++){
+    await p.mouse.wheel(0,-55);
+    await p.waitForTimeout(135);
+    await frame();
+  }
+  // Sample the live transition on a stepped clock so a slower GPU can take
+  // its time resolving sites without losing the zoom into the emulsion.
+  await p.clock.install();
+  await p.clock.pauseAt(new Date(Date.now()+1000));
+  await scope.getByRole('button',{name:'Strata',exact:true}).evaluate(el=>el.click());
+  for(let i=0;i<13;i++){
+    await p.clock.runFor(40);
+    await frame();
+  }
+  await p.clock.resume();
+  await p.waitForFunction(()=>+document.querySelector('.motionScope .volume').style.opacity>.99);
+  await frame(3);
+  await p.mouse.move(x,y);
+  await p.mouse.down();
+  for(let i=1;i<=18;i++){
+    const t=.5-.5*Math.cos(Math.PI*i/18);
+    await p.mouse.move(x+120*t,y+95*t);
+    await p.waitForTimeout(70);
+    await frame();
+  }
+  await p.mouse.up();
+  await p.waitForTimeout(400);
+  await frame(8);
+  // The browser switches from RGB to RGBA when the 3D canvas appears.
+  // Keep the same palette graph alive across that transition.
+  ffmpeg('-framerate','10','-reinit_filter','0','-i',raw('scope-%02d.png'),'-frames:v',String(n),'-filter_complex',
+    '[0:v]scale=432:-2:flags=lanczos,split[a][b];[a]palettegen[p];'+
+    '[b][p]paletteuse=dither=none:diff_mode=rectangle','-loop','0',asset('inspect.gif'));
+}
+
 (async()=>{
-  original();
+  if(process.argv.includes('--sources')){original();butterfly();return;}
+  const run=name=>process.argv.length===2||process.argv.includes('--'+name);
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
-  const p=await browser.newPage({viewport:{width:1280,height:960}});
-  try { await develop(p); }
-  catch(e){console.error(await p.locator('.motion [role=status]').textContent({timeout:300}).catch(()=>''));throw e;}
-  finally { await browser.close(); }
-  animations();
+  async function capture(action,phone=false){
+    const p=await browser.newPage(phone?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}
+      :{viewport:{width:1280,height:860}});
+    try { await action(p,phone); }
+    catch(e){console.error(await p.locator('.motion [role=status]').textContent({timeout:300}).catch(()=>''));throw e;}
+    finally { await p.close(); }
+  }
+  try{
+    if(run('split')){await capture(split,true);await capture(split);}
+    if(run('inspect'))await capture(inspect);
+    if(run('timeline')){await capture(develop);animations();}
+  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

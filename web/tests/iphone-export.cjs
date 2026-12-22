@@ -91,7 +91,9 @@ const wk=process.argv.includes('--webkit'),cpu=process.argv.includes('--cpu');
       document.querySelector('#close').click();
     });
     await page.tap('#export');
-    assert.ok(await develop.isVisible()&&await preview.isHidden(),'Closing cancels unfinished exports');
+    // The export dialog opens asynchronously after the GPS controls load.
+    await develop.waitFor();
+    assert.ok(await develop.isEnabled()&&await preview.isHidden(),'Closing cancels unfinished exports');
     assert.deepEqual(downloads,['test-aura.png'],'Only an explicit Save to Files should download');
     assert.deepEqual(errors,[]);
     console.log('PASS',browser.browserType().name(),await page.innerText('#device'),'iPhone photo export, retry, gesture expiry, format, original and long-press fallback');

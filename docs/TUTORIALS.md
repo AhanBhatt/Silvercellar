@@ -7,7 +7,7 @@ Start with the sample photograph already on screen, or jump straight to a projec
 | I want to… | Start here |
 | --- | --- |
 | Make a first print | [Open a photo](#develop-your-first-photo) · [Choose a film](#read-a-film-card) · [Compare the original and two films](#compare-the-original-and-two-films) |
-| Develop video | [Practice clip and timeline](#develop-a-video-in-motion) · [Keyframes](#set-the-light-and-animate-a-change) · [Save the grade](#save-and-reopen-the-grade) · [Export and resume](#export-with-sound) |
+| Develop video | [Motion timeline](#develop-a-video-in-motion) · [Split video](#export-one-split-video) · [Zoom and Strata](#inspect-a-paused-frame) · [Keyframes](#set-the-light-and-animate-a-change) · [Save the grade](#save-and-reopen-the-grade) · [Export and resume](#export-with-sound) |
 | Get the exposure right | [Contact sheet and test strip](#compare-stocks-and-bracket-exposure) · [Film and negative](#shape-the-negative) · [Development sweep](#run-a-development-sweep) |
 | Experiment with a camera | [Lenses and depth](#choose-a-lens-and-control-focus) · [Chemistry and handling](#age-the-film-and-change-the-chemistry) · [Double exposure](#make-a-double-exposure) · [Print and HDR](#choose-a-print-path-and-handle-highlights) |
 | Edit part of an image | [AI subject](#light-a-subject-with-ai) · [Sky](#darken-a-sky-before-development) · [Dodge](#dodge-part-of-the-finished-print) · [Brush and burn](#paint-a-shoreline-and-burn-the-foreground) |
@@ -76,15 +76,37 @@ Watch the harbor brighten, the geranium switch to a paper print and the lake tur
 
 ### Open the clip and find the cuts
 
-1. Download the [six-second practice clip](gallery/tutorials/motion-source.mp4). It pans across three [gallery photographs](gallery.md#the-photographs) and plays a soft tone at the start of each shot.
-2. Open **Tools and help → Motion · Develop video → Open clip**. Choose the MP4 or drop it into Motion. Wait for the frame counter to show **72** frames and **3** shots.
-3. Press **Play** for a silent preview. Drag the timeline to scrub. Gray ticks mark detected cuts. Use **‹** and **›** to jump between shots, then **−1** and **+1** to step through individual frames. Toggle **Original** to check the source and press it again to return to the film view.
+1. Tap **Motion** beside **Open** in the top bar, or press **V** on a computer. Choose **Three exposures**. The [six-second practice clip](gallery/tutorials/motion-source.mp4) pans across three [gallery photographs](gallery.md#the-photographs) and plays a soft tone at the start of each shot in the exported video.
+2. Look for **72** frames and **3** shots. For your own footage, use **Open clip** (the folder on a phone), drop a video into the editor or choose a video in the main **Open** dialog.
+3. Press **Play** for a silent preview. Drag along the thumbnails to scrub. Gray ticks mark detected cuts. The outer buttons jump between shots and the arrows next to Play step one frame at a time. Choose **Original** to check the source and **Developed** to return to the film.
 
 ![Original view of Hamburg with clip details, three shot markers and playback controls](gallery/tutorials/motion-open.jpg)
 
+### Export one split video
+
+1. Open the [monarch practice clip](gallery/tutorials/motion-split-source.mp4). Under **Grade**, select **Silver 400**. Press **Split** and play. The left half shows the original color. The right half shows the same instant on black-and-white film.
+
+![A fixed white line divides one frame of a butterfly into color and black and white](gallery/tutorials/motion-split-ui.jpg)
+
+2. Select **Output** and check **Export split video**. This puts the divider into the saved file. Leave it unchecked to save the full developed frame even when you preview a split.
+3. Press **Export split**. [Watch the resulting MP4](gallery/tutorials/motion-split.mp4) and follow the wing across the center line. Both halves share one frame, one clock and one video track.
+
+![A butterfly moves across a central divider without changing position at the boundary](gallery/tutorials/motion-split.gif)
+
+### Inspect a paused frame
+
+1. Pause on the butterfly’s wing. Tap **Zoom**, pinch out on the paused picture, or double-click a detail. The inspector opens the developed frame at source resolution with that frame’s exposure and grain pattern.
+
+<img src="gallery/tutorials/motion-phone.jpg" width="320" alt="The phone workspace with Zoom and Strata beside the preview modes and a thumbnail timeline below the video">
+
+2. Drag to pan, then choose **Strata**. Drag the grains to rotate the view. Switch between **Scientific** and **Optical** to see how the grain structure contributes to the image.
+3. Use **Back** to return to the same frame. **Play** and frame stepping also leave the inspector. The inspection angle and magnification stay out of the exported video.
+
+![A paused wing magnified into a rotating view of the film grains](gallery/tutorials/motion-inspect.gif)
+
 ### Set the light and animate a change
 
-1. Leave **Input** on **Auto · clip metadata** for this clip. For other footage, match the camera’s transfer curve if its tags are missing or wrong. Select S-Log3 or LogC3 explicitly for those camera profiles.
+1. Open **Three exposures** for this exercise. Under **Source**, leave **Input** on **Auto · clip metadata**. For other footage, match the camera’s transfer curve if its tags are missing or wrong. Select S-Log3 or LogC3 explicitly for those camera profiles.
 2. Keep **Meter** on **Per shot** for a steady exposure within each scene. **Lock to first frame** holds one reading across cuts. **Manual** leaves exposure entirely to you.
 3. At frame **1**, select **Daylight 50D**, set **Exposure** to **−0.55** and **Scan contrast** to **1.11**. Edits apply to the whole clip until you press **Add key**. Press it now.
 4. Jump to the next shot, then step back one frame to **24**. Set **Exposure** to **+0.35**. Motion adds a second amber diamond and gradually brightens the harbor between the two keys.
@@ -94,7 +116,7 @@ Watch the harbor brighten, the geranium switch to a paper print and the lake tur
 ### Change film on the cut
 
 1. Step to frame **25**. Choose **Gold 200**, set **Exposure** to **+0.55** and enable **Simulate paper print**. Watch the dark edges of the petals against the bright sky.
-2. Jump to frame **49** with **›**. Choose **Silver 400**, switch paper off and return **Exposure** to **0.00**. Replay from the beginning. Film and paper switch at the key. Numeric settings change gradually between keys.
+2. Jump to frame **49** with **Next shot**. Choose **Silver 400**, switch paper off and return **Exposure** to **0.00**. Replay from the beginning. Film and paper switch at the key. Numeric settings change gradually between keys.
 
 ![Gold 200 and the paper print option selected on the first frame of the flower shot](gallery/tutorials/motion-cut.jpg)
 
@@ -108,7 +130,7 @@ Choose **Save project** to keep your keyframes, film settings, grain seed and pl
 
 ### Export with sound
 
-Choose **H.264 · 8-bit MP4** with **Rec. 709** for this exercise. Keep **Include source audio** checked to hear the three tones in the downloaded movie. Clear it for a silent export.
+In **Output**, choose **H.264 · 8-bit MP4** with **Rec. 709** for this exercise. Keep **Include source audio** checked to hear the three tones in the downloaded movie. Clear it for a silent export. On iPhone, choose **Save to Photos → Save Video** when the browser offers it, or use **Save to Files**.
 
 For a 10-bit deliverable, choose **HEVC** for MP4 or **ProRes 422 HQ** for a MOV editing master. Use **PQ** or **HLG** in Rec. 2020 for an HDR destination. Selecting HDR switches H.264 to HEVC. The preview remains SDR.
 
@@ -130,7 +152,7 @@ The preview can skip frames to keep up. Export develops every indexed frame at s
 
 ### Try the aurora grade from the README
 
-1. Download the [six-second aurora source clip](gallery/tutorials/motion-cinema-source.mp4) and open it in Motion. You should see 90 frames. The [example script](../scripts/tutorials/cinema.cjs) takes 00:59–01:17 of the [NASA time lapse](https://svs.gsfc.nasa.gov/31375) and plays it at three times normal speed.
+1. Choose **Northern lights** on the Motion start screen or open the [six-second aurora source clip](gallery/tutorials/motion-cinema-source.mp4). You should see 90 frames. The [example script](../scripts/tutorials/cinema.cjs) takes 00:59–01:17 of the [NASA time lapse](https://svs.gsfc.nasa.gov/31375) and plays it at three times normal speed.
 2. Choose **Velvia 50** and **Per shot**. Set **Exposure** to **+0.20 EV**, **White balance** to **−0.20**, **Halation** to **1.45** and **Grain** to **0.55**. Watch the red curtain above the horizon and the bright lights below it.
 3. Export a Rec. 709 MP4. [Watch the six-second result](gallery/tutorials/motion-cinema.mp4). Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center.
 
@@ -692,6 +714,8 @@ Return focus to the photo after typing in a field. Use Command in place of Ctrl 
 | Action | Browser shortcut |
 | --- | --- |
 | Open, export, duplicate a frame | Ctrl+O, Ctrl+E, Ctrl+D |
+| Open Motion | V |
+| In Motion, step frames, toggle split, add or remove a key, enter Strata | Left or right arrow, S, K, M |
 | Previous or next photo | Left or right arrow outside the filmstrip and sliders |
 | First six film shortcuts | 1 through 6 |
 | Original while held, toggle negative | Space, N |

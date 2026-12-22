@@ -64,12 +64,18 @@ export class Renderer {
     const id=++this.id,rev=this.rev;
     const source=frame.blob||frame;
     const input=source===this.last?null:source;
+    // Motion meters by shot. Keep that same reading for the overview,
+    // viewport tiles, pixel probes and individual crystal requests.
+    if(frame.meterEV!=null)opts={meterEV:frame.meterEV,...opts};
     this.last=source;
     return new Promise((resolve,reject)=>{
       this.pending.set(id,{resolve,reject,rev,progress});
       const msg={id,rev,type,input,settings,opts,masks:frame.masks,negativeScan:frame.negativeScan,depthMap:frame.depthMap,cpu:new URLSearchParams(location.search).has('cpu')};
       if(input||this.second!==frame.second){this.second=frame.second;msg.second=frame.second||null;}
-      if(typeof OffscreenCanvas==='function')this.worker.postMessage(msg);
+      // A transient video frame is used by one worker only. Move its
+      // full-resolution linear buffer to avoid retaining a second copy.
+      if(input&&frame.transferLinear)this.worker.postMessage(msg,[input.linear.buffer]);
+      else if(typeof OffscreenCanvas==='function')this.worker.postMessage(msg);
       else {
         // Don't let a subsequent edit overtake an asynchronous decode.
         this.sending=this.sending.then(async()=>{

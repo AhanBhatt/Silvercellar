@@ -957,8 +957,8 @@ function batch(api){
 
 export function tools(api){
   return [
-    {name:'Suggest five developments',run:()=>suggestions(api)},
-    {name:'Match a reference',run:()=>referenceMatch(api)},
+    {id:'suggest',name:'Suggest five developments',run:()=>suggestions(api)},
+    {id:'match',name:'Match a reference',run:()=>referenceMatch(api)},
     {name:'Export a .cube LUT',group:'files',run:()=>cube(api)},
     {name:'Virtual rolls',group:'organize',run:async()=>{const {virtualRoll}=await import('./roll.js');virtualRoll(api);}},
     {name:'Develop the roll',group:'organize',run:()=>batch(api)}

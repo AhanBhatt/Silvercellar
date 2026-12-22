@@ -35,7 +35,13 @@ The [illustrated feature guide](TUTORIALS.md) uses the gallery sources above and
 | Add the second exposure | [Misty forest](gallery/tutorials/source-forest.jpg) | [Jaymantri](https://commons.wikimedia.org/wiki/File:Nature-forest-trees-fog.jpg) |
 | Detect a subject | [Bison in Snow](gallery/tutorials/studio-practice/Bison%20in%20Snow.jpg) | [Kevin C. Weber, Yellowstone National Park](https://www.flickr.com/photos/yellowstonenps/53806950949) · [U.S. public domain](https://commons.wikimedia.org/wiki/File:Bison_in_Snow_-_Flickr_-_YellowstoneNPS.jpg#Licensing) |
 
-The [aurora export](gallery/tutorials/motion-cinema.mp4) uses an excerpt from [NASA’s orbital time lapse](https://svs.gsfc.nasa.gov/31375), originally edited by Marit Jentoft-Nilsen. Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center. The [three-shot practice video](gallery/tutorials/motion-source.mp4) uses camera moves across the Hamburg, geranium and lakeside photographs with synthesized tones. The two calibration targets, practice negative and narrow-gamut ICC profile are synthetic examples.
+The two calibration targets, practice negative and narrow-gamut ICC profile are synthetic examples.
+
+### Motion footage
+
+- **Monarch.** The [practice clip](gallery/tutorials/motion-split-source.mp4) is a 4.5-second crop of [*Monarch butterfly 3* by Truem](https://commons.wikimedia.org/wiki/File:Monarch_butterfly_3.webm), released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). In [Motion on desktop](gallery/tutorials/motion-split-ui.jpg) and [on a phone](gallery/tutorials/motion-phone.jpg), frame 43 crosses the divider. Motion exported [one MP4](gallery/tutorials/motion-split.mp4) with the original on the left and Silver 400 on the right. The [split GIF](gallery/tutorials/motion-split.gif) is a smaller copy of that export. The [microscope recording](gallery/tutorials/motion-inspect.gif) follows the same paused frame into Strata on Aura 640T.
+- **Three exposures.** The [practice video](gallery/tutorials/motion-source.mp4) uses camera moves across the Hamburg, geranium and lakeside photographs with synthesized tones. The [timeline recording](gallery/tutorials/motion-demo.gif) shows the [completed project](gallery/tutorials/motion-grade.scmotion) playing in Motion.
+- **Northern lights.** The [aurora export](gallery/tutorials/motion-cinema.mp4) uses an excerpt from [NASA’s orbital time lapse](https://svs.gsfc.nasa.gov/31375), originally edited by Marit Jentoft-Nilsen. Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center.
 
 ### Reproduce the tutorials
 
@@ -49,7 +55,7 @@ node scripts/tutorials/motion.cjs
 node scripts/tutorials/cinema.cjs
 ```
 
-The editor script withholds WebGL 2 for the 3D walkthrough, checks the software canvas for rendered detail and captures the actual orbit. The Motion script reopens its project, resumes an export and checks the finished video. The [phone gallery](../web/tests/phone-gallery.cjs) and [tour encoder](../web/tests/tour.py) produce the phone comparisons and rotation.
+The editor script withholds WebGL 2 for the 3D walkthrough, checks the software canvas for rendered detail and captures the actual orbit. The Motion script reopens its project, resumes an export and checks the finished video. Pass `--split`, `--inspect` or `--timeline` to recapture one lesson. To rebuild the practice clips first, run `node scripts/tutorials/motion.cjs --sources`. This uses curl to fetch the monarch footage and FFmpeg to prepare both clips. The [phone gallery](../web/tests/phone-gallery.cjs) and [tour encoder](../web/tests/tour.py) produce the phone comparisons and rotation.
 
 ## Experiments and recordings
 

@@ -5,7 +5,10 @@ import {frameGeometry} from '../engine/profile.js';
 import {Strata,ORIGIN,SECTION,reach,orbit} from '../scope/strata.js';
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 const smooth=x=>x*x*(3-2*x);
-const $=id=>document.getElementById(id);
+// Paused video frames use their own viewport, navigation and readings.
+// Only the main photo workspace binds to the page's document IDs.
+const photoUI=()=>Object.fromEntries(
+  ['views','a','b','divider','navmap','location','empty','reading','progress'].map(id=>[id,document.getElementById(id)]));
 const mobile=()=>matchMedia('(pointer:coarse)').matches || innerWidth<760;
 const exceedsLightBudget=(a,need)=>(2*(need+2*a.cell)*1.2/a.cell+6)**2*a.layers>(mobile()?116000:225000);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,20 +30,22 @@ export class Workspace{
   original=false;
   negative=false;
   views=[];
-  constructor(catalog,hooks){
+  constructor(catalog,hooks,ui=photoUI()){
     this.catalog=catalog;
     this.hooks=hooks;
-    for(const id of ['a','b']){
-      const el=$(id);
-      el.append($('view').content.cloneNode(true));
+    this.ui=ui;
+    const template=document.getElementById('view');
+    for(const el of [ui.a,ui.b].filter(Boolean)){
+      el.append(template.content.cloneNode(true));
       const v={el,photo:el.querySelector('.photo'),volume:el.querySelector('.volume'),
         badge:el.querySelector('.badge'),scale:el.querySelector('.scale'),target:el.querySelector('.target'),
         revision:0,id:this.views.length};
       this.views.push(v);
     }
     this.gestures();
-    new ResizeObserver(()=>this.schedule()).observe($('views'));
-    const nav=$('navmap');
+    this.observer=new ResizeObserver(()=>this.schedule());
+    this.observer.observe(ui.views);
+    const nav=ui.navmap;
     const move=e=>{
       if(!nav.hasPointerCapture(e.pointerId)||!this.map) return;
       const r=nav.getBoundingClientRect(),{x,y,w,h}=this.map;
@@ -48,6 +53,12 @@ export class Workspace{
     };
     nav.onpointerdown=e=>{nav.setPointerCapture(e.pointerId);move(e);};
     nav.onpointermove=move;
+  }
+  dispose(){
+    this.disposed=true;
+    this.observer.disconnect();
+    cancelAnimationFrame(this.raf);
+    this.resetFrame(null);
   }
   visible(){return this.views.slice(0,this.pair?2:1);}
   resetFrame(frame){
@@ -64,19 +75,20 @@ export class Workspace{
     }
     this.frame=frame;this.map=null;
     if(!frame){this.progress();return;}
-    this.splitAt(frame.split);this.render();
+    if(this.ui.divider)this.splitAt(frame.split);
+    this.render();
   }
   splitAt(value){
     this.frame.split=clamp(value);
     const percent=this.frame.split*100;
-    $('views').style.setProperty('--split',percent+'%');
-    $('divider').setAttribute('aria-valuenow',String(Math.round(percent)));
+    this.ui.views.style.setProperty('--split',percent+'%');
+    this.ui.divider.setAttribute('aria-valuenow',String(Math.round(percent)));
     this.schedule();
   }
   compare(layout){
     const paired=this.pair;
     this.layout=layout;
-    $('views').classList.toggle('split',layout==='split');
+    this.ui.views.classList.toggle('split',layout==='split');
     // The same two canvases back both layouts. A layout change needs only
     // a redraw at the new dimensions, even while a print is developing.
     this.schedule();
@@ -153,7 +165,10 @@ export class Workspace{
       v.busy=true;
       v.timer=setTimeout(async()=>{
         try{
-          const maxSize=mobile()?940:1500;
+          // Use the same grain sampling as the movie at native frame size.
+          // Requesting a preview limit puts even small frames in draft mode.
+          const limit=mobile()?940:1500;
+          const maxSize=this.frame.meterEV!=null&&Math.max(this.frame.blob.width,this.frame.blob.height)<=limit?0:limit;
           const info=await v.renderer.run(this.frame,v.settings,{maxSize,...this.options(v),autoLight:!v.id&&!!this.frame.readLight},source?'original':'preview');
           if(rev!==v.revision)return;
           v.info=info;v.image=surface(info);v.imageNegative=this.negative;v.details=v.batch=null;
@@ -167,7 +182,7 @@ export class Workspace{
           v.busy=false;
           if(this.selection?.v===v&&this.selection.stock!==v.settings.stock)this.clearSelection();
           if(this.selection) this.measure();
-          $('empty').hidden=true;
+          if(this.ui.empty)this.ui.empty.hidden=true;
           this.hooks.done(v);
           if(!v.id)this.previewOriginal();
           this.schedule();
@@ -184,7 +199,7 @@ export class Workspace{
     }
     this.progress();
   }
-  progress(){$('progress').hidden=!this.visible().some(v=>v.busy||v.pending||v.loading);}
+  progress(){this.ui.progress.hidden=!this.visible().some(v=>v.busy||v.pending||v.loading);}
   failed(e){if(e.name!=='AbortError'){console.error(e);this.hooks.notice(e.message);}}
   fitPitch(){
     const v=this.views[0];
@@ -198,7 +213,7 @@ export class Workspace{
   }
   stop(){cancelAnimationFrame(this.motion);this.motion=null;this.goal=null;}
   schedule(){
-    if(!this.raf)this.raf=requestAnimationFrame(t=>{this.raf=0;this.draw(t);});
+    if(!this.disposed&&!this.raf)this.raf=requestAnimationFrame(t=>{this.raf=0;this.draw(t);});
   }
   resetOrientation(){
     this.cam.rotation=this.cam.mode==='section'?SECTION:ORIGIN;
@@ -304,9 +319,9 @@ export class Workspace{
   }
   gestures(){
     // Track both fingers at the stage, even if one starts on the handle.
-    const el=$('views'),handle=$('divider'),points=new Map();
+    const {views:el,divider:handle}=this.ui,points=new Map();
     let down=null,dragging=false;
-    const pane=e=>this.views[+(e.target.closest('.pane')?.id==='b')];
+    const pane=e=>this.views[+(e.target.closest('.pane')===this.ui.b)];
     const local=(e,v)=>{
       const r=v.el.getBoundingClientRect();
       return [e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2];
@@ -315,7 +330,7 @@ export class Workspace{
       const box=el.getBoundingClientRect();
       this.splitAt((e.clientX-box.x)/box.width);
     };
-    handle.onkeydown=e=>{
+    if(handle)handle.onkeydown=e=>{
       const x=this.frame.split,step=e.shiftKey?.1:.01;
       const move={ArrowLeft:x-step,ArrowRight:x+step,ArrowDown:x-step,ArrowUp:x+step,Home:0,End:1};
       if(Object.hasOwn(move,e.key)){
@@ -330,7 +345,7 @@ export class Workspace{
     el.oncontextmenu=e=>e.preventDefault();
     el.ondblclick=e=>{
       e.preventDefault();
-      if(handle.contains(e.target))this.splitAt(.5);
+      if(handle?.contains(e.target))this.splitAt(.5);
       else this.zoom(this.blend>.7?2:5,...local(e,pane(e)),280);
     };
     // Native touch scrolling remains available over a fitted photo. Once a
@@ -344,7 +359,7 @@ export class Workspace{
       this.stop();
       // The handle must receive its own double-click to reset the split.
       // Its captured pointer events still bubble up to the stage.
-      const target=handle.contains(e.target)?handle:el;
+      const target=handle?.contains(e.target)?handle:el;
       target.setPointerCapture(e.pointerId);
       const start=local(e,v);
       points.set(e.pointerId,{v,pt:start});
@@ -391,7 +406,7 @@ export class Workspace{
       try{await this.input();this.schedule();}catch(e){this.failed(e);}
     }
   }
-  clearSelection(){this.selection=null;this.probe=(this.probe||0)+1;$('reading').hidden=true;}
+  clearSelection(){this.selection=null;this.probe=(this.probe||0)+1;this.ui.reading.hidden=true;}
   inspect(v,dx,dy){
     if(!v.info||v.busy||this.original)return;
     const a=v.info;
@@ -411,7 +426,7 @@ export class Workspace{
     if(!sel)return;
     const id=++this.probe,a=sel.v.info;
     const pitch=a.frameWidth/a.sourceWidth,i=Math.floor(sel.x/pitch),j=Math.floor(sel.y/pitch);
-    const label=$('reading');
+    const label=this.ui.reading;
     const text=()=>{
       const {site:s}=sel;
       const lines=['Pixel  '+i+' × '+j];
@@ -530,7 +545,7 @@ export class Workspace{
 
   draw(now){
     const c=this.cam,pitch=this.pitch,alpha=this.blend;
-    $('views').classList.toggle('fitted',!c.pitch&&!c.native);
+    this.ui.views.classList.toggle('fitted',!c.pitch&&!c.native);
     if(!this.views[0].info)return;
     for(const v of this.visible()){
       const a=v.info;
@@ -627,7 +642,7 @@ export class Workspace{
   }
 
   mapView(){
-    const nav=$('navmap'),v=this.views[0],a=v.info;
+    const {navmap:nav,location}=this.ui,v=this.views[0],a=v.info;
     if(!a||!nav.clientWidth)return;
     const r=ratio(),W=nav.clientWidth,H=nav.clientHeight;
     nav.width=Math.round(W*r);nav.height=Math.round(H*r);
@@ -645,7 +660,7 @@ export class Workspace{
         ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.stroke();
       }
     }
-    $('location').textContent=(this.cam.x*a.frameWidth/1000).toFixed(3)+' × '+
+    if(location)location.textContent=(this.cam.x*a.frameWidth/1000).toFixed(3)+' × '+
       (this.cam.y*a.frameHeight/1000).toFixed(3)+' mm · '+this.pitch.toPrecision(3)+' µm/px';
   }
 }

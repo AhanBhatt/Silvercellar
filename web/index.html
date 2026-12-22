@@ -9,15 +9,16 @@
 <title>Silvercellar · Film darkroom</title>
 <link rel="stylesheet" href="ui/device.css">
 <link rel="stylesheet" href="ui/catalog.css">
-<link rel="stylesheet" href="ui/motion.css">
 <link rel="icon" href="mark.svg"><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="ui/darkroom.css"><link rel="stylesheet" href="ui/masks.css">
+<link rel="stylesheet" href="ui/motion.css"><link rel="stylesheet" href="ui/motion-scope.css">
 <script type="module" src="ui/app.js"></script>
 </head>
 <body>
 <header>
   <div class="brand"><img src="mark.svg" width="28" height="28" alt="">Silvercellar</div>
-  <button id="open" class="rim" data-icon="folder" title="Open photos (Ctrl O)">Open</button>
+  <button id="open" class="rim" data-icon="folder" title="Open photos or video (Ctrl O)">Open</button>
   <input type="file" id="file" hidden accept="image/*" multiple>
+  <button id="motion" data-icon="movie" aria-haspopup="dialog" aria-keyshortcuts="V">Motion</button>
   <div class="center switches">
     <button id="darkroom" data-icon="camera" aria-pressed="true">Darkroom</button>
     <button id="contact" data-icon="grid">Contact sheet</button>
@@ -99,6 +100,12 @@
   <div id="originalPanel" class="stack" hidden>
     <small>Viewing the original photo. Choose a film or resume your last print.</small>
     <button id="resumePrint" class="rim"></button>
+  </div>
+  <div id="shortcuts" aria-label="Photo shortcuts" role="group">
+    <button id="suggest" data-icon="spark" aria-haspopup="dialog">Suggest</button>
+    <button id="adjust" data-icon="mask" aria-haspopup="dialog">Masks</button>
+    <button id="match" data-icon="reference" aria-haspopup="dialog">Match</button>
+    <button id="proof" data-icon="chart" aria-haspopup="dialog">Proof</button>
   </div>
   <div id="tabs" class="switches">
    <button data-tab="Film" aria-pressed="true">Film</button><button data-tab="Process">Process</button>

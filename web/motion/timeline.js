@@ -30,13 +30,14 @@ export function setKey(line,n,grade){
   if(grade)line.keys.push([n,grade]);
   line.keys.sort((a,b)=>a[0]-b[0]);
 }
-export function record(clip,line,frame){
-  return {path:clip.name,digest:clip.digest,frame,destination:'',
+export function record(clip,line,frame,split=false){
+  return {path:clip.name,digest:clip.digest,frame,destination:'',...(split?{split:true}:{}),
     timeline:{...line,base:JSON.stringify(line.base),keys:line.keys.map(([i,s])=>[i,JSON.stringify(s)])}};
 }
 export function parseProject(project,library){
   const {digest,frame,timeline:q}=project;
   const validate=ok=>{if(!ok)throw Error('Invalid Motion project or unsupported settings.');};
+  validate(project.split===undefined||typeof project.split==='boolean');
   validate(typeof digest==='string'&&/^[a-f0-9]{64}$/.test(digest)&&Number.isSafeInteger(frame)&&frame>=0);
   validate(Array.isArray(q?.keys)&&Number.isInteger(q.input_curve)&&q.input_curve>=-1&&q.input_curve<curves.length&&
     [0,3,4].includes(q.output_curve)&&[0,1,2,3,4].includes(q.codec)&&[0,1,2].includes(q.meter)&&typeof q.audio==='boolean');

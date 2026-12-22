@@ -107,9 +107,15 @@ The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 1
 
 ## Develop video
 
-Open **… → Motion · Develop video**. Choose a local clip, set its transfer curve and metering, then inspect the cuts. Add keyframes along the timeline to vary the development. Preview playback is silent. Save a `.scmotion` project to keep those choices and retain the source clip to reopen it.
+Select **Motion** in the top bar or press **V**. Choose **Northern lights** or **Three exposures** to try it out. You can also open a local video directly with **Open**. **Grade**, **Source** and **Output** take you to film controls, input transfer and metering, and export settings. Drag the thumbnail timeline to find a cut. Press **Add key** to vary development over time. Save a `.scmotion` project to keep those choices and retain the source clip to reopen it.
+
+Use **Split** to see the original on the left and developed film on the right. Each frame is decoded once and both sides share the same timestamp. To save the comparison, select **Output → Export split video**. The [illustrated Motion guide](TUTORIALS.md#develop-a-video-in-motion) includes an example and a downloadable result.
+
+Playback is silent. Pause and choose **Zoom** or **Strata** to inspect the full-resolution developed frame. The inspector uses the frame’s grade, metering and grain seed. **Back** closes the inspector, and **Play** continues playback.
 
 Export to H.264, 10-bit HEVC or ProRes 422 HQ. The app downloads the FFmpeg runtime on first use (about 32 MB). Film computation can use WebGPU. Encoding runs locally in software, including Kvazaar for HEVC. Windows additionally offers NVENC. The [video test](../web/tests/motion.cjs) checks variable frame timing, sound, color tags and resuming an export on generated footage.
+
+For phones, Motion processes smaller batches at the source resolution. A seekable stream feeds RGB frames directly to the encoder. Motion periodically replaces the FFmpeg WebAssembly instance while retaining the compiled module. The [WebKit regression test](../web/tests/motion-memory.cjs) exercises a 426-frame MOV and checks the decoded result. For long jobs, turn on **Keep export checkpoints on this device** before exporting and keep the tab open.
 
 Enable checkpoints if you want to pause and resume. This stores the project and finished segments in the browser until export or removal. Keep the tab active and enough storage available. Long or very high-resolution clips can exceed browser limits.
 

@@ -7,17 +7,23 @@ import {linearize,encode48} from './color.js';
 import {checkpoint,clear,begin,put,digest} from './checkpoints.js';
 import {init,openFile,analyze,decodeFrames,segment,assemble,micros,loadHEVC} from './codec.js';
 
-let engine,clip,paused=false,source;
+let engine,clip,paused=false,source,previewFrame,mobile=false;
 const status=(message,done=0,total=0)=>postMessage({type:'status',message,done,total});
 const cpuOnly=new URL(self.location).searchParams.has('cpu');
+// One exposure, seed and physical gate for playback, inspection and export.
+function exposure(line,n){
+  const grade=at(line,n);
+  const settings={...grade,seed:frameSeed(grade.seed,n),format:'35mm'};
+  const meterEV=line.meter===2?0:line.meter===1?clip.first:clip.levels[shotAt(clip.cuts,n)];
+  return {settings,meterEV};
+}
 async function develop(image,line,n,linear){
   if(!engine){
     if(!cpuOnly)try{engine=await createEngine();}catch{ /* Local CPU fallback below. */ }
     engine??=await createCPU();
   }
-  const settings=at(line,n),seed=frameSeed(settings.seed,n);
-  const meterEV=line.meter===2?0:line.meter===1?clip.first:clip.levels[shotAt(clip.cuts,n)];
-  const render=()=>engine.develop(image,{...settings,seed,format:'35mm'},{meterEV,linear});
+  const {settings,meterEV}=exposure(line,n);
+  const render=()=>engine.develop(image,settings,{meterEV,linear});
   try{return await render();}
   catch(e){
     if(engine.backend==='WebAssembly')throw e;
@@ -30,13 +36,27 @@ function frame(decoded,i){
   frames[i]=null;
   return {width,height,linear};
 }
-async function preview({n,line,original,id}){
-  const image=frame(decodeFrames(clip,n,1,800),0);
-  const data=original?displayRGB(image.linear):(await develop(image,line,n,false)).data;
-  postMessage({type:'frame',id,n,width:image.width,height:image.height,data,
-    backend:original?'Original':engine.backend},[data.buffer]);
+async function preview({n,line,original,split,id,maxSize=800}){
+  // Reuse the last decode when editing a paused frame. A split always
+  // develops the complete image so halation and grain span the divider.
+  if(previewFrame?.n!==n||previewFrame.maxSize!==maxSize){
+    previewFrame={n,maxSize,image:frame(await decodeFrames(clip,n,1,maxSize),0)};
+  }
+  const {image}=previewFrame,sourceOnly=original&&!split;
+  const data=sourceOnly?displayRGB(image.linear):(await develop(image,line,n,false)).data;
+  const sourceData=split?displayRGB(image.linear):undefined;
+  postMessage({type:'frame',id,n,width:image.width,height:image.height,data,sourceData,
+    backend:sourceOnly?'Original':engine.backend},sourceData?[data.buffer,sourceData.buffer]:[data.buffer]);
 }
-async function index({file,input,expected}){
+async function inspect({n,line,id}){
+  // Transfer a new native-resolution frame. The engine can still refer to
+  // the cached preview, so never detach its buffers for the microscope.
+  const image=frame(await decodeFrames(clip,n,1),0);
+  postMessage({type:'inspect',id,n,image,...exposure(line,n)},[image.linear.buffer]);
+}
+async function index({file,input,expected,mobile:compact}){
+  mobile=compact??mobile;
+  previewFrame=null;
   status('Loading video processor…');
   await init();
   let hash=clip?.digest;
@@ -47,33 +67,47 @@ async function index({file,input,expected}){
     source=file;openFile(file);
   }
   status('Reading frames…');
-  const info=analyze(source.name,input,(i,total)=>status('Indexing frame '+i,i,total));
+  const {thumbs,...info}=await analyze(source.name,input,(i,total)=>status('Indexing frame '+i,i,total));
   clip={...info,digest:hash};
-  postMessage({type:'index',clip});
+  postMessage({type:'index',clip:{...clip,thumbs}},thumbs.map(t=>t.data.buffer));
 }
-async function renderMovie({line,recover,position}){
+function splitFrame({linear,width,height},film){
+  // Mix in scene-linear RGB before the single common output transform and
+  // encode. The comparison keeps the source framing, timing and audio.
+  const center=width/2,halfRule=Math.max(1,Math.round(width/1000));
+  for(let y=0;y<height;y++){
+    const start=y*width*3,left=start+(center-halfRule)*3;
+    film.set(linear.subarray(start,left),start);
+    film.fill(1,left,start+(center+halfRule)*3);
+  }
+}
+async function renderMovie({line,recover,position,split=false}){
+  previewFrame=null;
   paused=false;
   if(line.codec===1)await loadHEVC();
   const {width,height,pts}=clip,total=pts.length,parts=[];
   // Up to 24 frames per checkpoint. Use smaller groups at high resolution
   // to keep transient RGB48 storage bounded on phones and at 4K.
-  const batch=Math.max(1,Math.min(24,Math.floor(96*1024**2/(width*height*6))));
+  const budget=(mobile?24:96)*1024**2;
+  const batch=Math.max(1,Math.min(24,Math.floor(budget/(width*height*6))));
   let key;
   if(recover){
-    key=await digest(new Blob([JSON.stringify(['motion-v1',clip.digest,line,batch,clip.cuts,clip.levels])]));
+    const version=split?'motion-split-v1':'motion-v1';
+    key=await digest(new Blob([JSON.stringify([version,clip.digest,line,batch,clip.cuts,clip.levels])]));
     const previous=await checkpoint('job');
-    if(previous?.key!==key)await begin({key,project:record(clip,line,position)});
+    if(previous?.key!==key)await begin({key,project:record(clip,line,position,split)});
   }
   for(let i=0;i<total;i+=batch){
     const count=Math.min(total-i,batch);
     let item=recover&&await checkpoint(i);
     if(!item||item.key!==key||!(item.data instanceof Blob)||await digest(item.data)!==item.hash){
-      const decoded=decodeFrames(clip,i,count),output=[];
+      const decoded=await decodeFrames(clip,i,count),output=[];
       for(let j=0;j<count;j++){
         if(paused)break;
-        const result=await develop(frame(decoded,j),line,i+j,true);
+        const image=frame(decoded,j),result=await develop(image,line,i+j,true);
         if(!(result.data instanceof Float32Array)||result.width!==width||result.height!==height)
           throw Error('Full-size linear video frame unavailable.');
+        if(split)splitFrame(image,result.data);
         output.push(encode48(result.data,line.output_curve));
         status('Developing frame '+(i+j+1)+' of '+total+' · '+engine.backend,i+j+1,total);
         // Let pending pause messages run even with cached WebAssembly tables.
@@ -81,7 +115,7 @@ async function renderMovie({line,recover,position}){
       }
       if(paused)break;
       status('Encoding frames '+(i+1)+'–'+(i+count),i+count,total);
-      const data=segment(clip,line,i,output);
+      const data=await segment(clip,line,i,output);
       item={data,duration:(micros(clip,i+count)-micros(clip,i))/1e6};
       if(recover)await put(i,{...item,key,hash:await digest(data)});
     }else status('Restored frames '+(i+1)+'–'+(i+count),i+count,total);
@@ -89,15 +123,15 @@ async function renderMovie({line,recover,position}){
   }
   if(paused){postMessage({type:'paused',completed:Math.min(total,parts.length*batch)});return;}
   status('Assembling video'+(clip.audio&&line.audio?' and audio':'')+'…',total,total);
-  const file=assemble(clip,line,parts);
+  const file=await assemble(clip,line,parts);
   if(recover)await clear();
   postMessage({type:'finished',file});
 }
 let queue=Promise.resolve();
 onmessage=({data})=>{
   if(data.type==='pause'){paused=true;return;}
-  const action={index,preview,export:renderMovie}[data.type];
-  queue=queue.then(()=>action(data)).catch(e=>postMessage({type:'error',task:data.type,
+  const action={index,preview,inspect,export:renderMovie}[data.type];
+  queue=queue.then(()=>action(data)).catch(e=>postMessage({type:'error',task:data.type,id:data.id,
     message:e.name==='QuotaExceededError'?'Device storage is full. Clear saved fragments or disable recovery.':
       e.message||'Video processing failed. Check this device’s memory and the source format.'}));
 };

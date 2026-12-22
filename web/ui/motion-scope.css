@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.motionScope{
+  position:absolute;inset:0;z-index:5;isolation:isolate;container-type:size;
+  --scope-pad:10px;--scope-h:34px;--scope-surface:rgba(18,20,23,.94);
+  color:var(--ink);background:#0d0f12;font-size:12px;overflow:hidden;
+}
+.motionScope .scopeViews{position:absolute;inset:0;display:flex;overflow:hidden;touch-action:none;outline:none}
+.motionScope .pane canvas{width:100%;height:100%;max-height:none;object-fit:fill}
+.motionScope .pane .badge,.motionScope .pane .scale{
+  left:var(--scope-pad);font-size:11px;padding:4px 7px;border-radius:6px
+}
+.motionScope .pane .badge{top:calc(2 * var(--scope-pad) + var(--scope-h))}
+.motionScope .pane .scale{bottom:calc(2 * var(--scope-pad) + var(--scope-h))}
+.motionScope .scopeHeader,.motionScope .scopeBar,.motionScope .scopeTools,.motionScope .scopeMenu,
+.motionScope button.scopeReading,.motionScope .scopeLoading,.motionScope canvas.scopeMap{
+  position:absolute;display:flex;align-items:center;gap:2px;background:var(--scope-surface);
+  border:1px solid #ffffff24;box-shadow:0 2px 10px #0003;border-radius:9px
+}
+.motionScope .scopeHeader{top:var(--scope-pad);left:var(--scope-pad)}
+.motionScope .scopeTools{top:var(--scope-pad);right:var(--scope-pad)}
+.motionScope .scopeBar{bottom:var(--scope-pad);left:var(--scope-pad);max-width:calc(100% - 2 * var(--scope-pad))}
+.motionScope .scopeActions{display:flex;align-items:center;gap:2px}
+.motionScope .scopeNumber,.motionScope .scopeZoom{font:var(--mono);font-size:11px;color:#d5d5d7;white-space:nowrap}
+.motionScope .scopeNumber{border-left:1px solid #44454a;padding:0 10px}
+.motionScope .scopeZoom{min-width:4em;text-align:center}
+.motionScope button,.motionScope select{
+  min-height:var(--scope-h);height:var(--scope-h);padding:0 9px;font-size:12px;line-height:1;gap:5px;
+  font-weight:520;color:#eeedef;white-space:nowrap;min-width:var(--scope-h)
+}
+.motionScope button svg{
+  width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round
+}
+.motionScope select{border-color:#ffffff20;margin-block:0;padding-inline:5px;background:#202226}
+.motionScope button[aria-pressed=true],.motionScope button[aria-expanded=true]{background:#45362b;color:var(--gold)}
+.motionScope .scopeBar>button:first-child{color:var(--gold)}
+.motionScope canvas.scopeMap{
+  right:var(--scope-pad);bottom:var(--scope-pad);width:clamp(84px,17cqw,157px);height:clamp(53px,10cqw,95px);
+  cursor:crosshair;touch-action:none;user-select:none;object-fit:fill;max-height:none
+}
+.motionScope .scopeMenu,.motionScope button.scopeReading{
+  flex-direction:column;align-items:stretch;gap:9px;border-radius:10px;
+  left:var(--scope-pad);bottom:calc(2 * var(--scope-pad) + var(--scope-h));
+  width:min(260px,calc(100% - 2 * var(--scope-pad)));overflow-y:auto;overscroll-behavior:contain;
+  max-height:calc(100% - 4 * var(--scope-pad) - 2 * var(--scope-h));padding:11px 13px
+}
+.motionScope .scopeMenuHead,.motionScope .scopeMenu label{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0;font-size:12px
+}
+.motionScope .scopeMenu label span{font:var(--mono);color:var(--gold)}
+.motionScope .scopeMenuHead button{color:var(--gold)}
+.motionScope .scopeMenu input{flex-basis:100%;height:26px}
+#content .motionScope button.scopeReading{
+  left:auto;right:var(--scope-pad);width:auto;height:auto;display:block;
+  font:var(--mono);font-size:11px;white-space:pre;line-height:1.45;text-align:left
+}
+.motionScope .scopeProgress{position:absolute;top:0;inset-inline:0;height:2px;pointer-events:none;overflow:hidden}
+.motionScope .scopeProgress:after{
+  content:"";display:block;width:32%;height:100%;background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  animation:progress 1.4s linear infinite
+}
+.motionScope .scopeLoading{inset:50% auto auto 50%;transform:translate(-50%,-50%);padding:8px 14px;white-space:nowrap}
+@media(pointer:coarse){.motionScope{--scope-h:40px}}
+@container (max-width:510px){
+  .motionScope .scopeHeader,.motionScope .scopeTools,.motionScope .scopeBar{gap:0}
+  .motionScope .scopeNumber{display:none}
+  .motionScope button,.motionScope select{padding-inline:6px;font-size:11.5px}
+  .motionScope .scopeActions{gap:0}
+  .motionScope .scopeActions select{padding-inline:2px}
+  .motionScope canvas.scopeMap{bottom:calc(2 * var(--scope-pad) + var(--scope-h))}
+  .motionScope .scopeBar>button[aria-pressed=true] svg{display:none}
+  .motionScope .pane .badge,.motionScope .pane .scale{font-size:10px}
+}
+@container (max-width:355px){
+  .motionScope button,.motionScope select{padding-inline:4px}
+  .motionScope .scopeZoom{min-width:3em}
+  .motionScope button svg{width:15px;height:15px}
+}
