@@ -75,6 +75,15 @@ with av.open('marks.mp4','w') as out:
       setKey(line,0,line.base);setKey(line,30,{...line.base,exposure:.30});
       const small=await task('preview',{line,n:9,id:1,maxSize:96,split:true});
       expect(small.width===96&&small.height===54&&small.sourceData.length===small.data.length,'proxy split');
+      // Consume a forward batch across a cut, jump back, then visit the
+      // last frame. A paused seek must match each cached frame exactly.
+      const order=[10,11,14,15,8,27,29,30],cached=[];
+      for(const n of order)cached.push(await task('preview',{id:n,line,n,split:true,maxSize:96,playback:true}));
+      for(const frame of cached.reverse()){
+        const single=await task('preview',{id:frame.n,line,n:frame.n,split:true,maxSize:96});
+        expect(single.data.every((x,i)=>x===frame.data[i])&&
+          single.sourceData.every((x,i)=>x===frame.sourceData[i]),'playback matches seek at '+frame.n);
+      }
       const n=22;
       const preview=await task('preview',{id:2,line,n,split:true,maxSize:0});
       const original=await task('preview',{id:3,line,n,original:true,maxSize:0});

@@ -88,18 +88,22 @@ function metering(image) {
   const {width,height,data,linear} = image;
   const cached = metered.get(image);
   if (cached && cached.data===(linear??data)) return cached;
-  const samples=[];
+  // Preserve double precision and sorted summation order. A typed numeric
+  // sort avoids a JS comparison callback for each pair on every video frame.
+  const dx=Math.max(1,width>>8),dy=Math.max(1,height>>8);
+  const samples=new Float64Array(Math.ceil(width/dx)*Math.ceil(height/dy));
+  let count=0;
   let blue=0;
-  for (let y=0; y<height; y+=Math.max(1,height>>8)) {
-    for (let x=0; x<width; x+=Math.max(1,width>>8)) {
+  for (let y=0; y<height; y+=dy) {
+    for (let x=0; x<width; x+=dx) {
       const i=(linear?3:4)*(y*width+x);
       const r=linear?linear[i]:srgb[data[i]],g=linear?linear[i+1]:srgb[data[i+1]],b=linear?linear[i+2]:srgb[data[i+2]];
       const light=.2126*r+.7152*g+.0722*b;
-      samples.push(light);
+      samples[count++]=light;
       blue+=clamp((b-Math.max(r,g)-.006)/(light+.032)||0,0,1);
     }
   }
-  samples.sort((a,b)=>a-b);
+  samples.sort();
   const quantile = q => {
     const i = q*(samples.length-1), n = Math.floor(i);
     return samples[n]+(samples[Math.ceil(i)]-samples[n])*(i-n);
@@ -108,7 +112,9 @@ function metering(image) {
   const ev = white<=.001 ? 0 : clamp(.3*Math.log2(.18/Math.max(median,.01)) +
     .7*Math.log2(.94/white),-1.55,median<.04 ? .52 : 1.2);
   // Match engine.aura_light on the full image, before any preview or tile.
-  const coverage=samples.reduce((sum,y)=>sum+Math.min(1,y/.45),0)/samples.length;
+  let sum=0;
+  for(let i=0;i<samples.length;i++)sum+=Math.min(1,samples[i]/.45);
+  const coverage=sum/samples.length;
   const t=clamp((coverage-.29)/.315,0,1);
   const u=clamp((blue/samples.length-.004)/.014,0,1);
   const result={data:linear??data,ev,ambient:t*t*(3-2*t),blueLight:u*u*(3-2*u)};

@@ -21,7 +21,10 @@ export async function init(){
   if(!compiled){
     const response=await fetch(new URL('./ffmpeg-core.wasm',import.meta.url));
     if(!response.ok)throw Error('Open Motion online once to install the video processor.');
-    compiled=await WebAssembly.compile(await response.arrayBuffer());
+    // Stream the large runtime when the host supplies the WASM MIME type.
+    compiled=WebAssembly.compileStreaming&&response.headers?.get('content-type')==='application/wasm'
+      ?await WebAssembly.compileStreaming(response)
+      :await WebAssembly.compile(await response.arrayBuffer());
   }
   core=await create({instantiateWasm:(imports,receive)=>receive(new WebAssembly.Instance(compiled,imports),compiled)});
   commands=0;
@@ -211,7 +214,7 @@ export const analyze=job(function(name,input,progress){
       }
     }
     if(i%8===0)progress(i+1,estimate);
-  },out=>run(['-nostats','-copyts',...allow,'-i',video,'-map','0:v:0','-an','-vf','showinfo,'+rgb(clip,w,h),
+  },out=>run(['-nostats','-copyts',...allow,'-i',video,'-map','0:v:0','-an','-vf','showinfo=checksum=0,'+rgb(clip,w,h),
     '-vsync','0','-f','rawvideo',out],{inspect:msg=>{
     if(!msg.includes('showinfo'))return;
     const match=msg.match(/\bn:\s*\d+\s+pts:\s*(-?\d+).*?\bs:(\d+)x(\d+)\s+i:(\w)/);
@@ -243,7 +246,7 @@ export const decodeFrames=job(function(clip,start,count,max,indices){
   // the same memory bound even for a large reduction such as 120 to 18.
   const select=indices?indices.map(i=>'eq(pts\\,'+clip.pts[i]+')').join('+'):'gte(pts\\,'+target+')';
   capture(bytes,code=>frames.push(code),out=>run(['-nostats','-copyts',...seek,...allow,'-i',video,
-    '-map','0:v:0','-an','-vf','select='+select+',showinfo,'+rgb(clip,width,height),
+    '-map','0:v:0','-an','-vf','select='+select+',showinfo=checksum=0,'+rgb(clip,width,height),
     '-frames:v',count,'-vsync','0','-f','rawvideo',out],{inspect:msg=>{
     if(!msg.includes('showinfo'))return;
     const pts=msg.match(/\bn:\s*\d+\s+pts:\s*(-?\d+)/);

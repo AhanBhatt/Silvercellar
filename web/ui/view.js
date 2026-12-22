@@ -83,7 +83,9 @@ export class Workspace{
     const percent=this.frame.split*100;
     this.ui.views.style.setProperty('--split',percent+'%');
     this.ui.divider.setAttribute('aria-valuenow',String(Math.round(percent)));
-    this.schedule();
+    // CSS clips the existing canvases. Still notify the recorder and
+    // saved session when the divider moves, without repainting both panes.
+    this.schedule(true);
   }
   compare(layout){
     const paired=this.pair;
@@ -212,8 +214,13 @@ export class Workspace{
     return c.native&&i?ratio()*i.frameWidth/i.sourceWidth:c.pitch||this.fitPitch();
   }
   stop(){cancelAnimationFrame(this.motion);this.motion=null;this.goal=null;}
-  schedule(){
-    if(!this.disposed&&!this.raf)this.raf=requestAnimationFrame(t=>{this.raf=0;this.draw(t);});
+  schedule(dividerOnly=false){
+    if(!dividerOnly)this.repaint=true;
+    if(!this.disposed&&!this.raf)this.raf=requestAnimationFrame(t=>{
+      this.raf=0;
+      if(this.repaint){this.repaint=false;this.draw(t);}
+      else if(this.views[0].info)this.hooks.drawn();
+    });
   }
   resetOrientation(){
     this.cam.rotation=this.cam.mode==='section'?SECTION:ORIGIN;
@@ -645,11 +652,14 @@ export class Workspace{
     const {navmap:nav,location}=this.ui,v=this.views[0],a=v.info;
     if(!a||!nav.clientWidth)return;
     const r=ratio(),W=nav.clientWidth,H=nav.clientHeight;
-    nav.width=Math.round(W*r);nav.height=Math.round(H*r);
+    const width=Math.round(W*r),height=Math.round(H*r);
+    if(nav.width!==width)nav.width=width;
+    if(nav.height!==height)nav.height=height;
     const ctx=nav.getContext('2d'),p=Math.max(a.frameWidth/W,a.frameHeight/H);
     const w=a.frameWidth/p,h=a.frameHeight/p,x=(W-w)/2,y=(H-h)/2;
     this.map={x,y,w,h};
-    ctx.scale(r,r);ctx.drawImage(v.image,x,y,w,h);
+    ctx.clearRect(0,0,width,height);
+    ctx.save();ctx.scale(r,r);ctx.drawImage(v.image,x,y,w,h);
     const px=x+w*this.cam.x,py=y+h*this.cam.y;
     const dw=v.el.clientWidth*this.pitch/p,dh=v.el.clientHeight*this.pitch/p;
     ctx.beginPath();ctx.rect(x-1,y-1,w+2,h+2);ctx.clip();
@@ -660,6 +670,7 @@ export class Workspace{
         ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.stroke();
       }
     }
+    ctx.restore();
     if(location)location.textContent=(this.cam.x*a.frameWidth/1000).toFixed(3)+' × '+
       (this.cam.y*a.frameHeight/1000).toFixed(3)+' mm · '+this.pitch.toPrecision(3)+' µm/px';
   }

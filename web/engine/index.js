@@ -278,6 +278,14 @@ class Developer {
     const u=parameters(a,job,tile);
     u[124]=+!!image.linear;
     u[125]=job.videoCurve??-1;
+    // A preview can leave the whole immutable camera frame resident. Address
+    // later zoom and export tiles inside it without slicing and uploading the
+    // overlapping halos again. Keep the tile-local resampling grid unchanged.
+    const [width,height,x,y]=u.subarray(44,48),src=this.uploaded;
+    const resident=src?.image===image&&x>=src.x&&y>=src.y&&
+      x+width<=src.x+src.width&&y+height<=src.y+src.height;
+    // Preserve all offset bits on photographs larger than 16 MP.
+    new Uint32Array(u.buffer).set(resident?[src.width,(y-src.y)*src.width+x-src.x]:[width,0],126);
     const srcBytes=u[44]*u[45]*(image.linear?12:4);
     const outBytes=job.sites ? job.sites.nx*job.sites.ny*a.layers*72 :
                       job.width*job.height*(job.videoCurve!==undefined?8:job.linear?12:4);
@@ -308,12 +316,9 @@ class Developer {
     }
     // Most adjustments reuse the same crop. Keep immutable camera bytes
     // on the adapter, even when the emulsion must be developed again.
-    if (!reuse) {
-      const rect=u.subarray(44,48).join('|');
-      if (this.uploaded?.image!==image || this.uploaded.rect!==rect) {
-        q.writeBuffer(resources[2],0,cameraPixels(image,u));
-        this.uploaded={image,rect};
-      }
+    if (!reuse&&!resident) {
+      q.writeBuffer(resources[2],0,cameraPixels(image,u));
+      this.uploaded={image,width,height,x,y};
     }
     if (weights.length) q.writeBuffer(resources[8],0,weights);
     const encoder=device.createCommandEncoder();
@@ -339,9 +344,10 @@ class Developer {
           if (rgba[i+3]) throw Error('Nonfinite video sample.');
           rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];
         }
-        return rgb;
+        return job.write(rgb);
       }
-      return job.linear||job.sites ? new Float32Array(bytes.slice(0)) : new Uint8ClampedArray(bytes.slice(0));
+      if(job.sites)return new Float32Array(bytes.slice(0));
+      job.write(job.linear?new Float32Array(bytes):new Uint8ClampedArray(bytes));
     } finally {
       readable.unmap();
     }

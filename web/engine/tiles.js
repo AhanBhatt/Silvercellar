@@ -63,20 +63,28 @@ export async function compose(a,opts,maxSide,render,Output=opts.linear?Float32Ar
       const top=Math.max(minY,Math.min(y,maxY-1)-guard);
       const n=Math.min(maxX,Math.max(right,minX+1)+guard)-left;
       const m=Math.min(maxY,Math.max(bottom,minY+1)+guard)-top;
-      const block=await render({x:left,y:top,width:n,height:m,linear});
-      if (opts.cancel?.()) throw new DOMException('Superseded','AbortError');
-      for (let j=y;j<bottom;j++) {
-        const row=(clipped(j,minY,maxY-1)-top)*n;
-        if (x>=minX && right<=maxX) {
-          const i=(row+x-left)*channels;
-          data.set(block.subarray(i,i+(right-x)*channels),(j*width+x)*channels);
-        } else {
-          for (let k=x;k<right;k++) {
-            const i=(row+clipped(k,minX,maxX-1)-left)*channels;
-            data.set(block.subarray(i,i+channels),(j*width+k)*channels);
+      // Copy straight from mapped GPU memory or the WebAssembly heap while
+      // the view is valid. Never retain a tile after unmap or arena release.
+      function write(block) {
+        if (left===0 && n===width && x===0 && right===width && top===y && m===bottom-y) {
+          data.set(block,y*width*channels);
+          return;
+        }
+        for (let j=y;j<bottom;j++) {
+          const row=(clipped(j,minY,maxY-1)-top)*n;
+          if (x>=minX && right<=maxX) {
+            const i=(row+x-left)*channels;
+            data.set(block.subarray(i,i+(right-x)*channels),(j*width+x)*channels);
+          } else {
+            for (let k=x;k<right;k++) {
+              const i=(row+clipped(k,minX,maxX-1)-left)*channels;
+              data.set(block.subarray(i,i+channels),(j*width+k)*channels);
+            }
           }
         }
       }
+      await render({x:left,y:top,width:n,height:m,linear,write});
+      if (opts.cancel?.()) throw new DOMException('Superseded','AbortError');
       opts.progress?.((y*width+(bottom-y)*right)/(height*width));
     }
   }

@@ -67,8 +67,8 @@ export async function createCPU() {
       const output=sites?0:alloc(width*height*(job.linear?12:4));
       const base=sites?alloc(width*height*12):0,logs=sites?alloc(width*height*12):0;
       api.tile(params,input,output,...pointers,base,logs);
-      if(!sites&&job.linear) return new Float32Array(memory(),output,width*height*3).slice();
-      if(!sites) return new Uint8ClampedArray(bytes(output,width*height*4));
+      if(!sites) return job.write(job.linear?new Float32Array(memory(),output,width*height*3):
+        new Uint8ClampedArray(memory(),output,width*height*4));
       const {firstX,firstY,nx,ny,stride}=sites;
       const cap=nx*ny*a.layers;
       if(cap>360000) throw new RangeError('Too many sites');
@@ -123,9 +123,8 @@ export async function createCPU() {
     const src=opts.viewport&&opts.region&&a.sampledWidth<a.sourceWidth?null:sampled(image,a);
     const side=Math.min(512,Math.max(32,Math.floor(760*a.sourcePitch/a.pitch)));
     const result=await compose(a,opts,side,async job=>{
-      const block=process(src??sampled(image,a,sourceBounds(a,job)),a,job);
+      process(src??sampled(image,a,sourceBounds(a,job)),a,job);
       if(a.width>side||a.height>side) await new Promise(r=>setTimeout(r,0));
-      return block;
     });
     last={image,settings:a.s,meterEV:a.ev};
     return result;

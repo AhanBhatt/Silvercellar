@@ -41,6 +41,13 @@ async function cycle(browser,phone){
     assert.ok(print!==await photo('b'),'the original should differ from the print');
     if(!phone){
       const y=box.y+box.height/2;
+      await page.evaluate(()=>{
+        window.repaints=0;
+        for(const canvas of document.querySelectorAll('#views .photo')){
+          const ctx=canvas.getContext('2d'),draw=ctx.drawImage.bind(ctx);
+          ctx.drawImage=(...args)=>{window.repaints++;return draw(...args);};
+        }
+      });
       await page.mouse.move(box.x+box.width/2,y);
       await page.mouse.down();
       await page.mouse.move(box.x+.7*box.width,y,{steps:8});
@@ -49,6 +56,8 @@ async function cycle(browser,phone){
       const hits=await page.evaluate(({x,width,y})=>[.6,.8].map(t=>
         document.elementFromPoint(x+width*t,y+60).closest('.pane').id),box);
       assert.deepEqual(hits,['a','b']);
+      await idle();
+      assert.equal(await page.evaluate(()=>window.repaints),0,'divider must reuse both panes');
       assert.ok(await photo('a')===print,'dragging must leave the print in place');
     }
     await press('Compare');await layout('Default view');

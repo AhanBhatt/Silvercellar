@@ -39,6 +39,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   let worker,clip,line,n=0,id=0,pending=false,wanted=false,mode='film',playing=false;
   let busy='',currentJob,pendingProject,resuming=false,disposed=false,playStart=0,storage=true;
   let scope,inspecting=false,inspectId=0,rendered=-1,playTimer;
+  const ahead=[];
   const keyed=()=>line.keys.some(([i])=>i===n);
   const stem=()=>clip.name.replace(/\.[^.]+$/,'')+(splitExport.input.checked?'-split':'-developed');
   const title=node('strong'),meta=node('small'),input=node('input');
@@ -275,10 +276,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
       slider.value=s[field];value.value=(+s[field]).toFixed(2);
       slider.style.setProperty('--fill',100*(slider.value-slider.min)/(slider.max-slider.min)+'%');
     }
-    strip.sync(clip,line,n);
-    clock.textContent=stamp((clip.pts[n]-clip.pts[0])*clip.timeBase);
-    frameCount.textContent='Frame '+(n+1)+' / '+clip.pts.length;
-    shots.textContent='Shot '+(shotAt(clip.cuts,n)+1)+' / '+clip.cuts.length;
+    syncPosition();
     scopeHint.textContent=line.keys.length?'Auto key · '+line.keys.length:'Entire clip';
     scopeHint.classList.toggle('keyed',!!line.keys.length);
     resetLabel(key,keyed()?'Remove key':'Add key');key.classList.toggle('keyed',keyed());
@@ -286,18 +284,29 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     for(const [button,name] of [[original,'original'],[film,'film'],[split,'split']])
       button.setAttribute('aria-pressed',name===mode);
   }
+  function syncPosition(){
+    strip.sync(clip,line,n);
+    clock.textContent=stamp((clip.pts[n]-clip.pts[0])*clip.timeBase);
+    frameCount.textContent='Frame '+(n+1)+' / '+clip.pts.length;
+    shots.textContent='Shot '+(shotAt(clip.cuts,n)+1)+' / '+clip.cuts.length;
+  }
   function request(){
     if(!clip||busy||scope||inspecting)return;
     clearTimeout(playTimer);
+    ahead.length=0;playStart=0;
     id++;
     if(pending){wanted=true;return;}
-    wanted=false;pending=true;
-    worker.postMessage({type:'preview',id,n,line,retryGPU,original:mode==='original',split:mode==='split',
-      maxSize:playing?800:mobile()?1024:1440});
+    wanted=false;requestFrame(n);
+  }
+  function requestFrame(index){
+    pending=true;
+    worker.postMessage({type:'preview',id,n:index,line,retryGPU,original:mode==='original',split:mode==='split',
+      playback:playing,maxSize:playing?800:mobile()?1024:1440});
     retryGPU=false;
   }
   function draw(data){
-    canvas.width=data.width;canvas.height=data.height;
+    if(canvas.width!==data.width)canvas.width=data.width;
+    if(canvas.height!==data.height)canvas.height=data.height;
     ctx.putImageData(new ImageData(data.data,data.width,data.height),0,0);
     if(data.sourceData)ctx.putImageData(new ImageData(data.sourceData,data.width,data.height),
       0,0,0,0,Math.floor(data.width/2),data.height);
@@ -328,6 +337,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   function stop(redraw=false){
     if(!playing)return;
     clearTimeout(playTimer);
+    ahead.length=0;
     playing=false;playStart=0;transportState();
     if(redraw){
       if(rendered>=0)n=rendered;
@@ -339,18 +349,35 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     if(n===clip.pts.length-1)n=0;
     playing=true;playStart=0;transportState();sync();request();
   }
+  function present(data){
+    processor.update({phase:data.backend==='Original'?'original':'film',deviceStatus:data.deviceStatus});
+    draw(data);
+    const message=mode==='split'&&!splitExport.input.checked?'Split preview. To save it, choose Output → Export split video.':
+      line.keys.length?'Keyframes on. Edits add a key at the current frame.':'Editing the entire clip.';
+    if(status.textContent!==message)say(message);
+  }
+  // Render ahead while the current frame is on screen. The playhead and
+  // controls follow presented frames, never speculative worker requests.
   function advance(){
     if(!playing||disposed)return;
-    if(n===clip.pts.length-1){stop(true);return;}
+    clearTimeout(playTimer);
     const now=performance.now(),t=i=>(clip.pts[i]-clip.pts[0])*clip.timeBase*1000;
     if(!playStart)playStart=now-t(n);
-    let next=n+1;
-    while(next+1<clip.pts.length&&t(next)<now-playStart-65)next++;
-    const start=playStart;
-    playTimer=setTimeout(()=>{
-      if(!playing||disposed||start!==playStart)return;
-      n=next;sync();request();
-    },Math.max(0,t(next)+start-now));
+    const elapsed=now-playStart;
+    while(ahead.length>1&&t(ahead[1].n)<=elapsed)ahead.shift();
+    if(ahead.length&&t(ahead[0].n)<=elapsed+1){
+      const data=ahead.shift();
+      n=data.n;
+      if(line.keys.length)sync();else syncPosition();
+      present(data);
+      if(n===clip.pts.length-1){stop(true);return;}
+    }
+    if(ahead.length)playTimer=setTimeout(advance,Math.max(0,t(ahead[0].n)+playStart-performance.now()));
+    // At most one request in flight, plus a few 800px frames waiting.
+    if(pending||ahead.length>=(mobile()?2:4))return;
+    let next=(ahead.at(-1)?.n??n)+1;
+    while(next+1<clip.pts.length&&t(next)<elapsed-65)next++;
+    if(next<clip.pts.length)requestFrame(next);
   }
   function seek(index){
     leave();stop();lastEdit=null;n=clamp(index,0,clip.pts.length-1);sync();request();
@@ -552,11 +579,8 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
         if(busy)return;
         if(wanted){request();return;}
         if(data.id===id){
-          processor.update({phase:data.backend==='Original'?'original':'film',deviceStatus:data.deviceStatus});
-          draw(data);
-          say(mode==='split'&&!splitExport.input.checked?'Split preview. To save it, choose Output → Export split video.':
-            line.keys.length?'Keyframes on. Edits add a key at the current frame.':'Editing the entire clip.');
-          advance();
+          if(playing){ahead.push(data);advance();}
+          else present(data);
         }
         break;
       case 'paused':

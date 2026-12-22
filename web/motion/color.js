@@ -24,8 +24,13 @@ function decode(x,curve){
     default:throw Error('Unsupported source transfer.');
   }
 }
+function inputTable(curve){
+  const table=new Float32Array(65536);
+  for(let i=0;i<table.length;i++)table[i]=decode(i/65535,curve);
+  return table;
+}
 export function linearize(code,curve){
-  if(!tables.has(curve))tables.set(curve,Float32Array.from({length:65536},(_,i)=>decode(i/65535,curve)));
+  if(!tables.has(curve))tables.set(curve,inputTable(curve));
   const table=tables.get(curve),m=matrices[curve],rgb=new Float32Array(code.length);
   if(!m)for(let i=0;i<code.length;i++)rgb[i]=table[code[i]];
   else for(let i=0;i<code.length;i+=3){
@@ -42,21 +47,73 @@ function encode(x,curve){
     const y=(Math.max(0,x)*(203/10000))**(2610/16384);
     return ((3424/4096+2413/128*y)/(1+2392/128*y))**(2523/32);
   }
-  if(curve===4){
-    const y=Math.max(0,x)*3.17955;
-    return y<=1?Math.sqrt(y)*.5:.17883277*Math.log(y-.28466892)+.55991073;
-  }
   throw Error('Unsupported output transfer.');
 }
-export function encode48(rgb,curve){
-  const m=to2020,code=new Uint16Array(rgb.length);
-  for(let i=0;i<rgb.length;i+=3){
-    const r=rgb[i],g=rgb[i+1],b=rgb[i+2];
-    for(let k=0;k<3;k++){
-      const x=curve===0?rgb[i+k]:m[3*k]*r+m[3*k+1]*g+m[3*k+2]*b;
-      if(!Number.isFinite(x))throw Error('Nonfinite video sample.');
-      code[i+k]=Math.max(0,Math.min(65535,encode(x,curve)*65535+.5));
+function encodeHLG(x){
+  if(!Number.isFinite(x))throw Error('Nonfinite video sample.');
+  const y=Math.max(0,x)*3.17955;
+  const value=y<=1?Math.sqrt(y)*.5:.17883277*Math.log(y-.28466892)+.55991073;
+  return Math.min(65535,value*65535+.5);
+}
+const outputTables=new Map();
+function outputTable(curve){
+  let table=outputTables.get(curve);
+  if(!table){
+    // PQ needs more samples in the shadows. Uniform steps in the fourth
+    // root cover scene-linear levels from black to 10,000 nits.
+    table=new Float64Array((curve===3?3*32768:65536)+1);
+    for(let i=0;i<table.length;i++){
+      const x=curve===3?(i/32768)**4:i/65536;
+      table[i]=encode(x,curve)*65535+.5;
     }
+    outputTables.set(curve,table);
   }
+  return table;
+}
+function encodeSample(x,curve,table){
+  if(!Number.isFinite(x))throw Error('Nonfinite video sample.');
+  if(x<=0)return 0;
+  let pos;
+  if(curve===0){
+    if(x>=1)return 65535;
+    if(x<.018)return x*4.5*65535+.5;
+    pos=x*65536;
+    if(pos<Math.ceil(.018*65536))return encode(x,curve)*65535+.5;
+  }else{
+    if(x>=10000/203)return 65535;
+    if(x<1/4096)return encode(x,curve)*65535+.5;
+    pos=Math.sqrt(Math.sqrt(x))*32768;
+  }
+  const i=pos|0,lo=table[i],v=lo+(table[i+1]-lo)*(pos-i);
+  // Interpolation error <= max|f''| * step² / 8. Above the Rec. 709
+  // knee this gives <.00027 code. For PQ in t=x^(1/4) >= 1/8, the
+  // log slope A=t*f'/f <= 2.36 and |t*A'| <= .638*A, so
+  // |f''| <= (2.36²+1.638*2.36)*64 and the error is <.0047 code.
+  // Near either rounding boundary use the exact transfer instead.
+  const k=v|0;
+  return v-k<.005||v-k>.995?encode(x,curve)*65535+.5:k;
+}
+export function encode48(rgb,curve){
+  const code=new Uint16Array(rgb.length),m=to2020;
+  if(curve===0){
+    const table=outputTable(0);
+    for(let i=0;i<rgb.length;i++)code[i]=encodeSample(rgb[i],0,table);
+  }else if(curve===3){
+    const table=outputTable(3);
+    for(let i=0;i<rgb.length;i+=3){
+      const r=rgb[i],g=rgb[i+1],b=rgb[i+2];
+      for(let k=0;k<3;k++){
+        const x=m[3*k]*r+m[3*k+1]*g+m[3*k+2]*b;
+        code[i+k]=encodeSample(x,3,table);
+      }
+    }
+  }else if(curve===4){
+    for(let i=0;i<rgb.length;i+=3){
+      const r=rgb[i],g=rgb[i+1],b=rgb[i+2];
+      code[i]=encodeHLG(m[0]*r+m[1]*g+m[2]*b);
+      code[i+1]=encodeHLG(m[3]*r+m[4]*g+m[5]*b);
+      code[i+2]=encodeHLG(m[6]*r+m[7]*g+m[8]*b);
+    }
+  }else throw Error('Unsupported output transfer.');
   return code;
 }

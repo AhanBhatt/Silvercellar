@@ -25,7 +25,8 @@ struct Params {
     size: vec4u,       // site count x,y and stage buffer dimensions
     flags: vec4f,      // lens diffusion gain, calibration flag, blur axis, Aura blue light
     calibration: array<vec4f,10>,
-    camera: vec4f,     // linear RGB32F source, video transfer (-1 for normal readback)
+    camera: vec2f,     // linear RGB32F source, video transfer (-1 for normal readback)
+    resident: vec2u,   // camera buffer stride and tile offset in pixels
 }
 @group(0) @binding(0) var<uniform> g: Params;
 @group(0) @binding(1) var<storage,read> table: array<f32>;
@@ -78,7 +79,8 @@ fn lookup(base:u32, d:vec3f) -> vec3f {
     let s=mix(mix(readRGB(j),readRGB(j+3),f.z),mix(readRGB(j+159),readRGB(j+162),f.z),f.y);
     return mix(r,s,f.x);
 }
-fn decode(i:u32) -> vec3f {
+fn decode(index:u32) -> vec3f {
+    let i=index+g.resident.y;
     if (g.camera.x>0.) {
         let j=3u*i;
         return bitcast<vec3f>(vec3u(photo[j],photo[j+1],photo[j+2]));
@@ -87,7 +89,7 @@ fn decode(i:u32) -> vec3f {
     return select(pow((d+.055)/1.055,vec3f(2.4)), d/12.92, d<=vec3f(.04045));
 }
 fn sampleSource(q:vec2u) -> vec3f {
-    let stride=u32(g.decode.x);
+    let stride=g.resident.x;
     if (all(g.scale.xy==vec2f(1.))) { return decode(q.y*stride+q.x); }
     // Linear-light area integral, including fractional boundary pixels.
     let start=vec2f(q)*g.scale.xy+g.scale.zw;

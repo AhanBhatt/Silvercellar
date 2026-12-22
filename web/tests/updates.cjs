@@ -40,10 +40,12 @@ function release(id){
 const nextId='2222222222222222',next=release(nextId);
 const mixed={...release('3333333333333333'),'ui/app.js':next['ui/app.js']};
 const broken=release('4444444444444444');
-let live=legacy,stale=false,interrupted=false;
+let live=legacy,stale=false,interrupted=false,cold,offline=false;
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost').pathname;
   const key=url.slice(scope.length)||'index.html',file=path.resolve(root,key);
+  if(offline){res.writeHead(503);res.end();return;}
+  if(cold)cold.push(key);
   if(!url.startsWith(scope)||!file.startsWith(root+path.sep)||!fs.statSync(file,{throwIfNoEntry:false})?.isFile()){
     res.writeHead(404);res.end();return;
   }
@@ -150,6 +152,29 @@ async function main(){
     assert.equal(await old.inputValue('#edit'),'unsaved');
     assert.deepEqual(errors,[]);
     console.log('PASS offline reload after stale JS and unavailable HTML were rejected');
+    await context.close();
+
+    // A first visit can reuse the fresh HTTP cache. The selected runtime
+    // must suffice even if the network disappears before the first mask.
+    live={};cold=[];
+    const fresh=await browser.newPage();
+    await fresh.goto(site);await ready(fresh,2);
+    assert.equal(cold.filter(key=>key==='ui/app.js').length,1);
+    assert.equal(cold.filter(key=>/^studio\/ort-wasm(-simd)?\.wasm$/.test(key)).length,1);
+    offline=true;await fresh.context().setOffline(true);
+    await fresh.reload();await ready(fresh,2);
+    const bytes=await fresh.evaluate(()=>new Promise((resolve,reject)=>{
+      const worker=new Worker('ui/subject-worker.js');
+      worker.onerror=event=>reject(Error(event.message));
+      worker.onmessage=({data})=>{
+        worker.terminate();
+        if(data.error)reject(Error(data.error));
+        else resolve(atob(data.prediction).length);
+      };
+      worker.postMessage(new Uint8ClampedArray(320*320*4).fill(120));
+    }));
+    assert.equal(bytes,320*320*4);
+    console.log('PASS first-install asset reuse and offline AI masking with one runtime');
   }finally{await browser.close();server.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

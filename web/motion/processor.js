@@ -9,7 +9,7 @@ import {linearize,encode48} from './color.js';
 import {checkpoint,clear,begin,put,digest} from './checkpoints.js';
 import {init,openFile,analyze,decodeFrames,segment,assemble,micros,loadHEVC} from './codec.js';
 
-let engine,clip,paused=false,source,previewFrame,mobile=false,deviceStatus;
+let engine,clip,paused=false,source,previewFrame,playbackBatch,mobile=false,deviceStatus;
 let cpuOnly=new URL(self.location).searchParams.has('cpu');
 const status=(message,done=0,total=0,phase,stats)=>postMessage({
   type:'status',message,done,total,phase,stats,deviceStatus,
@@ -73,20 +73,38 @@ function frame(decoded,i){
   frames[i]=null;
   return {width,height,linear};
 }
-async function preview({n,line,original,split,id,maxSize=800,retryGPU}){
+async function previewImage(n,maxSize,playback){
+  // Seeking from the previous keyframe for every playback frame repeats
+  // most of the decoder's work. Cache only a short run of ungraded RGB48
+  // frames. Paused edits and scrubbing never request speculative frames.
+  if(!playback)playbackBatch=null;
+  if(previewFrame?.n===n&&previewFrame.maxSize===maxSize)return previewFrame.image;
+  let batch=playbackBatch;
+  if(!batch||batch.maxSize!==maxSize||!batch.frames[n-batch.start]){
+    const scale=maxSize?Math.min(1,maxSize/Math.max(clip.width,clip.height)):1;
+    const bytes=6*Math.ceil(clip.width*scale)*Math.ceil(clip.height*scale);
+    const limit=Math.max(1,Math.floor((mobile?8:20)*1024**2/bytes));
+    const count=playback?Math.min(8,limit,clip.pts.length-n):1;
+    playbackBatch=null;
+    batch={start:n,maxSize,...await decodeFrames(clip,n,count,maxSize)};
+    if(playback)playbackBatch=batch;
+  }
+  const image=frame(batch,n-batch.start);
+  previewFrame={n,maxSize,image};
+  return image;
+}
+async function preview({n,line,original,split,id,maxSize=800,retryGPU,playback=false}){
   if(retryGPU){cpuOnly=false;release();}
   // Reuse the last decode when editing a paused frame. A split always
   // develops the complete image so halation and grain span the divider.
-  if(previewFrame?.n!==n||previewFrame.maxSize!==maxSize){
-    previewFrame={n,maxSize,image:frame(await decodeFrames(clip,n,1,maxSize),0)};
-  }
-  const {image}=previewFrame,sourceOnly=original&&!split;
+  const image=await previewImage(n,maxSize,playback),sourceOnly=original&&!split;
   const data=sourceOnly?displayRGB(image.linear):(await develop(image,line,n,false)).data;
   const sourceData=split?displayRGB(image.linear):undefined;
   postMessage({type:'frame',id,n,width:image.width,height:image.height,data,sourceData,
     deviceStatus,backend:sourceOnly?'Original':engine.backend},sourceData?[data.buffer,sourceData.buffer]:[data.buffer]);
 }
 async function inspect({n,line,id}){
+  playbackBatch=null;
   // Transfer a new native-resolution frame. The engine can still refer to
   // the cached preview, so never detach its buffers for the microscope.
   const image=frame(await decodeFrames(clip,n,1),0);
@@ -94,7 +112,7 @@ async function inspect({n,line,id}){
 }
 async function index({file,input,expected,mobile:compact,output_fps}){
   mobile=compact??mobile;
-  previewFrame=null;
+  previewFrame=playbackBatch=null;
   status('Loading video processor…');
   await init();
   let hash=clip?.digest;
@@ -122,7 +140,7 @@ function splitFrame({linear,width,height},film){
   }
 }
 async function renderMovie({line,recover,position,split=false}){
-  previewFrame=null;
+  previewFrame=playbackBatch=null;
   paused=false;
   const {timeline,indices}=exportPlan(clip,line.output_fps);
   if(line.codec===5&&(recover||line.output_curve!==0))
