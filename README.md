@@ -1,4 +1,4 @@
-[![Silvercellar · Film darkroom for the browser and Windows](docs/gallery/cover.jpg)](https://ahanbhatt.github.io/Silvercellar/)
+[![Silvercellar · From pixels to film grains](docs/gallery/cover.jpg)](https://ahanbhatt.github.io/Silvercellar/)
 
 <p align="center">
   <a href="https://ahanbhatt.github.io/Silvercellar/"><img src="docs/gallery/open-darkroom.svg" width="408" alt="Open Silvercellar in your browser"></a>
@@ -13,9 +13,11 @@
 
 ## What Silvercellar does and why I built it
 
-Silvercellar is a digital darkroom that lets you develop a photograph on 56 simulated films. You can change the exposure, scan the negative or make a print, then zoom into the emulsion to see how the image formed.
+Silvercellar uses the physics of light and the chemistry of film to simulate what your digital photo would look like if you’d shot it on film. Choose from 56 films, adjust the exposure, then scan the negative or make a print.
 
-I wanted to try several films on the same patch of light without losing my place. [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) got me hooked on looking at grain, but I found it hard to compare ideas quickly while waiting for each frame to develop. [spektrafilm](https://github.com/andreavolpato/spektrafilm) taught me how to model light passing through film. I built the tools I missed in that workflow, including a phone darkroom, side-by-side comparisons across a roll and editable recipes matched to a reference photo.
+**Silvercellar turns pixels into simulated film grains.** It uses each pixel’s color and brightness to estimate how light would expose tiny silver halide crystals in the film. Zoom in with **Strata**, the 3D microscope, to see the silver grains or dye clouds that form your image.
+
+I wanted to try several films on the same patch of light without losing my place. [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) got me hooked on looking at grain, but I found it hard to compare ideas quickly while waiting for each frame to develop. [spektrafilm](https://github.com/andreavolpato/spektrafilm) taught me how to model light passing through film. I built the tools I missed in that workflow, including a phone editor, side-by-side comparisons across a roll and editable recipes matched to a reference photo.
 
 Both projects were huge inspirations. Thank you to Andrea Volpato and the spektrafilm contributors for sharing their research and code, and to Aanalog for AaronFilm’s Grain Microscope.
 
@@ -42,8 +44,6 @@ Tap **Split** and drag across the streetlamp to compare Chrome with the original
 Tap **Compare** for two full prints side by side. **Default view** brings you back to your developed photo. To remove a photo from the roll, hold its thumbnail or right-click it on a computer.
 
 [Phone editor](docs/gallery/phone-chrome.png) · [Cross-section](docs/gallery/phone-section.png) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
-
-These are real browser captures in Edge’s phone layout with touch emulation. Performance on physical phones still needs testing.
 
 <a id="from-the-street-to-the-emulsion"></a>
 <a id="inside-the-darkroom"></a>
@@ -111,7 +111,7 @@ The same settings in two kinds of light. For a close portrait after dark, use fl
 
 **No account or installation required.** GitHub Pages delivers the app and film data. Your browser [develops the photo on your device](docs/BROWSER.md#what-leaves-your-device) using WebGPU or, when unavailable, WebAssembly. Silvercellar never uploads your photo. You decide where to save or share an export. You can also [download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
 
-The [browser darkroom](docs/BROWSER.md) can develop [high-precision RAW and HDR images](web/raw/README.md), [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) and proof a print through an ICC profile. Open **…** to build a local catalog, queue a roll or [develop video](docs/BROWSER.md#develop-video). Save 16-bit PNG or TIFF, float TIFF or OpenEXR for further editing.
+The [browser app](docs/BROWSER.md) can develop [high-precision RAW and HDR images](web/raw/README.md), [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) and proof a print through an ICC profile. Open **…** to build a local catalog, queue a roll or [develop video](docs/BROWSER.md#develop-video). Save 16-bit PNG or TIFF, float TIFF or OpenEXR for further editing.
 
 On a computer, the [GPU indicator](docs/BROWSER.md#hardware-and-feature-limits) shows which processor is developing the photo. Hover or click for details. Strata has a software renderer when WebGL 2 is unavailable.
 
@@ -121,7 +121,7 @@ Choose Windows for [direct editor integrations](docs/EDITORS.md), native GPU bac
 
 Run **Silvercellar-2.2.0-Setup-x64.exe** or extract the entire portable ZIP and open **Silvercellar.exe**. Both include two sample photographs. The Windows binaries are unsigned. Check their [SHA-256 digests](docs/STRATA_QA.md) before opening them.
 
-1. Drag a file or folder onto the darkroom. Select the **film canister** to choose a stock.
+1. Drag a file or folder into Silvercellar. Select the **film canister** to choose a stock.
 2. Try **Contact sheet** to compare stocks at one meter reading. Choose **Test strip** to bracket the exposure. Hold **Space** to see the original.
 3. Press **Ctrl+E** to export. The original stays where you put it. The catalog keeps the recipe and grain seed for every version.
 
@@ -155,7 +155,9 @@ An independent calculation reconstructed 576 pixels from site records and film r
 
 </details>
 
-## Prints from the darkroom
+<a id="prints-from-the-darkroom"></a>
+
+## Digital photos and film prints
 
 In the Hamburg photograph, look at the fading light on the windows. In Hansaplatz, follow the light from the lamp across the stonework. Each pair starts with the same decoded pixels. The links below open the full-size JPEG proofs.
 

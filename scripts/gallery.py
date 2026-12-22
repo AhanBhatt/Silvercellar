@@ -55,7 +55,7 @@ def hero(image):
         mark=icon.resize((88,88),Image.Resampling.LANCZOS)
         canvas.paste(mark,(55,75),mark)
     text(d,165,96,"S I L V E R   /   0 2",22,GOLD)
-    text(d,165,130,"DIGITAL DARKROOM",20,MUTED)
+    text(d,165,130,"FROM PIXELS TO FILM GRAINS",20,MUTED)
     text(d,47,231,"Silver",119,PAPER,1)
     text(d,48,339,"cellar",130,PAPER,2)
     d.line((56,523,543,523),fill="#625945",width=2)
