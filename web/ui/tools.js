@@ -584,7 +584,7 @@ async function match(api,reference,locked,deep,check,status,preview){
 
 function referenceMatch(api){
   const {shell,status,start,stop}=panel(api.show,'Match a reference');
-  const pick=el('input'); pick.type='file'; pick.accept='image/*,'+rawAccept; pick.hidden=true;
+  const pick=el('input'); pick.type='file'; pick.accept='image/*,.tiff,.tif,.hdr,.exr,.heif,.heic,.hif,'+rawAccept; pick.hidden=true;
   const choose=button('Choose reference',()=>pick.click());
   const deep=option('Search all '+api.catalog.stocks.length+' films');
   const controls=el('details'),locks=el('div','','row'),inputs={};
@@ -648,11 +648,24 @@ function referenceMatch(api){
       status.textContent=frames.length+' frames compared.'+(skipped?' '+skipped+' images unavailable.':'');
     }finally{if(check.live()) setBusy(false);}
   }));
-  const actions=row(pages,compare);
+  let saved=false;
+  const saveThree=button('Save three',start(async check=>{
+    const title=(file.textContent||'Reference').replace(/\.[^.]+$/,'').slice(0,48);
+    saveThree.disabled=true;
+    try{
+      await api.saveThree(candidates.map(({recipe},i)=>({
+        name:title+' · '+('ABC'[i])+' · '+api.catalog.stocks[recipe.stock].name,settings:{...recipe}
+      })));
+      check();saved=true;status.textContent='Saved three recipes in the local catalog.';
+    }catch(e){saveThree.disabled=false;throw e;}
+  }));
+  saveThree.hidden=!api.saveThree;
+  compare.hidden=api.frames.length<2;
+  const actions=row(saveThree,pages,compare);
   actions.hidden=true;
   pages.onchange=()=>{roll.replaceChildren();status.textContent='Choose Compare across the roll to develop these frames.';};
   function resetProofs(){
-    candidates=[];actions.hidden=true;results.replaceChildren();roll.replaceChildren();
+    candidates=[];actions.hidden=true;saved=false;results.replaceChildren();roll.replaceChildren();
   }
   const file=el('small');
   file.style.overflowWrap='anywhere';
@@ -662,6 +675,7 @@ function referenceMatch(api){
   function setBusy(value){
     busy=value;
     submit.disabled=!target||value;
+    saveThree.disabled=value||saved;
     choose.disabled=deep.box.disabled=pages.disabled=compare.disabled=value;
     for(const {box} of Object.values(inputs)) box.disabled=value;
     cancel.hidden=!value;
@@ -676,7 +690,7 @@ function referenceMatch(api){
       });
       check();
       b.replaceChildren(display(ranked[0].image),el('small','Closest · '+api.catalog.stocks[ranked[0].recipe.stock].name));
-      candidates=ranked;actions.hidden=api.frames.length<2;
+      candidates=ranked;actions.hidden=compare.hidden&&saveThree.hidden;
       for(const v of ranked){
         const s=v.recipe;
         const title=api.catalog.stocks[s.stock].name;
@@ -691,9 +705,8 @@ function referenceMatch(api){
   const cancel=button('Stop',()=>{
     stop();setBusy(false);status.textContent='Stopped.';
   });
-  pick.onchange=start(async check=>{
-    const blob=pick.files[0]; pick.value='';
-    if(!blob) return;
+  const load=blob=>start(async check=>{
+    if(!blob||busy) return;
     target=null; setBusy(true); file.textContent=blob.name;
     resetProofs(); a.replaceChildren(); b.replaceChildren();
     status.textContent='Reading reference…';
@@ -703,7 +716,10 @@ function referenceMatch(api){
       a.append(display(ref),el('small','Reference'));
       status.textContent='Choose search depth or lock parameters before matching.';
     } finally {if(check.live()) setBusy(false);}
-  });
+  })();
+  pick.onchange=()=>{const blob=pick.files[0];pick.value='';load(blob);};
+  shell.ondragover=e=>{e.stopPropagation();e.preventDefault();};
+  shell.ondrop=e=>{e.stopPropagation();e.preventDefault();if(!busy)load(e.dataTransfer.files[0]);};
   setBusy(false);
   shell.append(description,pick,row(choose,file),preview,deep.node,warning,controls,row(submit,cancel),status,results,actions,roll);
 }
@@ -787,7 +803,7 @@ async function checksum(blob,check){
   }
   return (state^0xffffffff)>>>0;
 }
-function zip(){
+export function zip(){
   const data=[],directory=[];
   let offset=0,dirSize=0;
   function header(bytes,short,long){
@@ -943,9 +959,10 @@ export function tools(api){
   return [
     {name:'Suggest five developments',run:()=>suggestions(api)},
     {name:'Match a reference',run:()=>referenceMatch(api)},
-    {name:'Export a .cube LUT',run:()=>cube(api)},
-    {name:'Develop the roll',run:()=>batch(api)}
+    {name:'Export a .cube LUT',group:'files',run:()=>cube(api)},
+    {name:'Virtual rolls',group:'organize',run:async()=>{const {virtualRoll}=await import('./roll.js');virtualRoll(api);}},
+    {name:'Develop the roll',group:'organize',run:()=>batch(api)}
   ];
 }
 
-export {sample,el,row,button,panel,display};
+export {sample,el,row,button,panel,display,select,option,referenceMatch};

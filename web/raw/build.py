@@ -58,7 +58,7 @@ def compile_raw(source, wrapper, compiler, dest):
         objects = list(workers.map(compile_one, files))
     subprocess.run([*cc, str(wrapper), *objects, "-lunwind", "-mexec-model=reactor",
                     "-mllvm", "-wasm-use-legacy-eh", "-Wl,-mllvm,-wasm-use-legacy-eh",
-                    "-Wl,--export=decode,--export=rgba,--export=image_width,--export=image_height,"
+                    "-Wl,--export=decode,--export=read_rows,--export=image_width,--export=image_height,"
                     "--export=malloc,--strip-all,--max-memory=1073741824,-z,stack-size=8388608",
                     "-o", str(dest)], check=True)
 

@@ -122,6 +122,10 @@ dialog::backdrop{background:#070709bb}
 h2,h3,p{margin:0}h2{font-size:17px;font-weight:600}h3{font-size:14px}a{color:var(--gold)}
 .stack,#content{display:grid;gap:12px;min-width:0}.row{flex-wrap:wrap}
 .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.menuGroup h3{grid-column:1/-1;color:var(--gold);font-size:13px}
+.menuGroup+.menuGroup{border-top:1px solid var(--edge);padding-top:12px}
+.menuGroup button{min-height:40px;font-size:13px;line-height:1.25}
+@media(max-width:570px){.grid.menuGroup{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.menuGroup button{min-height:44px}}
 #content img,#content canvas{display:block;max-width:100%}
 #content button{white-space:normal}
 .photoSave button{min-height:44px}

@@ -7,6 +7,9 @@
 <meta name="description" content="Develop a photograph locally and zoom into the emulsion with Strata. An offline film darkroom for your browser.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Silvercellar · Film darkroom</title>
+<link rel="stylesheet" href="ui/device.css">
+<link rel="stylesheet" href="ui/catalog.css">
+<link rel="stylesheet" href="ui/motion.css">
 <link rel="icon" href="mark.svg"><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="ui/darkroom.css"><link rel="stylesheet" href="ui/masks.css">
 <script type="module" src="ui/app.js"></script>
 </head>
@@ -21,6 +24,21 @@
     <button id="test" data-icon="strip">Test strip</button>
   </div>
   <div class="end">
+    <div id="gpuBox">
+      <button id="gpu" aria-controls="gpuDetails" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 32 22" width="28" height="20" fill="none" stroke="currentColor" stroke-width="1.4">
+          <path d="M.5 1h3v19M4 3h25l2 2v11H4M8 17v2h12v-2M23 17v2h3v-2"/>
+          <g transform="translate(11 9.5)"><circle r="4.9"/><path class="fan" d="M-3.6 0h7.2M0-3.6v7.2M-2.5-2.5l5 5m-5 0 5-5"/></g>
+          <g transform="translate(23.5 9.5)"><circle r="4.9"/><path class="fan" d="M-3.6 0h7.2M0-3.6v7.2M-2.5-2.5l5 5m-5 0 5-5"/></g>
+        </svg><span>Checking GPU</span>
+      </button>
+      <div id="gpuDetails" hidden>
+        <strong id="gpuTitle"></strong>
+        <p id="gpuStats"></p>
+        <p id="gpuHelp">Processing can continue on your CPU. If the indicator stays red after a retry, check graphics acceleration in your browser. In Brave, open <code>brave://gpu</code> and check WebGPU and any driver warnings. Save before restarting your browser.</p>
+        <button id="gpuRetry" class="rim">Retry GPU</button>
+      </div>
+    </div>
     <button id="undo" data-icon="undo" title="Undo" disabled></button><button id="redo" data-icon="redo" title="Redo" disabled></button>
     <button id="export" data-icon="export" class="primary" disabled>Export</button>
     <button id="more" data-icon="more" title="Tools and help"></button>

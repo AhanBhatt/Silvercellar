@@ -13,15 +13,33 @@ const clipped = (n,lo,hi) => Math.max(lo,Math.min(n,hi));
 
 export async function createEngine() {
   if (!navigator.gpu) throw new Error('WebGPU is unavailable.');
-  const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}) ??
-                await navigator.gpu.requestAdapter({featureLevel:'compatibility'});
-  if (!adapter) throw new Error('No WebGPU adapter is available.');
+  // A requested power preference can fail even when the browser's default
+  // adapter works. Probe hardware before accepting a software implementation.
+  let fallback, failure;
+  for(const options of [{powerPreference:'high-performance'},{},{powerPreference:'low-power'},{featureLevel:'compatibility'}]){
+    try{
+      const a=await navigator.gpu.requestAdapter(options);
+      if(!a)continue;
+      const info=a.info||{};
+      const name=[info.vendor,info.architecture,info.description].join(' ');
+      if(info.isFallbackAdapter||a.isFallbackAdapter||/swiftshader|llvmpipe|software rasterizer|microsoft basic render|lavapipe/i.test(name)){
+        fallback??=a;continue;
+      }
+      // Some drivers advertise a binding size they reject at device creation.
+      // Subsequent preferences use the WebGPU baseline, including the same GPU.
+      return await createDeveloper(a,false,!failure);
+    }catch(e){failure=e;}
+  }
+  if(fallback)return createDeveloper(fallback,true,false);
+  throw failure||new Error('The browser did not offer a WebGPU adapter.');
+}
+async function createDeveloper(adapter,software,allowLarge) {
   // Keep a 48 MP camera frame resident for desktop adjustments when
   // supported. A higher binding limit alone allocates no device memory.
   const mobile=/Mobi|iPad|iPhone|Android/i.test(navigator.userAgent||'');
   const roomy=!mobile&&(navigator.deviceMemory??8)>=8;
   const bytes=208*1024*1024;
-  const large=roomy&&adapter.limits.maxStorageBufferBindingSize>=bytes&&adapter.limits.maxBufferSize>=bytes;
+  const large=allowLarge&&roomy&&adapter.limits.maxStorageBufferBindingSize>=bytes&&adapter.limits.maxBufferSize>=bytes;
   const device=await adapter.requestDevice(large?{requiredLimits:{maxStorageBufferBindingSize:bytes}}:{});
   const previewBudget=mobile?52e6:large?bytes:100e6;
   try {
@@ -43,7 +61,9 @@ export async function createEngine() {
         label:'Film '+entryPoint,layout:pipelineLayout,compute:{module:shader,entryPoint}
       })
     ])));
-    return new Developer(device,layout,pipelines,adapter.info,previewBudget);
+    const developer=new Developer(device,layout,pipelines,adapter.info,previewBudget);
+    developer.software=software;
+    return developer;
   } catch(error) {
     device.destroy();
     throw error;
@@ -194,11 +214,12 @@ function commands(a,job,tile,u,reuse) {
 
 function cameraPixels(image,u) {
   const [w,h,ox,oy]=u.subarray(44,48);
-  if (w===image.width && ox===0) return image.data.subarray(4*oy*w,4*(oy+h)*w);
-  const cropped=new Uint8Array(w*h*4);
+  const src=image.linear??image.data,c=image.linear?3:4;
+  if (w===image.width && ox===0) return src.subarray(c*oy*w,c*(oy+h)*w);
+  const cropped=image.linear?new Float32Array(w*h*3):new Uint8Array(w*h*4);
   for (let j=0;j<h;j++) {
-    const start=4*((j+oy)*image.width+ox);
-    cropped.set(image.data.subarray(start,start+w*4),j*w*4);
+    const start=c*((j+oy)*image.width+ox);
+    cropped.set(src.subarray(start,start+w*c),j*w*c);
   }
   return cropped;
 }
@@ -255,7 +276,8 @@ class Developer {
       }
     }
     const u=parameters(a,job,tile);
-    const srcBytes=u[44]*u[45]*4;
+    u[124]=+!!image.linear;
+    const srcBytes=u[44]*u[45]*(image.linear?12:4);
     const outBytes=job.sites ? job.sites.nx*job.sites.ny*a.layers*72 :
                       job.width*job.height*(job.linear?12:4);
     const capacity=Math.max(job.width*job.height,tile.width*tile.height)*16;
@@ -334,8 +356,9 @@ class Developer {
     const srcFactor=Math.max(a.sourceWidth/a.sampledWidth,a.sourceHeight/a.sampledHeight);
     // Exports and microscope crops retain the small tiled working set.
     const maxUpload=Math.min(this.limit,a.preview?this.previewBudget:this.mobile?52e6:100e6);
-    const inputBudget=a.sourceWidth*a.sourceHeight*4<=maxUpload ?
-      Math.max(a.sampledWidth,a.sampledHeight) : Math.sqrt(maxUpload/4)/srcFactor;
+    const sampleBytes=image.linear?12:4;
+    const inputBudget=a.sourceWidth*a.sourceHeight*sampleBytes<=maxUpload ?
+      Math.max(a.sampledWidth,a.sampledHeight) : Math.sqrt(maxUpload/sampleBytes)/srcFactor;
     // Keep shader dispatch duration bounded on coarse, high-area apertures.
     const cost=a.preview||!a.grain ? 12 : Math.max(12,a.pitch/a.cell);
     const maxSide=Math.min(this.tileSize,Math.max(32,this.tileSize*24/cost),

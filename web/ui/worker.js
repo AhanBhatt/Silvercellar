@@ -1,15 +1,24 @@
 // One immutable source and one engine per viewport. Only local blobs cross this boundary.
-import {isRaw,decodeRaw} from '../raw/index.js';
+import {isRaw,isRaster,decodeRaw} from '../raw/index.js';
 import {lighting,lamplight} from './lamplight.js';
-import {catalog,profile} from '../engine/profile.js';
+import {catalog,profile,displayRGB} from '../engine/profile.js';
 import {signature,applyLens} from '../optics/index.js';
 import {createEngine,meter} from '../engine/index.js';
 import {createCPU} from '../cpu/index.js';
 
 let image,maskedBy,optics,engine,latest=0,discarded=0,lastSettings,source,queue=Promise.resolve();
 async function decode(blob){
+  if(blob.linear instanceof Float32Array){
+    if(blob.linear.length!==blob.width*blob.height*3)throw new RangeError('Invalid linear RGB frame.');
+    if(!blob.data)blob.data=displayRGB(blob.linear);
+    return blob;
+  }
   if(blob.data instanceof Uint8ClampedArray) return blob;
   if(isRaw(blob))return decodeRaw(blob);
+  if(isRaster(blob)){
+    const raster=await (await import('../raw/raster.js')).decodeRaster(blob);
+    if(raster)return raster;
+  }
   let bitmap;
   try{bitmap=await createImageBitmap(blob,{imageOrientation:'from-image'});}
   catch{throw new Error('This browser cannot decode the file. Try a JPEG, PNG, AVIF or WebP.');}
@@ -24,14 +33,33 @@ async function decode(blob){
   return {width,height,data};
 }
 const notify=(id,update)=>postMessage({id,...update});
-async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,depthMap,cpu}){
+function deviceStatus(reason=''){
+  const {backend,info={},device,software}=engine;
+  postMessage({deviceStatus:{backend,software,reason,adapter:[info.vendor,info.architecture,info.description].filter(Boolean).join(' · '),
+    buffer:device?.limits?.maxStorageBufferBindingSize}});
+}
+let extra,secondImage,exposure;
+async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,depthMap,cpu,second}){
+  if(second!==undefined){extra=second;secondImage=exposure=lastSettings=null;}
   const cancel=()=>latest>rev||!!opts.viewport&&id<=discarded;
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');
   if(!engine){
-    if(!cpu) try{engine=await createEngine();}catch(err){console.warn('WebGPU unavailable',err.message);}
+    let reason=cpu?'CPU mode was selected for this session.':'';
+    if(!cpu) try{engine=await createEngine();}catch(err){reason=err.message;console.warn('WebGPU unavailable',reason);}
     engine??=await createCPU();
+    deviceStatus(reason);
+    const active=engine;
+    active.device?.lost.then(info=>{
+      if(engine===active&&info.reason!=='destroyed')
+        postMessage({deviceStatus:{backend:'Disconnected',reason:info.message||'The browser lost the WebGPU device.'}});
+    });
   }
-  if(input){source=null;source=await decode(input);image=null;}
+  if(input){
+    // The previous lens pass, composite and mask cache can each retain
+    // an entire float frame. Release them before decoding a replacement.
+    source=image=optics=exposure=lastSettings=null;
+    source=await decode(input);
+  }
   if(cancel()) throw new DOMException('Canceled','AbortError');
   if(!source) throw new Error('Open a photo first.');
 
@@ -41,15 +69,17 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
     postMessage({id,backend:engine.backend,result:{width,height,data:copy}},[copy.buffer]);
     return;
   }
+  const printMasks=masks?.filter(m=>m.print&&m.enabled);
+  masks=masks?.filter(m=>!m.print);
   const edits=negativeScan||masks?.length?JSON.stringify([negativeScan,masks]):'';
   if(!image||maskedBy!==edits){
     let prepared=source;
     if(edits){
-      prepared={...source,data:source.data.slice()};
+      prepared={...source,data:source.data.slice(),linear:source.linear?.slice()};
       if(negativeScan)(await import('./invert.js')).invert(prepared,negativeScan);
       if(masks?.length)(await import('./masks.js')).adjust(prepared,masks);
     }
-    image=prepared;maskedBy=edits;lastSettings=null;optics=null;
+    image=prepared;maskedBy=edits;lastSettings=null;optics=exposure=null;
   }
   let initial=null;
   if(type==='preview'&&opts.autoLight&&!edits&&!opts.negative&&opts.layer===-1){
@@ -81,7 +111,16 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
     lastSettings=null;
   }
   if(!preset)optics=null;
-  const camera=optics?.data??image;
+  let camera=optics?.data??image;
+  if(extra||settings.leaks||settings.pressure){
+    const key=[settings.double_ev,settings.leaks,settings.pressure,settings.seed,settings.format].join('/');
+    if(exposure?.key!==key||exposure.base!==camera){
+      const {expose}=await import('./material.js');
+      if(extra&&!secondImage)secondImage=await decode(extra);
+      exposure={base:camera,key,data:await expose(camera,settings,secondImage)};
+    }
+    camera=exposure.data;
+  }else exposure=null;
   const meterEV=opts.meterEV??meter(image);
   async function compute(){
     const key=JSON.stringify([settings,meterEV]);
@@ -94,7 +133,10 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
     }
     const o={...opts,cancel,meterEV,meterSource:image,progress:value=>notify(id,{progress:type==='precision'?value*.8:value})};
     if(engine.backend==='WebAssembly' && o.maxSize && type==='preview') o.maxSize=Math.min(o.maxSize,560);
+    const finish=!o.negative&&!(o.layer>=0)&&(settings.texture||settings.scratches||printMasks?.length);
+    if(finish)o.linear=true;
     const result=await engine.develop(camera,settings,o);
+    if(finish)await (await import('./material.js')).finish(result,settings,o.region,printMasks,opts.linear);
     lastSettings=key;
     return result;
   }
@@ -104,6 +146,7 @@ async function handle({id,rev,type,input,settings,opts={},masks,negativeScan,dep
     if(e.name==='AbortError'||engine.backend==='WebAssembly'||e.message.includes('fetch')) throw e;
     console.warn('Retried on the CPU',e.message);
     engine.destroy();engine=await createCPU();lastSettings=null;
+    deviceStatus(e.message);
     result=await compute();
   }
   if(cancel()&&!input) throw new DOMException('Canceled','AbortError');

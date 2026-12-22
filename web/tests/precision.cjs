@@ -11,7 +11,7 @@ const work=path.join(root,'.cache/precision-test');
 const cpu=process.argv.includes('--cpu');
 const url=process.env.SITE || 'http://127.0.0.1:7142/';
 const python=process.env.PYTHON || path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
-const formats=[['png16','png','image/png'],['tiff32','tif','image/tiff'],['exr','exr','image/x-exr']];
+const formats=[['png16','png','image/png'],['tiff16','tiff','image/tiff'],['tiff32','tif','image/tiff'],['exr','exr','image/x-exr']];
 const cases=[[1,1],[31,37],[1021,677],[17,8091]];
 
 async function numeric(){
@@ -76,7 +76,7 @@ async function gui(){
         page.waitForEvent('download',{timeout:180000}),
         page.locator('#content button.primary').click()
       ]);
-      assert.ok(file.suggestedFilename().toLowerCase().endsWith('.'+ext));
+      assert.ok(file.suggestedFilename().toLowerCase().endsWith('.'+(kind==='tiff16'?'tif':ext)));
       await file.saveAs(path.join(work,'photo.'+ext));
       times[kind]=Date.now()-start;
       await page.locator('#close').click();
@@ -104,7 +104,7 @@ print('OpenImageIO',oiio.VERSION_STRING)
 
 def check(base,w,h,original=None):
     rgb=None
-    for ext in ('tif','exr','png'):
+    for ext in ('tif','exr','png','tiff'):
         path=base.with_suffix('.'+ext)
         src=oiio.ImageInput.open(str(path))
         if not src:
@@ -113,14 +113,14 @@ def check(base,w,h,original=None):
             spec=src.spec()
             assert (spec.width,spec.height,spec.nchannels)==(w,h,3)
             assert tuple(spec.channelnames)==('R','G','B')
-            dtype=oiio.UINT16 if ext=='png' else oiio.FLOAT
+            dtype=oiio.UINT16 if ext in ('png','tiff') else oiio.FLOAT
             assert spec.format==dtype
             if ext=='exr':
                 np.testing.assert_allclose(spec.getattribute('chromaticities'),
                                            (*imaging.PRIMARIES[1],*imaging.D65),atol=1e-7)
             else:
                 embedded=bytes(spec.getattribute('ICCProfile'))
-                assert embedded==(imaging.SRGB if ext=='png' else imaging.LINEAR)
+                assert embedded==(imaging.SRGB if ext in ('png','tiff') else imaging.LINEAR)
             data=src.read_image(dtype)
             assert data is not None,src.geterror()
         finally:
@@ -139,7 +139,7 @@ def check(base,w,h,original=None):
             np.testing.assert_array_equal(data,exact)
             err=abs(data.astype('i4')-imaging._integer(rgb,np.uint16))
             assert err.max()<=1
-            print(base.name,w,h,'float bits preserved, exact PNG codes, desktop peak',err.max())
+            print(base.name,w,h,'float bits preserved, exact',ext,'codes, desktop peak',err.max())
     if original is None:
         assert np.unique(data).size>256
         from PIL import Image

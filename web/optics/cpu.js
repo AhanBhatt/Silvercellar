@@ -14,7 +14,7 @@ async function moduleForLens() {
 }
 
 export async function applyCPU(image,params,depth,cancel) {
-  const {width:w,height:h,data}=image;
+  const {width:w,height:h,data,linear}=image;
   const check=()=>{if(cancel?.())throw new DOMException('Lens canceled','AbortError');};
   check();
   const {pitch,f,n,blades,swirl,soft,ca,distortion,flare,ghost,vig,focus,amount,ratio}=params;
@@ -26,7 +26,8 @@ export async function applyCPU(image,params,depth,cancel) {
   for(const dim of [w,h,dw,dh]){
     if(!Number.isInteger(dim)||dim<1||dim>131072)throw new RangeError('Invalid lens image size.');
   }
-  if(data.length!==w*h*4||data.BYTES_PER_ELEMENT!==1||z.length!==dw*dh||z.BYTES_PER_ELEMENT!==1)
+  if(data.length!==w*h*4||data.BYTES_PER_ELEMENT!==1||z.length!==dw*dh||z.BYTES_PER_ELEMENT!==1||
+     (linear&&(!(linear instanceof Float32Array)||linear.length!==w*h*3)))
     throw new RangeError('Invalid lens image or depth plane.');
   const scatter=!!(flare||ghost||ratio!==1);
   const scale=Math.min(1,1024/Math.max(w,h));
@@ -49,7 +50,13 @@ export async function applyCPU(image,params,depth,cancel) {
     new Uint8Array(buffer,map,z.length).set(z);
     const stages=[0,...(amount?[1]:[]),...(soft?[2,3,4,5]:[]),6,...(scatter?[7]:[]),8];
     let last=performance.now();
+    const output=linear?new Float32Array(linear.length):undefined;
+    // Reuse the alternate PSF buffer as the unmapped input to stage 0 and
+    // the final float output of stage 8. This keeps peak WASM memory fixed.
+    const inputPlane=new Float32Array(buffer,work+(amount?4*pixels:0),pixels);
+    const outputPlane=new Float32Array(buffer,work+4*pixels,pixels);
     for(let c=0;c<3;c++) for(const stage of stages){
+      if(linear&&stage===0)for(let i=0;i<pixels;i++)inputPlane[i]=linear[i*3+c];
       const rows=stage===7?h:Math.max(1,Math.floor((stage===1?16000:250000)/w));
       for(let y=0;y<h;y+=rows){
         if(performance.now()-last>30){
@@ -57,11 +64,12 @@ export async function applyCPU(image,params,depth,cancel) {
           last=performance.now();
         }
         check();
-        api.lens(stage,c,y,Math.min(h,y+rows),w,h,sw,sh,raw,map,dw,dh,ptr,work,scatter?lights:0);
+        api.lens(stage,c,y,Math.min(h,y+rows),w,h,sw,sh,raw,map,dw,dh,ptr,work,scatter?lights:0,+!!linear);
       }
+      if(linear&&stage===8)for(let i=0;i<pixels;i++)output[i*3+c]=outputPlane[i];
     }
     const out=rgba.slice();
     if(amount)for(let i=3;i<data.length;i+=4)out[i]=data[i];
-    return {width:w,height:h,data:out};
+    return {width:w,height:h,data:out,linear:output};
   } finally {api.free(ptr);}
 }

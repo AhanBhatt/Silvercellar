@@ -9,6 +9,7 @@ const sRGB=decode64('eJx1kbtLw1AUxn+tiqLVDhYRccig4mBBFMRRKthFHWoFX0sT+xDSGpIUKa6
 const linear=decode64('AAACNGxjbXMEQAAAbW50clJHQiBYWVogB+cACwAOABYADQAUYWNzcE1TRlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1sY21zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZGVzYwAAAQgAAAAwY3BydAAAATgAAABMd3RwdAAAAYQAAAAUY2hhZAAAAZgAAAAsclhZWgAAAcQAAAAUYlhZWgAAAdgAAAAUZ1hZWgAAAewAAAAUclRSQwAAAgAAAAAQZ1RSQwAAAgAAAAAQYlRSQwAAAgAAAAAQY2hybQAAAhAAAAAkbWx1YwAAAAAAAAABAAAADGVuVVMAAAAUAAAAHABMAGkAbgBlAGEAcgAgAFIARwBCbWx1YwAAAAAAAAABAAAADGVuVVMAAAAwAAAAHABOAG8AIABjAG8AcAB5AHIAaQBnAGgAdAAsACAAdQBzAGUAIABmAHIAZQBlAGwAeVhZWiAAAAAAAAD21gABAAAAANMtc2YzMgAAAAAAAQxCAAAF3v//8yUAAAeTAAD9kP//+6H///2iAAAD3AAAwG5YWVogAAAAAAAAb6AAADj1AAADkFhZWiAAAAAAAAAknwAAD4QAALbDWFlaIAAAAAAAAGKXAAC3hwAAGNlwYXJhAAAAAAAAAAAAAQAAY2hybQAAAAAAAwAAAACj1wAAVHsAAEzNAACZmgAAJmYAAA9c');
 
 const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+export {linear as linearProfile};
 const chunkSize=1024*1024;
 function u32(n,le=true) {
   const a=new Uint8Array(4);
@@ -106,12 +107,20 @@ async function png16({width,height,data},step) {
   return new Blob(parts,{type:'image/png'});
 }
 
-async function tiff32({width,height,data},step) {
-  // Classic TIFF, little endian, contiguous RGB, IEEE floating-point strips.
-  const rows=Math.min(height,Math.max(1,Math.floor(chunkSize/(12*width))));
+async function tiff({width,height,data},step,integer) {
+  // Classic TIFF, little endian, contiguous RGB. Use the same profile and
+  // nearest sRGB code as PNG16. Float strips stay linear and bit-exact.
+  const bits=integer?16:32,format=integer?1:3;
+  let profile=linear;
+  if(integer){
+    prepareCodes();
+    const stream=new Blob([sRGB]).stream().pipeThrough(new DecompressionStream('deflate'));
+    profile=new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  const rows=Math.min(height,Math.max(1,Math.floor(chunkSize/(bits/8*3*width))));
   const strips=Math.ceil(height/rows);
   const tags=14,ifdEnd=8+2+12*tags+4;
-  const header=new Uint8Array(ifdEnd+linear.length+8*strips+64);
+  const header=new Uint8Array(ifdEnd+profile.length+8*strips+64);
   const view=new DataView(header.buffer);
   const put16=(at,x)=>view.setUint16(at,x,true),put32=(at,x)=>view.setUint32(at,x,true);
   put16(0,0x4949);put16(2,42);put32(4,8);put16(8,tags);
@@ -127,7 +136,7 @@ async function tiff32({width,height,data},step) {
     return offset;
   }
   tag(256,4,1,width);tag(257,4,1,height);
-  tag(258,3,3,Uint8Array.of(32,0,32,0,32,0));
+  tag(258,3,3,Uint8Array.of(bits,0,bits,0,bits,0));
   tag(259,3,1,1);tag(262,3,1,2);
   const offsets=tag(273,4,strips);
   tag(274,3,1,1);tag(277,3,1,3);tag(278,4,1,rows);
@@ -135,20 +144,23 @@ async function tiff32({width,height,data},step) {
   tag(284,3,1,1);
   const software=ascii('Silvercellar\0');
   tag(305,2,software.length,software);
-  tag(339,3,3,Uint8Array.of(3,0,3,0,3,0));
-  tag(34675,7,linear.length,linear);
+  tag(339,3,3,Uint8Array.of(format,0,format,0,format,0));
+  tag(34675,7,profile.length,profile);
   const parts=[header.subarray(0,next)];
   for(let k=0;k<strips;k++){
     const row=k*rows,end=Math.min(height,row+rows);
-    const block=data.subarray(row*width*3,end*width*3);
-    for(let j=0;j<block.length;j++)if(!Number.isFinite(block[j]))invalid();
+    const src=data.subarray(row*width*3,end*width*3);
+    const block=integer?new Uint16Array(src.length):src;
+    if(integer){for(let j=0;j<src.length;j++)block[j]=code(src[j]);}
+    else for(let j=0;j<block.length;j++)if(!Number.isFinite(block[j]))invalid();
     put32(offsets+4*k,next);
     put32(sizes+4*k,block.byteLength);
     next+=block.byteLength;
     if (littleEndian) parts.push(new Blob([block]));
     else {
       const bytes=new DataView(new ArrayBuffer(block.byteLength));
-      for(let j=0;j<block.length;j++)bytes.setFloat32(4*j,block[j],true);
+      if(integer)for(let j=0;j<block.length;j++)bytes.setUint16(2*j,block[j],true);
+      else for(let j=0;j<block.length;j++)bytes.setFloat32(4*j,block[j],true);
       parts.push(new Blob([bytes]));
     }
     await step(end);
@@ -207,7 +219,7 @@ export async function encodePrecision(image,kind,{progress,cancel}={}) {
      !(data instanceof Float32Array)||data.length!==width*height*3){
     throw new RangeError('Precision export requires three linear float channels per pixel.');
   }
-  const encoder=kind==='png16'?png16:kind==='tiff32'?tiff32:kind==='exr'?exr:null;
+  const encoder=kind==='png16'?png16:kind==='tiff16'||kind==='tiff32'?tiff:kind==='exr'?exr:null;
   if(!encoder)throw new TypeError('Unknown precision export type.');
   const check=()=>{if(cancel?.())throw new DOMException('Export canceled','AbortError');};
   check();
@@ -221,7 +233,7 @@ export async function encodePrecision(image,kind,{progress,cancel}={}) {
       check();
     }
   }
-  const result=await encoder(image,step);
+  const result=await encoder(image,step,kind==='tiff16');
   check();
   progress?.(1);
   return result;

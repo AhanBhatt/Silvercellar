@@ -61,24 +61,42 @@ export const srgb = Float32Array.from({length:256}, (_, i) => {
   const v=i/255;
   return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
 });
+// A display proxy is useful for the Original view, thumbnails and masks. It
+// never supplies film samples when scene-linear RGB is available.
+let displayTable;
+export function displayRGB(linear){
+  displayTable??=Uint8ClampedArray.from({length:65536},(_,i)=>{
+    const x=i/65535;
+    return 255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055);
+  });
+  const data=new Uint8ClampedArray(linear.length/3*4);
+  for(let i=0,j=0;i<linear.length;){
+    for(let c=0;c<3;c++){
+      const x=linear[i++];
+      data[j++]=x<=0?0:x>=1?255:displayTable[(x*65535+.5)|0];
+    }
+    data[j++]=255;
+  }
+  return data;
+}
 const metered = new WeakMap();
 const clamp = (n,a,b) => Math.max(a,Math.min(n,b));
 
 export function meter(image) {return metering(image).ev;}
 
 function metering(image) {
-  const {width,height,data} = image;
+  const {width,height,data,linear} = image;
   const cached = metered.get(image);
-  if (cached && cached.data===data) return cached;
+  if (cached && cached.data===(linear??data)) return cached;
   const samples=[];
   let blue=0;
   for (let y=0; y<height; y+=Math.max(1,height>>8)) {
     for (let x=0; x<width; x+=Math.max(1,width>>8)) {
-      const i=4*(y*width+x);
-      const r=srgb[data[i]],g=srgb[data[i+1]],b=srgb[data[i+2]];
+      const i=(linear?3:4)*(y*width+x);
+      const r=linear?linear[i]:srgb[data[i]],g=linear?linear[i+1]:srgb[data[i+1]],b=linear?linear[i+2]:srgb[data[i+2]];
       const light=.2126*r+.7152*g+.0722*b;
       samples.push(light);
-      blue+=clamp((b-Math.max(r,g)-.006)/(light+.032),0,1);
+      blue+=clamp((b-Math.max(r,g)-.006)/(light+.032)||0,0,1);
     }
   }
   samples.sort((a,b)=>a-b);
@@ -93,7 +111,7 @@ function metering(image) {
   const coverage=samples.reduce((sum,y)=>sum+Math.min(1,y/.45),0)/samples.length;
   const t=clamp((coverage-.29)/.315,0,1);
   const u=clamp((blue/samples.length-.004)/.014,0,1);
-  const result={data,ev,ambient:t*t*(3-2*t),blueLight:u*u*(3-2*u)};
+  const result={data:linear??data,ev,ambient:t*t*(3-2*t),blueLight:u*u*(3-2*u)};
   metered.set(image,result);
   return result;
 }
@@ -120,9 +138,11 @@ export async function plan(image,settings={},opts={}) {
   if (!stock || !gate || !library.scanners.includes(s.scanner) || !library.prints.includes(s.print_mode)) {
     throw new RangeError('Invalid film, format, print or scanner.');
   }
-  const {width:w,height:h,data}=image, region=opts.region;
-  if (![w,h].every(v=>Number.isInteger(v)&&v>0) || data?.BYTES_PER_ELEMENT!==1 ||
-      data.length!==w*h*4) throw new TypeError('Expected sRGB RGBA8 pixels.');
+  const {width:w,height:h,data,linear}=image, region=opts.region;
+  if (![w,h].every(v=>Number.isInteger(v)&&v>0) ||
+      (linear?!(linear instanceof Float32Array)||linear.length!==w*h*3:
+        data?.BYTES_PER_ELEMENT!==1||data.length!==w*h*4))
+    throw new TypeError('Expected linear RGB32F or sRGB RGBA8 pixels.');
   const {sourceWidth,sourceHeight,sourceX,sourceY,framePitch,frameWidth,frameHeight}=frameGeometry(w,h,s.format,gate);
   const max=Math.max(sourceWidth,sourceHeight);
   // Only the interactive viewport can request a reduced camera grid for

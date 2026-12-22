@@ -2,14 +2,14 @@
 
 [Browser guide](BROWSER.md) · [Calibration code](../web/ui/calibrate.js) · [Browser tests](../web/tests/calibrate.cjs)
 
-Photograph **two different scenes** digitally and on film. Keep the film, development and scanning process consistent. Silvercellar fits a color correction on the first scene and tests it on the second. The profile describes your workflow. It cannot recover the emulsion’s spectral sensitivity.
+Photograph **at least two different scenes** digitally and on film. Keep the film, development and scanning process consistent. Reserve one independent scene for validation. Use **Add fitting pair** for each additional training scene, with its own digital photograph, positive scan and exposure offset. Silvercellar fits a shared correction before testing on the reserved scene. The profile describes your workflow. It cannot recover the emulsion’s spectral sensitivity.
 
 ## Fit a profile
 
 1. Open the first digital photograph in the [browser darkroom](https://ahanbhatt.github.io/Silvercellar/) with negative inversion off. Select the base film, format and print or scanner settings.
 2. Choose **… → Calibrate a profile** and add the **Matching positive scan**. Trim borders, match the crop and orientation, and include textured shadows and highlights.
 3. Add the **Second digital photograph** and **Second positive scan** of the other scene. A second scan or exposure of the first scene cannot establish independent validation.
-4. Under **Exposure brackets and color chart**, an optional **Additional bracket scan** reuses the first digital photograph. Enter each film exposure’s difference from its digital source from −4 to +4 EV in 0.05 steps. Enter +1 for one stop more exposure. Each fitting exposure gets equal weight.
+4. Under **Exposure brackets and color chart**, an optional **Additional bracket scan** reuses the first digital photograph. Enter each film exposure’s difference from its digital source from −8 to +8 EV in 0.05 steps. Enter +1 for one stop more exposure. Each fitting exposure gets equal weight.
 5. For **Fit a tightly cropped 6 × 4 chart**, crop both fitting images to the 24 patches. Put the neutral row at the bottom, light to dark. Silvercellar checks the layout and samples patch centers. Validate on a different natural scene.
 6. Select **Fit and validate**. Compare **Before**, **Fitted** and **Scan**. Inspect **Alignment and method**. **Save report** downloads the sample counts, geometry, exposure offsets and errors as JSON.
 

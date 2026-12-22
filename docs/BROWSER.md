@@ -90,33 +90,54 @@ For a specific look, use **… → Match a reference**, choose a photograph and 
 - **[Calibrate a profile](BROWSER_CALIBRATION.md)** fits a correction to a chosen stock and a matching digital and film pair. A second scene must improve before you can save the profile. A bracket and a cropped 24-patch chart are optional. Download the validation report to keep a record of the fit.
 - **Suggest five developments** analyzes the loaded picture. Review each rationale and tap a proof to edit it.
 - **Match a reference** fits three editable alternatives, with parameter locks and a residual color adjustment that can be removed. A match is a description of appearance. Exposure, scene content and processing are ambiguous, so the original stock cannot be identified reliably from a print.
-- **Local adjustments** offers brush, radial, gradient, luminosity, subject, sky and skin selections. Tap the subject or sample a tone, then check **Overlay**. Subject and sky use image edges, color and connectivity. Skin uses chroma. Refine uncertain selections manually. These browser adjustments affect the source before the film gate, meter and emulsion. They stay with the frame, including in exports.
+- **Local adjustments** offers brush, radial, gradient, luminosity, subject, sky and skin selections. For subjects, tap to select by color and connectivity or choose **Detect subject · U²-Net** to run the model locally. Check **Overlay** and refine the mask. Source corrections act before metering. **Dodge / burn on print** moves the exposure change to the print. Masks stay with the frame.
+- **Process** can expose a second photograph onto the same film. Adjust its exposure in stops. Light leaks and pressure marks affect exposure. Scratches and texture alter the finished surface. The frame seed keeps the patterns repeatable.
+- **RGB parade and soft proof** shows channel levels and clipping. Choose a local ICC or ICM profile to preview the print through Little CMS. The proof is for display and leaves the saved image unchanged.
 - **Development sweep** animates actual rerenders at successive push, exposure, temperature or exhaustion settings. Pause or scrub to compare against the initial setting. A record view reports the mean modeled transmission relative to the base, and its negative base-ten logarithm. This is an effective density across that preview. The steps represent recipes. They have no calibration to elapsed chemical time.
-- **Develop the roll** groups lighting conditions and can apply a common recipe or retain individual settings. Proof three candidate recipes on up to twenty pictures per page. Large exports are split into ZIP parts. Keep the tab active while exporting. The browser may request permission to save multiple files.
+- **Virtual rolls** lets you select and save frames, set individual exposure offsets and balance by lighting group. Compare three recipes on up to twenty frames. **Develop checked** applies the chosen column to every checked frame in the filtered selection. Each frame keeps its seed and undo history.
+- **Develop the roll** exports the selection using a common recipe or individual settings. Large exports are split into ZIP parts. Keep the tab active while exporting. The browser may request permission to save multiple files.
 - **Record view** captures only the film panes, with no microphone, screen permission or other tabs. **Stop recording** saves a silent MP4 or WebM when the browser has a compatible encoder. The recording ends at two minutes or approximately 128 MiB. Orientation and output dimensions are set at the start. A still remains available without video encoding.
 - **Save recipe** writes a portable .silver look. The receiving frame keeps its own seed. Unsupported desktop settings are reported during import. A .cube LUT carries pointwise color response. Optical effects, grain, masks and other spatial effects need the film engine.
 
 ### Saving the photograph
 
-The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 16-bit sRGB PNG or a linear 32-bit float TIFF or OpenEXR with sRGB primaries. These formats preserve more of the computed response. Input, including demosaiced RAW, has already passed through 8-bit sRGB. Extra output precision cannot recover clipped input highlights or missing color. A full-size float export needs considerably more working memory than a JPEG.
+The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 16-bit sRGB PNG or TIFF, or linear 32-bit float TIFF or OpenEXR with sRGB primaries. Supported [RAW, high-bit-depth and HDR files](../web/raw/README.md) go into the renderer as linear floating-point data. Ordinary browser image decoding may still deliver 8-bit pixels. A full-size float export needs considerably more working memory than a JPEG.
+
+**External editor** opens a flattened 16-bit RGB TIFF copy. Export the developed TIFF, keep the accompanying private `.silverframe` for revisions and import the TIFF back into the host. Supported installed web apps can receive files through the system file picker. Direct plug-in execution and automatic replacement inside another application require the [native integration](EDITORS.md).
+
+## Develop video
+
+Open **… → Motion · Develop video**. Choose a local clip, set its transfer curve and metering, then inspect the cuts. Add keyframes along the timeline to vary the development. Preview playback is silent. Save a `.scmotion` project to keep those choices and retain the source clip to reopen it.
+
+Export to H.264, 10-bit HEVC or ProRes 422 HQ. The app downloads the FFmpeg runtime on first use (about 32 MB). Film computation can use WebGPU. Encoding runs locally in software, including Kvazaar for HEVC. Windows additionally offers NVENC. The [video test](../web/tests/motion.cjs) checks variable frame timing, sound, color tags and resuming an export on generated footage.
+
+Enable checkpoints if you want to pause and resume. This stores the project and finished segments in the browser until export or removal. Keep the tab active and enough storage available. Long or very high-resolution clips can exceed browser limits.
 
 ## What leaves your device?
 
 Visiting the page requests app files, demo images and film tables from GitHub Pages. Silvercellar reads the file you choose into the browser. The app sends no photograph, filename or edit history to GitHub. In the system share sheet, you choose whether to send a copy to another app. Your own photo library or download folder may have cloud sync enabled.
 
+**Remove GPS metadata** starts checked for developed stills and queued exports. Unchecking it retains latitude and longitude when standard EXIF coordinates are readable and the output supports them. EXR omits GPS. Original copies and saved frames contain the source file, including any embedded location.
+
 A [browser test](../web/tests/local-files.cjs) loads the app in Edge with a fresh phone viewport, then imports a generated PNG and saves a developed print. It disconnects the browser, reloads, imports a second PNG and exports again. The test checks both saved files and rejects unexpected web requests during these steps. On [the deployed app](https://ahanbhatt.github.io/Silvercellar/) it observed only reads of static resources. It covers this workflow in a clean browser. It cannot check device backups, extensions or the behavior of apps chosen in the share sheet.
 
 ## Reopening work and working offline
 
-The browser holds edits in the tab. **Save frame with original** writes one .silverframe file with the original photograph, both developments, masks, scan inversion settings, depth map, comparison layout, active pane, choice of original or film for B, divider position, grain seed and camera. Reopen it with **Open**. Keep that file private if the source or its metadata is sensitive. History, temporary readings and other frames are excluded. For sharing a look alone, choose **Save recipe**.
+By default the browser holds photo edits in the tab. **Save frame with original** writes one .silverframe file with the source, both developments, masks, scan inversion settings, depth map, second exposure, comparison layout, active pane, divider position, grain seed and camera. Reopen it with **Open**. Keep it private if the source or its metadata is sensitive. For sharing a look alone, choose **Save recipe**.
+
+**… → Local catalog** lets this browser remember photos, versions, edits and jobs in IndexedDB. Anyone with access to the same browser profile may be able to reopen them. Use the catalog controls to erase saved copies. Back up important work separately before clearing site data.
+
+Use **Open folder** to import a shoot. **Light table** lets you review versions and save named rolls. **Development queue** keeps the settings in effect when you added a job. You can pause, reorder and retry. With the catalog enabled, reopen the page after an interruption to resume pending work. Select a destination folder where supported or download results individually or as a ZIP. Reauthorize folder access after reopening.
 
 The first online visit loads the app, both demos and their film tables. Further films load on demand. Allow the first visit to complete, then use **… → Offline library** to fetch all films. Private browsing, storage limits, cleared site data or browser eviction can remove these files. Reopen online to refresh them. Save edits before closing old tabs to receive an updated app. A shared device can retain the downloaded library. The app cache excludes imported image data, projects and exports.
 
 ## Hardware and feature limits
 
-The browser selects [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API) when a suitable adapter is available. A local WebAssembly worker can develop and export on the CPU with a smaller interactive preview. Strata needs WebGL 2. The displayed backend identifies film computation. WebGL can be software-emulated by a browser. Support varies with browser, hardware, settings, available memory and power policy. A full-resolution output can exceed a phone's memory or canvas limits. Start with one frame and close Compare on constrained devices.
+On desktop the fan icon at the top reflects the **photo development workers**. Green means a hardware WebGPU adapter is in use. Red means no hardware connection. Amber means the two panes use different backends. Hover, click or focus the icon for adapter details, any failure reason and **Retry GPU**. Retrying preserves the photo and its edits. A software WebGPU adapter is identified separately from CPU WebAssembly.
 
-Use the [Windows app](guide.md) for the full precision of camera files, HDR workflows, ICC soft proofing, commercial editor workflows, movie processing, multi-pair calibration, persistent catalogs and the software 3D fallback. The browser can switch lens processing to the CPU independently of film development. It does this above 13 megapixels on detected mobile devices or 34 megapixels on larger devices, or if an adapter cannot allocate the optical surfaces. [Camera RAW](../web/raw/README.md) is demosaiced locally before conversion to this working input. Unsupported compression, browser image codecs, CPU speed and simultaneous photo size can limit use. Opening the same file as a new exposure creates a new seed. Reopen its saved frame for an exact revisit.
+Silvercellar tries high-performance, browser-default, low-power and compatibility [adapter requests](https://developer.mozilla.org/en-US/docs/Web/API/GPU/requestAdapter). The browser controls which hardware it exposes. If Brave reports no device, check graphics acceleration and the WebGPU entry in `brave://gpu`. Save your work before restarting. The site cannot enable Vulkan, change driver settings or bypass a browser block. See the [Chromium WebGPU troubleshooting guide](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips).
+
+WebAssembly can render and export locally on the CPU with a smaller interactive preview. Strata uses WebGL 2 when available and otherwise renders the same site records in software. Lens processing can fall back independently, including above 13 megapixels on mobile or 34 megapixels on larger devices. Available memory, decoder support and canvas limits vary. On a constrained device, start with one frame and close Compare. Opening the same file as a new exposure creates a new seed. Reopen its saved frame for an exact revisit.
 
 ## Evidence
 
@@ -185,7 +206,7 @@ The [full-file comparison](../web/tests/exports-220.json) sent two included phot
 
 All 17,107,200 values were checked. The [optimized browser build](../web/tests/exports-local.json) reproduced these error counts. This test covers sRGB, default processing and two scenes. Other color spaces, masks and RAW pipelines may differ more.
 
-The [lens export comparison](pages-optics.json) repeats this procedure using four lens presets from the live site. It uses the default aperture, with manual defocus off. The browser returns the lens result to 8-bit sRGB before exposing the emulsion. Windows passes linear floats. The resulting prints differ more than the standard recipes. Replacing the JPEG decoder with the browser input control gave the same statistics.
+The historical [lens export comparison](pages-optics.json) used four lens presets at the default aperture with manual defocus off. That browser build returned the lens result to 8-bit sRGB before exposing the emulsion. Windows passed linear floats. The resulting prints differed more than the standard recipes. See the [linear input tests](../web/tests/linear-input.cjs) for the current pipeline.
 
 | Lens | Photograph and recipe | Mean absolute difference in 8-bit codes | 99th percentile | Maximum |
 | --- | --- | ---: | ---: | ---: |
@@ -239,6 +260,16 @@ Run the following from a second terminal in the repository. Use the default loop
 ~~~powershell
 npm install --prefix .cache/web-qa playwright-core@1.66.1
 $env:NODE_PATH=(Resolve-Path .cache/web-qa/node_modules).Path
+$env:SITE='http://127.0.0.1:7142/'
+node web/tests/adapter.cjs
+node web/tests/studio.cjs
+node web/tests/catalog.cjs
+node web/tests/exchange.cjs
+node web/tests/roll.cjs
+node web/tests/gps.cjs
+node web/tests/linear-input.cjs
+node web/tests/linear-formats.cjs
+node web/tests/motion.cjs
 .venv/Scripts/python.exe web/tests/reference.py
 node web/tests/parity.cjs
 node web/tests/parity.cjs --gpu

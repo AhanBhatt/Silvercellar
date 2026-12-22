@@ -32,15 +32,20 @@ export function parameters(s,pitch){
     amount:s.bokeh||(s.swirl||s.anamorphic!==1?.55:0),ratio:s.anamorphic};
 }
 export function square(image){
-  const {width:w,height:h,data}=image,n=Math.min(w,h);
+  const {width:w,height:h,data,linear}=image,n=Math.min(w,h);
   if(w===h)return image;
   const x=Math.floor((w-n)/2),y=Math.floor((h-n)/2);
   const pixels=new Uint8ClampedArray(n*n*4);
+  const light=linear?new Float32Array(n*n*3):undefined;
   for(let row=0;row<n;row++){
     const start=4*((y+row)*w+x);
     pixels.set(data.subarray(start,start+n*4),row*n*4);
+    if(light){
+      const i=3*((y+row)*w+x);
+      light.set(linear.subarray(i,i+n*3),row*n*3);
+    }
   }
-  return {width:n,height:n,data:pixels};
+  return {width:n,height:n,data:pixels,linear:light};
 }
 export async function proximity(image){
   const {thumbnail,subject}=await import('../ui/masks.js');
@@ -66,7 +71,10 @@ export async function applyLens(image,settings,depthMap,device,cancel){
   // Several transient float surfaces are needed for a wide pupil and the two
   // PSF widths. Fall back to channel-wise processing on memory-constrained GPUs.
   const mobile=/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent);
-  if(device&&Math.max(width,height)<=device.limits.maxTextureDimension2D&&
+  // The WebGPU pupil samples half-float textures. A 16-bit camera requires
+  // all the mantissa bits through focus, PSF and flare. Use the float32
+  // optical pass before returning to the chosen film processor.
+  if(!image.linear&&device&&Math.max(width,height)<=device.limits.maxTextureDimension2D&&
       width*height<=(mobile?13e6:34e6)){
     try{return await (await import('./gpu.js')).applyGPU(image,p,depth,device,cancel);}
     catch(e){

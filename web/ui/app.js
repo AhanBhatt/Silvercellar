@@ -4,6 +4,10 @@ import {lenses,controls as lensControls} from '../optics/index.js';
 import {catalog,filmSlug} from '../engine/profile.js';
 import {Workspace} from './view.js';
 import {Renderer,save} from './client.js';
+import {devicePanel} from './device.js';
+import {localLibrary} from './catalog.js';
+import {editorExchange} from './exchange.js';
+let shelf,updateDevice,exchange;
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
@@ -102,6 +106,7 @@ function histogram(img){
   }
 }
 function photoReady(v){
+  shelf?.changed();updateDevice?.();
   if(!v.id){
     if(current.readLight){
       current.readLight=false;
@@ -116,7 +121,6 @@ function photoReady(v){
       }
     }
     $('dimensions').textContent=v.info.sourceWidth+' × '+v.info.sourceHeight;
-    $('device').textContent=v.renderer.backend;
     $('export').disabled=false;
     if(!work.negative&&work.cam.layer===-1){
       const thumb=document.createElement('canvas');thumb.width=192;thumb.height=128;
@@ -130,6 +134,7 @@ function photoReady(v){
   if(work.active===v.id)histogram(v.info);
 }
 function drawStatus(){
+  shelf?.cameraChanged();
   const micro=work.inStrata();
   press($('strata'),micro);press($('one'),work.cam.native);
   press($('negative'),work.negative);press($('original'),work.original);
@@ -255,6 +260,26 @@ function buildControls(){
     if(spec[0]==='age')$('process').append(el('h3','Chemistry'));
     range('process',...spec);
   }
+  const second=el('input');second.type='file';second.accept='image/*,.tif,.tiff,.exr,.hdr,.heic,.heif,.hif,'+rawAccept;second.hidden=true;second.id='secondFrame';
+  const addSecond=action('Second frame',()=>second.click());
+  const clearSecond=action('Clear',()=>{remember();current.second=null;work.render();sync();});
+  const double=el('div',undefined,'row'),caption=el('small');
+  second.onchange=()=>{
+    const file=second.files[0];second.value='';
+    if(!file)return;
+    remember();current.second=file;work.render();sync();
+  };
+  double.append(addSecond,clearSecond,second);
+  $('process').append(el('h3','Double exposure'),double,caption);
+  range('process','double_ev','Second exposure',-6,4,.25,' EV');
+  controls.push(()=>{
+    caption.textContent=current.second?.name||'Add a second photograph to the same exposure.';
+    addSecond.textContent=current.second?'Replace second frame':'Second frame';
+    clearSecond.hidden=!current.second;
+    $('track-double_ev').disabled=!current.second;
+  });
+  $('process').append(el('h3','Film handling'));
+  for(const [key,title] of [['leaks','Light leaks'],['scratches','Scratches'],['pressure','Pressure marks']])range('process',key,title,0,1);
   choice('print','print_mode','Print path',library.prints);
   const line=el('label','Print on paper','choice'),paper=el('input');
   paper.type='checkbox';paper.onchange=()=>apply({...settings(),paper:paper.checked});
@@ -262,7 +287,7 @@ function buildControls(){
   line.append(paper);$('print').append(line);
   choice('print','scanner','Scanner',library.scanners);
   for(const spec of [['balance','Color balance',-1,1],['print_ev','Brightness',-4,4,.05,' EV'],
-   ['grade','Paper grade',0,5,.25],['enlarger_f','Enlarger ƒ',2,32,.5],['enlargement','Magnification',1,50,.5],
+   ['grade','Paper grade',0,5,.25],['texture','Paper surface',0,1],['enlarger_f','Enlarger ƒ',2,32,.5],['enlargement','Magnification',1,50,.5],
    ['hdr_ev','Input gain',-8,8,.1,' EV'],['highlights','Compress highlights',0,2],['hdr_gain','Headroom',0,4,.1,' EV']])
     range('print',...spec);
   choice('volumeControls','layer','Record',[['All',-1],['Red',0],['Green',1],['Blue',2]],true);
@@ -288,6 +313,7 @@ function syncComparison(){
   button.querySelector('path').setAttribute('d',paths[next]);
 }
 function sync(){
+  shelf?.changed();updateDevice?.();
   syncComparison();
   const source=viewingSource();
   $('originalPanel').hidden=!source;
@@ -321,11 +347,28 @@ function sync(){
   for(const fn of controls)fn();
   if(work.views[work.active].info)histogram(work.views[work.active].info);
 }
-function snapshot(){return {settings:{...current.settings},b:{...current.b},aOriginal:current.aOriginal,bOriginal:current.bOriginal,active:work.active,masks:current.masks,negativeScan:current.negativeScan,depthMap:current.depthMap};}
+function snapshot(f=current){
+  const {settings,b,aOriginal,bOriginal,masks,negativeScan,depthMap,second}=f;
+  return {settings:{...settings},b:{...b},aOriginal,bOriginal,active:f===current?work.active:f.active??0,masks,negativeScan,depthMap,second};
+}
+function applyRoll(items){
+  let refresh=false;
+  for(const {frame:f,settings:s} of items){
+    if(!frames.includes(f))continue;
+    f.undo.push(snapshot(f));if(f.undo.length>80)f.undo.shift();
+    f.redo=[];f.lastKey=null;f.readLight=false;
+    f.aOriginal=false;f.active=0;
+    f.settings={...s,seed:f.settings.seed};f.b.format=s.format;
+    if(f===current)refresh=true;
+  }
+  if(refresh){work.active=0;work.clearSelection();work.render();sync();}
+  shelf.changed();
+}
 function remember(key){
+  shelf?.changed();
   current.readLight=false;
   if(!key||current.lastKey!==key||Date.now()-current.lastChange>550){
-    current.undo.push(snapshot());if(current.undo.length>60)current.undo.shift();
+    current.undo.push(snapshot());if(current.undo.length>80)current.undo.shift();
     current.redo=[];$('redo').disabled=true;$('undo').disabled=false;
   }
   current.lastKey=key;current.lastChange=Date.now();
@@ -388,6 +431,7 @@ function emptyRoll(empty){
   for(const id of ['hist','navmap'])$(id).width=$(id).width;
 }
 function removeFrame(f){
+  shelf?.changed();
   const index=frames.indexOf(f);
   if(index<0)return;
   frames.splice(index,1);
@@ -458,6 +502,7 @@ function accept(files){
       for(const file of projects)decoded.push(await unpack(file,parseRecipe));
       const list=decoded.map(d=>{
         const f=add(d.blob,d.name,d.a,undefined,d.masks,d.negativeScan,d.depthMap);
+        f.second=d.second;
         f.b=d.b;f.aOriginal=d.aOriginal;f.bOriginal=d.bOriginal;f.split=d.split;f.camera=d.camera;f.layout=d.layout;f.active=d.active;return f;
       });
       switchFrame(list[0]);
@@ -466,7 +511,7 @@ function accept(files){
     })().catch(failed);
     return;
   }
-  const images=[...files].filter(f=>isRaw(f)||f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic)$/i.test(f.name));
+  const images=[...files].filter(f=>isRaw(f)||f.type.startsWith('image/')||/\.(jpe?g|png|webp|avif|heic|heif|hif|tiff?|exr|hdr)$/i.test(f.name));
   if(!images.length){notice('Choose an image your browser can decode.');return;}
   const first=frames.length;
   for(const f of images)add(f,f.name).readLight=autoLight;
@@ -524,6 +569,19 @@ function attachHold(b,open,contextMenu=false){
   },true);
 }
 
+function filmOrder(){
+  // Sort display records only. Numeric IDs in saved edits never move.
+  const films=library.stocks.map((f,i)=>({f,i,rank:library.recommended.indexOf(f.key)}));
+  const order=({rank})=>rank<0?library.recommended.length:rank;
+  return films.sort((a,b)=>order(a)-order(b));
+}
+function chooseFilm({i,rank},index=work.active){
+  const base=index?current.b:current.settings;
+  // Don't stack Lamplight's optics and paper on a newly selected recommended stock.
+  const fresh=!index&&current.autoPrint&&rank>=0&&JSON.stringify(base)===JSON.stringify(current.autoPrint);
+  const start=fresh?{...library.defaults,format:current.bOriginal?library.defaults.format:base.format}:base;
+  apply({...start,stock:i},index);
+}
 function librarySheet(index=work.active){
   const base=index?current.b:current.settings;
   const body=show(work.pair?'Choose film for '+'AB'[index]:'Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
@@ -532,10 +590,7 @@ function librarySheet(index=work.active){
   const original=index?'bOriginal':'aOriginal';
   filters.append(query,category);
   const grid=el('div',undefined,'grid libraryGrid'),note=el('small');
-  // Sort display records only. Numeric IDs in saved edits never move.
-  const films=library.stocks.map((f,i)=>({f,i,rank:library.recommended.indexOf(f.key)}));
-  const order=({rank})=>rank<0?library.recommended.length:rank;
-  films.sort((a,b)=>order(a)-order(b));
+  const films=filmOrder();
   function update(){
     grid.replaceChildren();let n=0;
     const search=query.value.trim().toLowerCase();
@@ -565,13 +620,7 @@ function librarySheet(index=work.active){
       const aliases=f.key==='ember'?'Equinox 640T Ember 640T Amber 640T':'';
       if(![f.name,f.brand,f.description,f.process,f.iso,aliases].join(' ').toLowerCase().includes(search))return;
       const b=action('',()=>{
-        // A fresh automatic Lamplight print already carries its own gate,
-        // optics and paper. Don't stack those on the recommended stocks.
-        // Once edited, the photographer's choices take precedence.
-        const fresh=!index && current.autoPrint && rank>=0 &&
-          JSON.stringify(base)===JSON.stringify(current.autoPrint);
-        const start=fresh?{...library.defaults,format:current.bOriginal?library.defaults.format:base.format}:base;
-        apply({...start,stock:i},index);close();
+        chooseFilm({i,rank},index);close();
       },'stock');
       const t=el('span');t.append(el('strong',f.name),el('small',f.brand+' · '+f.process));
       b.dataset.key=f.key;
@@ -694,6 +743,9 @@ function saveMedia(blob,name){
   dialog.showModal();
 }
 async function exportPhoto(){
+  const {gpsControl,withGPS}=await import('./gps.js');
+  if(!current)return;
+  const frame=current;
   const v=work.views[work.active],s=settings(),f=library.stocks[s.stock];
   const body=show('Export photograph'),size=v.info;
   if(viewingSource()){
@@ -701,15 +753,16 @@ async function exportPhoto(){
     body.append(el('p','Save the full original file with all metadata, including location if present.'));
     if(forPhotos(blob))clearPhotos=offerPhotos(body,blob,name);
     else body.append(action('Save original',()=>save(blob,name),'primary'));
+    body.append(action('Add to queue',()=>shelf.enqueue('original')));
     return;
   }
   if(!size){body.append(el('p','Wait until the development is ready.'));return;}
   body.append(el('p',(work.pair?'AB'[work.active]+' · ':'')+f.name+' · '+size.sourceWidth+' × '+size.sourceHeight+' · sRGB'));
   const format=el('select');format.setAttribute('aria-label','File format');
-  for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp'],['16-bit PNG · sRGB','png16'],['32-bit TIFF · linear','tiff32'],['OpenEXR · linear float','exr']])format.add(new Option(title,value));
+  for(const [title,value] of [['JPEG · high quality','jpeg'],['PNG · lossless','png'],['WebP','webp'],['16-bit PNG · sRGB','png16'],['16-bit TIFF · sRGB','tiff16'],['32-bit TIFF · linear','tiff32'],['OpenEXR · linear float','exr']])format.add(new Option(title,value));
   const side=el('select');side.setAttribute('aria-label','Print or negative');
   for(const option of [['Developed print','print'],['Negative','negative']])side.add(new Option(...option));
-  const controls=el('div',undefined,'row');controls.append(format,side);
+  const controls=el('div',undefined,'row'),gps=gpsControl();controls.append(format,side);
   const status=el('small'),destination=el('div');
   status.setAttribute('role','status');
   let file=null;
@@ -720,9 +773,9 @@ async function exportPhoto(){
     const rev=dialogVersion,name=stem()+'-'+filmSlug(f);
     try{
       aux??=new Renderer();
-      const kind=format.value,ext={png16:'png',tiff32:'tif',exr:'exr'}[kind];
+      const kind=format.value,ext={png16:'png',tiff16:'tif',tiff32:'tif',exr:'exr'}[kind];
       const mime='image/'+kind;
-      const blob=await aux.run(current,s,{negative:side.value==='negative',mime,
+      let blob=await aux.run(frame,s,{negative:side.value==='negative',mime,
         precision:ext?kind:undefined,linear:!!ext},ext?'precision':'encode',
         n=>{if(rev===dialogVersion)status.textContent=n===1?'Encoding…':Math.round(n*100)+'% developed';});
       if(rev!==dialogVersion)return;
@@ -731,8 +784,15 @@ async function exportPhoto(){
         status.textContent='This browser cannot save '+(kind==='webp'?'WebP':kind.toUpperCase())+'. Choose another format.';
         return;
       }
+      let location='';
+      if(gps.retain()){
+        const tagged=await withGPS(frame.blob,blob);
+        if(rev!==dialogVersion)return;
+        location=tagged===blob?' · No readable GPS':' · GPS included';
+        blob=tagged;
+      }
       const filename=name+'.'+(ext||(kind==='jpeg'?'jpg':kind));
-      status.textContent=filename+' · '+(blob.size/1048576).toFixed(2)+' MB';
+      status.textContent=filename+' · '+(blob.size/1048576).toFixed(2)+' MB'+location;
       if(forPhotos(blob)){
         // Release the full-size worker buffers before iOS opens the share sheet.
         aux.close();aux=null;
@@ -748,19 +808,22 @@ async function exportPhoto(){
       if(rev===dialogVersion)status.textContent=e.message||'Unable to save this photograph.';
     }finally{if(rev===dialogVersion)download.disabled=false;}
   },'primary');
-  const note=el('small','High-precision files preserve the computed film response. Source images enter the web engine as 8-bit sRGB. Linear files use sRGB primaries.');
+  const note=el('small','High-precision files preserve the computed film response. Linear files use sRGB primaries.');
   const reset=()=>{
     // Cancel pending work and invalidate late canvas callbacks without closing the dialog.
     if(download.disabled||clearPhotos)dismiss();
     file=null;share.hidden=true;
     destination.hidden=true;download.hidden=false;
     download.disabled=false;download.textContent='Develop and save';
-    status.textContent=ios?(['tiff32','exr'].includes(format.value)?'Full resolution · downloads to Files':
+    gps.configure(format.value);
+    status.textContent=ios?(['tiff16','tiff32','exr'].includes(format.value)?'Full resolution · downloads to Files':
       'Full resolution · Choose “Save Image” in the share sheet for Photos.'):'Full resolution · saved on this device';
-    note.hidden=!['png16','tiff32','exr'].includes(format.value);
+    note.hidden=!['png16','tiff16','tiff32','exr'].includes(format.value);
+    if(gps.retain())status.textContent+=' · Includes source latitude and longitude if available';
   };
-  format.onchange=side.onchange=reset;reset();
-  body.append(controls,note,status,download,destination,share,action('Save .silver recipe',recipe));
+  format.onchange=side.onchange=gps.box.onchange=reset;reset();
+  body.append(controls,gps.label,note,status,download,destination,share,action('Save .silver recipe',recipe));
+  body.append(action('Add to queue',()=>shelf.enqueue(format.value,side.value,gps.retain())));
 }
 async function offline(){
   const body=show('Offline library'),rev=dialogVersion;
@@ -785,13 +848,27 @@ async function offline(){
 }
 async function menu(){
   const body=show('Darkroom tools');
-  const options=el('div',undefined,'grid');
+  const group=name=>{
+    const grid=el('div',undefined,'grid menuGroup');
+    grid.setAttribute('role','group');grid.setAttribute('aria-label',name);
+    grid.append(el('h3',name));
+    return grid;
+  };
+  const options=group(current&&!viewingSource()?'Photo and video':'Video'),organize=group('Library and queue'),files=group('Save and exchange');
   if(current&&!viewingSource()){
     const {tools}=await import('./tools.js');
     if(!body.isConnected||!$('sheet').open)return;
-    options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)));
-    for(const t of tools({show,close,frames,current,render,apply,save,catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev}))
-      options.append(action(t.name,t.run));
+    options.append(action('Contact sheet',()=>proofs()),action('Test strip',()=>proofs(true)),
+      action(work.grid?'Hide thirds grid':'Show thirds grid',()=>{toggleGrid();close();}));
+    options.append(action('RGB parade and soft proof',async()=>{
+      const image=work.views[work.active].info;
+      if(!image)throw Error('Wait for the print to finish developing.');
+      (await import('./proof.js')).diagnostics(show,image);
+    }));
+    for(const t of tools({show,close,frames,current,render,apply,applyRoll,save,savedRecipes:shelf.savedRecipes,
+      saveThree:shelf.saveThree,namedRolls:shelf.namedRolls,saveRoll:shelf.saveRoll,
+      catalog:library,settings:settings(),meterEV:work.views[work.active].info?.ev}))
+      ({files,organize}[t.group]??options).append(action(t.name,t.run));
     options.append(action('Invert a negative',async()=>{
       const frame=current,{inversion}=await import('./invert.js');
       await inversion({show,close,notice,save:saveMedia,frame,apply:value=>{
@@ -815,7 +892,7 @@ async function menu(){
       }});
     }));
     if(settings().calibration?.length) options.append(action('Remove fitted color response',()=>{apply({...settings(),calibration:[]});close();}));
-    options.append(action('Save recipe',recipe));
+    files.append(action('Save recipe',recipe));
   }
   if(current){
     const capture=async video=>{
@@ -825,33 +902,40 @@ async function menu(){
       if(video)await recorder.toggle();
       else await recorder.still();
     };
-    options.append(action('Save view as PNG',()=>capture(false)),action(recorder?.active()?'Finish recording':'Record view',()=>capture(true)));
-    options.append(action('Save frame with original',async()=>{
+    files.append(action('Save view as PNG',()=>capture(false)),action(recorder?.active()?'Finish recording':'Record view',()=>capture(true)));
+    files.append(action('Save frame with original',async()=>{
       const {pack}=await import('./frame.js');
       save(pack(current,work,library),stem()+'.silverframe');
       notice('Saved with original photograph, masks, recipes and camera.');
     }));
     const file=el('input');file.type='file';file.accept='.silver,application/json';
     file.onchange=()=>{if(file.files.length)loadRecipe(file.files[0]).catch(failed);};
-    options.append(action('Load recipe',()=>file.click()),action('Offline library',offline),
-      action('Remove frame',()=>{close();frameOptions(current);}));
+    files.append(action('Load recipe',()=>file.click()));
   }
   const auto=el('label','Auto-apply Lamplight to warm night photos on import'),toggle=el('input');
+  organize.append(...shelf.actions(),action('Offline library',offline));
+  if(current)organize.append(action('Remove frame',()=>{close();frameOptions(current);}));
+  files.append(action('External editor',()=>exchange.open()));
+  options.append(action('Motion · Develop video',async()=>{
+    const {motion}=await import('./motion.js');
+    motion({show,close,save,library,settings:current?settings():library.defaults});
+  }));
   toggle.type='checkbox';toggle.id='autoLight';toggle.checked=autoLight;
   toggle.onchange=()=>{
     autoLight=toggle.checked;
     try{localStorage.setItem('silvercellar.autoLight',String(autoLight));}catch{/* Session only. */}
   };
   auto.append(toggle);
-  body.append(options,auto,el('h3','Explore the film'),
+  body.append(options,organize,files,auto,el('h3','Explore the film'),
     el('p','Scroll or pinch to zoom into any point. At grain scale, drag to orbit, Shift-drag or use two fingers to pan. Tap a grain for its development record.'),
     el('p','Choose Split and drag the divider across the print. Choose Compare to see both photos side by side, then Default view to return to your print on A. Press C to cycle through these views.'),
     el('p','B starts with the original. Tap either film name to change it, then A or B to edit and export that side.'),
     el('p','To remove a photo from this roll, right-click its thumbnail or touch and hold it. The file stays on your device.'),
-    el('p','M toggles the microscope. 0 fits the frame, R resets the camera, N shows the negative and Space shows the original.'),
+    el('p','M toggles Strata, G toggles the thirds grid, 0 fits the frame and R resets the camera. Hold Space for the original or press N for the negative.'),
+    el('p','Use the arrow keys to change photos and 1–6 for the first six films. Ctrl+D makes a copy, Ctrl+Z undoes, Ctrl+Y redoes and Ctrl+J opens the queue. F1 opens this menu.'),
     el('h3','Silvercellar for the web · Preview'),
-    el('p','Processing stays on this device. Your photographs are held in memory for this tab. Export before reloading. Only the app and film data are cached. A saved .silverframe includes the original file and its metadata. Share an exported photograph or recipe to keep the original private.'),
-    el('small','Use Silvercellar for Windows for high-bit-depth input, motion and editor integrations. Browser input uses 8-bit sRGB, including camera RAW after development. PNG16, float TIFF and OpenEXR keep more of the computed film response. Desktop and browser previews can differ.'));
+    el('p','Your files are processed on this device. Save before reloading. If you enable the local catalog, this browser stores copies of photos, edits and queued files. You can also save motion checkpoints. A saved .silverframe includes the original and its metadata. Share a developed image or recipe to keep the original private.'),
+    el('small','Supported RAW, 16-bit PNG, TIFF, HDR and OpenEXR inputs retain high precision. Browser-decoded images can be limited to 8-bit sRGB. Use External editor for TIFF exchange. Direct plug-ins require Windows.'));
   const nav=el('div',undefined,'row');
   for(const [title,url] of [['Download Windows','https://github.com/AhanBhatt/Silvercellar/releases/latest'],
     ['Source code','https://github.com/AhanBhatt/Silvercellar/tree/__RELEASE_REF__'],['Runtime licences','licences/WASM-NOTICES.txt'],['RAW decoder','licences/RAW.txt'],['Profile credits','licences/STOCKS.txt'],['GPL v3','licences/GPL-3.0.txt']]){
@@ -859,8 +943,9 @@ async function menu(){
   }
   body.append(nav,el('small','Film data adapted from spektrafilm by Andrea Volpato and spectral_film_lut by Jan Lohse. See the source for individual credits and licences. Demo scenes from Poly Haven.'));
 }
+function toggleGrid(){work.grid=!work.grid;work.schedule();}
 function controlsInit(){
-  $('file').accept+=',.silverframe,'+rawAccept;
+  $('file').accept+=',.silverframe,.tif,.tiff,.exr,.hdr,.heic,.heif,.hif,'+rawAccept;
   buildControls();
   for(const b of all('[data-tab]'))b.onclick=()=>mode(b.dataset.tab);
   $('file').onchange=e=>{accept(e.target.files);e.target.value='';};
@@ -870,7 +955,7 @@ function controlsInit(){
     undo:()=>history('undo','redo'),redo:()=>history('redo','undo'),more:menu,export:exportPhoto,
     copy:()=>{
       const copy=add(current.blob,current.name.replace(/( · V\d+)?$/,' · V'+(id+1)),current.settings,current.thumb.src,current.masks,current.negativeScan,current.depthMap);
-      copy.aOriginal=current.aOriginal;switchFrame(copy);
+      copy.aOriginal=current.aOriginal;copy.second=current.second;switchFrame(copy);
     },
     resumePrint:()=>apply(current.settings,0),
     reset:()=>apply({...library.defaults,stock:settings().stock,format:settings().format}),
@@ -897,14 +982,21 @@ function controlsInit(){
   document.addEventListener('drop',e=>{e.preventDefault();frameMenu.close();close();accept(e.dataTransfer.files);});
   document.addEventListener('paste',e=>{if(e.clipboardData.files.length&&!document.querySelector('dialog[open]'))accept(e.clipboardData.files);});
   document.addEventListener('keydown',e=>{
-    if(document.querySelector('dialog[open]')||!current)return;
-    if(e.target.matches('input,select')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))return;
+    if(e.defaultPrevented||e.altKey||document.querySelector('dialog[open]')||!current)return;
+    if(e.target.matches('input,select,textarea,[contenteditable]')&&!e.ctrlKey&&!e.metaKey)return;
     const k=e.key.toLowerCase();
     const cmd=e.ctrlKey||e.metaKey;
-    if(cmd&&k==='z'){$(e.shiftKey?'redo':'undo').click();e.preventDefault();return;}
+    if(cmd&&(k==='z'||k==='y')){$(k==='y'||e.shiftKey?'redo':'undo').click();e.preventDefault();return;}
     if(cmd&&!['e','o'].includes(k))return;
+    if(k==='g'){if(!e.repeat)toggleGrid();e.preventDefault();return;}
+    if(/^[1-6]$/.test(k)){if(!e.repeat)chooseFilm(filmOrder()[Number(k)-1]);e.preventDefault();return;}
+    if((k==='arrowleft'||k==='arrowright')&&!e.target.closest('#rail,[role=slider]')){
+      const next=frames[frames.indexOf(current)+(k==='arrowleft'?-1:1)];
+      if(next)switchFrame(next);
+      e.preventDefault();return;
+    }
     if(k===' '){e.preventDefault();if(!e.repeat)work.reveal(true);return;}
-    const key=cmd?{e:'export',o:'open'}[k]:{m:'strata','0':'fit',r:'home',n:'negative',c:'compare','+':'in','=':'in','-':'out',escape:'fit'}[k];
+    const key=cmd?{e:'export',o:'open'}[k]:{m:'strata','0':'fit',r:'home',n:'negative',b:'compare',c:'compare',f1:'more','+':'in','=':'in','-':'out',escape:'fit'}[k];
     if(key){e.preventDefault();$(key).click();}
     if(k==='tab'&&e.target===$('views')){e.preventDefault();$('wide').click();$('views').blur();}
   });
@@ -914,10 +1006,16 @@ function controlsInit(){
 
 async function boot(){
   library=await catalog();
-  work=new Workspace(library,{done:photoReady,drawn:drawStatus,sync,notice,mode});
+  work=new Workspace(library,{done:photoReady,drawn:drawStatus,sync,notice,mode,device:()=>updateDevice?.()});
+  updateDevice=devicePanel(work);
   controlsInit();emptyRoll(true);
   if('serviceWorker' in navigator && !location.search.includes('nosw'))
     navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notice('Offline storage unavailable.'));
+  shelf=localLibrary({library,work,frames,current:()=>current,add,switchFrame,removeFrame,accept,action,show,close,notice,settings,apply});
+  exchange=editorExchange({frames,current:()=>current,settings,work,library,accept,notice,action,show,close,parseRecipe});
+  const restored=await shelf.restore();
+  exchange.listen();
+  if(restored)return;
   const sample='demos/night.jpg';
   try{
     const r=await fetch(sample);if(!r.ok)throw new Error('Demo photograph unavailable');

@@ -60,7 +60,7 @@ export function findSite(data, address) {
     return -1;
 }
 
-function cut(span, p, d, a, b) {
+export function cut(span, p, d, a, b) {
     if (Math.abs(d)<1e-7) return p>=a && p<=b;
     const t0=(a-p)/d, t1=(b-p)/d;
     span[0]=Math.max(span[0], Math.min(t0,t1));
@@ -99,12 +99,23 @@ function cloud(span, qx,qy,qz, fx,fy,fz, r,rz, c,s, phase,rough) {
 
 // Four pairs of plane intersections for the precursor plate or the union of
 // the ten local ellipsoids for silver/dye. Never select a silhouette rectangle.
-function core(span, state, ox,oy,oz, dx,dy,dz, phase,rough) {
+export function core(span, state, ox,oy,oz, dx,dy,dz, phase,rough, surface) {
     if (state===0) {
         const b=.8660254;
         if (cut(span,oz,dz,-1,1) && cut(span,oy,dy,-b,b) &&
             cut(span,b*ox+.5*oy,b*dx+.5*dy,-b,b) &&
-            cut(span,b*ox-.5*oy,b*dx-.5*dy,-b,b)) return span[0];
+            cut(span,b*ox-.5*oy,b*dx-.5*dy,-b,b)) {
+            if(surface){
+                const x=ox+span[0]*dx,y=oy+span[0]*dy,z=oz+span[0]*dz;
+                const edge=Math.max(Math.abs(y),b*Math.abs(x)+.5*Math.abs(y));
+                const face=Math.abs(z)>=edge/b-1e-6,side=Math.abs(y)>=edge-1e-6;
+                surface[0]=face||side?0:b*Math.sign(x);
+                surface[1]=face?0:(side?1:.5)*Math.sign(y);
+                surface[2]=face?Math.sign(z):0;
+                surface[3]=1-edge/b;surface[4]=span[1];
+            }
+            return span[0];
+        }
         return Infinity;
     }
     const inv=1/Math.hypot(dx,dy,dz);
@@ -132,7 +143,15 @@ function core(span, state, ox,oy,oz, dx,dy,dz, phase,rough) {
         const half=Math.sqrt(disc);
         const entry=Math.max(span[0],(mid+hit-half)*inv);
         const exit=Math.min(span[1],(mid+hit+half)*inv);
-        if (entry<exit) first=Math.min(first,entry);
+        if (entry<exit) {
+            if(surface){
+                if(entry<first){
+                    surface[0]=-(x+half*dx)/r;surface[1]=-(y+half*dy)/r;surface[2]=-(z+half*dz)/r;
+                }
+                surface[3]=Math.max(surface[3],half/r);surface[4]=Math.max(surface[4],exit);
+            }
+            first=Math.min(first,entry);
+        }
     }
     return first;
 }

@@ -1,5 +1,8 @@
 {
   "name":"Silvercellar · Film darkroom","short_name":"Silvercellar",
   "start_url":"./","scope":"./","display":"standalone","background_color":"#121314",
+  "file_handlers":[
+    {"action":"./","accept":{"image/tiff":[".tif",".tiff"],"application/octet-stream":[".silverframe"]}}
+  ],
   "theme_color":"#191a1c","icons":[{"src":"mark.svg","sizes":"any","type":"image/svg+xml"}]
 }

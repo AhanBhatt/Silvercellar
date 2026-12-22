@@ -42,11 +42,13 @@ def main():
             continue
         copy(p,rel)
     copy(DATA/'mark.svg','mark.svg')
+    runpy.run_path(str(ROOT/'scripts/browser_studio.py'))['build'](SITE)
+    runpy.run_path(str(WEB/'motion/build.py'))['build'](SITE,compiler())
     copy(DATA/'demos/Hansaplatz.jpg','demos/night.jpg')
     copy(DATA/'demos/Urban Street 02.jpg','demos/day.jpg')
     copy(ROOT/'LICENSE','licences/GPL-3.0.txt')
     copy(WEB/'WASM-NOTICES.txt','licences/WASM-NOTICES.txt')
-    for item in ['licenses/SpectralFilmLUT.txt','licenses/SPEKTRAFILM_LICENSE.txt','profiles/CHANGELOG.txt',
+    for item in ['licenses/SpectralFilmLUT.txt','licenses/SPEKTRAFILM_LICENSE.txt','licenses/U2Net.txt','profiles/CHANGELOG.txt',
                  'profiles/STOCKS_CHANGELOG.txt','enlarger/NOTICE.txt']:
         copy(DATA/item,'licences/'+Path(item).name)
     copy(ROOT/'docs/STOCKS.md','licences/STOCKS.txt')

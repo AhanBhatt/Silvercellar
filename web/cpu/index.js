@@ -81,7 +81,8 @@ export async function createCPU() {
   let preview;
   function sampled(image,a,window) {
     const {sampledWidth:w,sampledHeight:h,sourceX:ox,sourceY:oy,sourceWidth,sourceHeight}=a;
-    if(w===sourceWidth&&h===sourceHeight) return {...image,ox,oy};
+    if(w===sourceWidth&&h===sourceHeight) return image.linear?
+      {width:image.width,height:image.height,ox,oy,data:image.linear,reduced:true}:{...image,ox,oy};
     if(preview?.source===image&&preview.width===w&&preview.height===h&&preview.crop===sourceWidth)
       return preview;
     // Integrate source light before the response curves. Filtering an sRGB
@@ -91,7 +92,7 @@ export async function createCPU() {
     // full-frame float pyramid can exceed the memory of a phone by itself.
     const {x:x0,y:y0,width,height}=window??{x:0,y:0,width:w,height:h};
     const data=new Float32Array(width*height*3);
-    const src=image.data;
+    const linear=image.linear,src=linear??image.data,channels=linear?3:4;
     for(let j=y0;j<y0+height;j++){
       const top=oy+j*ry,bottom=Math.min(oy+sourceHeight,oy+(j+1)*ry);
       for(let i=x0;i<x0+width;i++){
@@ -99,12 +100,12 @@ export async function createCPU() {
         let r=0,g=0,b=0;
         for(let y=Math.floor(top);y<bottom;y++){
           const fy=Math.min(y+1,bottom)-Math.max(y,top);
-          let k=4*(y*image.width+Math.floor(left));
-          for(let x=Math.floor(left);x<right;x++,k+=4){
+          let k=channels*(y*image.width+Math.floor(left));
+          for(let x=Math.floor(left);x<right;x++,k+=channels){
             const weight=fy*(Math.min(x+1,right)-Math.max(x,left));
-            r+=srgb[src[k]]*weight;
-            g+=srgb[src[k+1]]*weight;
-            b+=srgb[src[k+2]]*weight;
+            r+=(linear?src[k]:srgb[src[k]])*weight;
+            g+=(linear?src[k+1]:srgb[src[k+1]])*weight;
+            b+=(linear?src[k+2]:srgb[src[k+2]])*weight;
           }
         }
         const dst=((j-y0)*width+i-x0)*3;

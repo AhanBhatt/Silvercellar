@@ -3,6 +3,7 @@
 // from the development engine. Orbiting only changes the camera uniforms.
 
 import {vertex, fragment, quad, composite, focusShader} from './shaders.js';
+import {raster} from './software.js';
 import {ORIGIN, SECTION, STRIDE, reach, pick, findSite, siteAt} from './geometry.js';
 export {ORIGIN, SECTION, reach, orbit} from './geometry.js';
 
@@ -109,11 +110,15 @@ export class Strata {
             alpha:false, antialias:false, depth:false, stencil:false,
             powerPreference:'high-performance', preserveDrawingBuffer:false
         });
-        if (!this.gl) throw new Error('WebGL 2 is unavailable for Strata.');
         this.lost=false;
         this.disposed=false;
         this.data=new Float32Array();
         this.seeds=new Uint32Array(this.data.buffer);
+        if(!this.gl){
+            this.software=canvas.getContext('2d',{alpha:false});
+            if(!this.software)throw new Error('Unable to open a drawing surface for Strata.');
+            return;
+        }
         this.onLost=event=>{
             event.preventDefault();
             this.lost=true;
@@ -169,7 +174,7 @@ export class Strata {
         gl.disable(gl.CULL_FACE);
     }
 
-    get precision() { return this.half?'float16':'unorm8'; }
+    get precision() { return this.software?'software':this.half?'float16':'unorm8'; }
 
     // The caller owns a single immutable 18-word record array. Keep the hash
     // word as uint32 even when its bit pattern would encode a float NaN.
@@ -217,6 +222,7 @@ export class Strata {
 
     draw(view) {
         this.view=camera(this.canvas,view);
+        if(this.software&&!this.disposed)return raster(this.software,this.view,this.data,this.seeds);
         if (!this.lost && !this.disposed) return this.render(this.view);
         return false;
     }
@@ -328,6 +334,7 @@ export class Strata {
     dispose() {
         if (this.disposed) return;
         this.disposed=true;
+        if(this.software){this.data=this.seeds=this.view=this.software=null;return;}
         this.canvas.removeEventListener('webglcontextlost',this.onLost);
         this.canvas.removeEventListener('webglcontextrestored',this.onRestored);
         const gl=this.gl;

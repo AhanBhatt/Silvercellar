@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.motion,.motionStage,.motionRail{display:grid;min-width:0;align-content:start;gap:9px}
+.motionColumns{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,31%);align-items:start;gap:20px}
+.motionView{background:#0b0b0c;display:grid;place-items:center;min-height:160px;border-radius:7px;overflow:hidden}
+.motionView canvas{max-height:50dvh;object-fit:contain}
+.motionStage>canvas{width:100%;height:15px;margin-bottom:-8px}
+.motion output{font:var(--mono);color:var(--gold)}
+.motion small{overflow-wrap:anywhere}
+.motion progress{width:100%;height:7px;accent-color:var(--gold)}
+.motionRail{margin:0;padding:0;border:0;gap:5px}
+.motionRail select{max-width:73%}
+.motionStage label,.motionRail label:has(input[type=checkbox]){justify-content:start}
+.motion [role=status]{color:var(--ink)}
+@media(max-width:720px){
+  .motionColumns{grid-template-columns:minmax(0,1fr)}
+  .motionView canvas{max-height:32dvh}
+  .motion .row{gap:4px}
+  .motion .row button{padding-inline:7px}
+}

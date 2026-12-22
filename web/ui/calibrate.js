@@ -284,7 +284,7 @@ function picker(title,raw=false){
 }
 function offset(label,value){
   const node=el('label',label),input=el('input');
-  input.type='number';input.value=value;input.min=-4;input.max=4;input.step=.05;
+  input.type='number';input.value=value;input.min=-8;input.max=8;input.step=.05;
   input.style.cssText='width:82px;padding:5px;background:#151618;border:1px solid #45464a;border-radius:5px';
   node.append(input);
   return {node,input};
@@ -314,29 +314,40 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
   const results=el('div','','stack'),fields=[fitScan.file,validationSource.file,validationScan.file,
     extra.file,fitEV.input,extraEV.input,checkEV.input,chart];
   const run=button('Fit and validate',start(fit),'primary');
+  const pairs=[],rows=el('div','','stack');
+  const addPair=button('Add fitting pair',()=>{
+    const source=picker('Digital photograph',true),target=picker('Positive scan'),ev=offset('Pair offset in EV',0);
+    const pair={source,target,ev,group:el('div','','stack')};
+    const remove=button('Remove pair',()=>{pairs.splice(pairs.indexOf(pair),1);pair.group.remove();refresh();});
+    pair.group.append(source.node,target.node,ev.node,remove);
+    pair.group.oninput=refresh;
+    rows.append(pair.group);pairs.push(pair);refresh();
+  });
   const clear=button('Clear files',()=>{
     for(const field of fields)if(field.type==='file')field.value='';
+    pairs.length=0;rows.replaceChildren();
     refresh();
   });
   shell.append(el('p','Use two different scenes shot with the same film and scan process. Match each crop and orientation closely. Small shifts, rotations and scale changes are aligned automatically.'),
     el('strong','1   Fit  ·  '+film.name),el('small','Digital source  ·  '+frame.name),fitScan.node,
-    el('strong','2   Validate on a second scene'),validationSource.node,validationScan.node,
+    rows,addPair,el('strong','2   Validate on a second scene'),validationSource.node,validationScan.node,
     more,row(run,clear),status,results,
     el('small','Local sRGB previews. The fit replaces any earlier color correction. It excludes local edits, grain and HDR headroom. The saved recipe retains its grain and headroom settings.'));
   function refresh(){
-    run.disabled=![fitScan,validationSource,validationScan].every(p=>p.file.files.length);
+    run.disabled=![fitScan,validationSource,validationScan,...pairs.flatMap(p=>[p.source,p.target])].every(p=>p.file.files.length);
     status.textContent='';results.replaceChildren();
   }
   fields.forEach(f=>f.oninput=refresh);refresh();
 
   async function fit(check){
-    const offsets=[fitEV,extraEV,checkEV].map(v=>{
+    const offsets=[fitEV,extraEV,checkEV,...pairs.map(p=>p.ev)].map(v=>{
       if(!v.input.checkValidity()||!Number.isFinite(v.input.valueAsNumber))
-        throw Error('Use offsets from −4 to +4 EV in steps of 0.05.');
+        throw Error('Use offsets from −8 to +8 EV in steps of 0.05.');
       return v.input.valueAsNumber;
     });
     if(extra.file.files.length&&offsets[0]===offsets[1])throw Error('Choose different EV offsets for the bracket.');
-    for(const el of [...fields,run,clear])el.disabled=true;
+    const busy=[...fields,run,clear,addPair,...rows.querySelectorAll('input,button')];
+    for(const el of busy)el.disabled=true;
     results.replaceChildren();
     const base={...recipe,calibration:[],hdr_gain:0,grain:0};
     const opts={maxSize:512,linear:true};
@@ -363,13 +374,22 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
       const source=frame.blob,digital=thumbnail(await read(source,512));
       const target=await read(fitScan.file.files[0],512),scan=thumbnail(target);
       if(identical(digital,scan))throw Error('The fitting scan repeats the digital source. Use a positive scan from film.');
-      const training=[await matchPair(source,target,offsets[0],chart.checked)],scans=[scan];
+      const training=[await matchPair(source,target,offsets[0],chart.checked)],scans=[scan],sources=[digital],fitOffsets=[offsets[0]];
       if(extra.file.files.length){
         message('Matching the bracket…');
         const bracket=await read(extra.file.files[0],512),second=thumbnail(bracket);
         if(identical(scan,second)||identical(digital,second))throw Error('The bracket repeats another image.');
         scans.push(second);
+        fitOffsets.push(offsets[1]);
         training.push(await matchPair(source,bracket,offsets[1],chart.checked));
+      }
+      for(const [i,{source,target}] of pairs.entries()){
+        message('Aligning additional pair '+(i+1)+' of '+pairs.length+'…');
+        const raw=source.file.files[0],ref=await read(target.file.files[0],512);
+        const a=thumbnail(await read(raw,512)),b=thumbnail(ref);
+        if(identical(a,b)||scans.some(t=>identical(t,b)))throw Error('Check additional pair '+(i+1)+'. The scan repeats another image.');
+        sources.push(a);scans.push(b);fitOffsets.push(offsets[i+3]);
+        training.push(await matchPair(raw,ref,offsets[i+3],false));
       }
       message('Fitting the color response…');
       // No validation image has been decoded at this point. Freeze all
@@ -377,11 +397,11 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
       const calibration=Object.freeze(fitResponse(training));
       message('Checking the independent pair…');
       const held=validationSource.file.files[0],holdSource=thumbnail(await read(held,512));
-      if(reused(digital,holdSource)||scans.some(s=>reused(s,holdSource)))
+      if(sources.some(s=>reused(s,holdSource))||scans.some(s=>reused(s,holdSource)))
         throw Error('The validation source repeats the fitting scene. Choose a different photograph and its scan.');
       const truth=await read(validationScan.file.files[0],512),holdScan=thumbnail(truth);
       if(identical(holdSource,holdScan))throw Error('The validation scan repeats its digital source.');
-      if(scans.some(s=>reused(s,holdScan))||reused(digital,holdScan))
+      if(scans.some(s=>reused(s,holdScan))||sources.some(s=>reused(s,holdScan)))
         throw Error('The validation scan repeats the fitting scene. Use a different scan.');
       const pair=await matchPair(held,truth,offsets[2],false);
       const corrected=await develop(held,offsets[2],calibration);
@@ -413,7 +433,7 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
       actions.append(button('Save report',()=>{
         const report={
           film:film.key,space:'linear sRGB to CIELAB D65',previewLongEdgeLimit:opts.maxSize,
-          fitting:training.map((t,i)=>({offsetEV:offsets[i],samples:t.x.length,alignment:t.obs.info})),
+          fitting:training.map((t,i)=>({offsetEV:fitOffsets[i],samples:t.x.length,alignment:t.obs.info})),
           validation:{offsetEV:offsets[2],samples:count,alignment:pair.obs.info,
             deltaE76:{meanBefore:before,meanAfter:after,p95After:p95},
             deltaE2000:{meanBefore:result.before00,meanAfter:result.after00,p95After:result.p9500},
@@ -435,7 +455,7 @@ export async function calibrate({show,close,frame,settings,apply,render,notice,c
       actions.prepend(use,download);
       results.scrollIntoView({block:'nearest'});
     }finally{
-      if(check.live())for(const el of [...fields,run,clear])el.disabled=false;
+      if(check.live())for(const el of busy)el.disabled=false;
     }
   }
 }

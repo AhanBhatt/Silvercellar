@@ -122,6 +122,16 @@ export function subject({rgb,w,h},[cx,cy],radius){
 }
 function automatic(source,layer,cache){
   const k=layer.kind;
+  if(k==='Subject'&&layer.prediction){
+    const bytes=Uint8Array.from(atob(layer.prediction),v=>v.charCodeAt(0));
+    const mask=new Float32Array(bytes.buffer),m=source.mapping;
+    return (x,y)=>{
+      const u=clamp(320*(m?(m.x0+(x+.5)*m.p)/m.frameWidth:(x+.5)/source.width)-.5,0,319);
+      const v=clamp(320*(m?(m.y0+(y+.5)*m.p)/m.frameHeight:(y+.5)/source.height)-.5,0,319);
+      const i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j,a=j*320+i,b=i===319?a:a+1,row=j===319?0:320;
+      return clamp((1-fy)*((1-fx)*mask[a]+fx*mask[b])+fy*((1-fx)*mask[a+row]+fx*mask[b+row]))||0;
+    };
+  }
   if(k!=='Sky'&&k!=='Subject')return null;
   const grid=cache[k+'Grid']??=thumbnail(source,k==='Sky'?720:300);
   const {w,h}=grid;
@@ -189,7 +199,12 @@ function composite(image,layers,overlay,cache){
   for(let top=0;top<h;top+=rows){
     const bottom=Math.min(top+rows,h),n=w*(bottom-top);
     for(let p=0,i=4*w*top;p<n;p++,i+=4){
-      rgb[3*p]=linear[d[i]];rgb[3*p+1]=linear[d[i+1]];rgb[3*p+2]=linear[d[i+2]];
+      if(image.linear){
+        const src=3*(top*w+p);
+        rgb[3*p]=image.linear[src];rgb[3*p+1]=image.linear[src+1];rgb[3*p+2]=image.linear[src+2];
+      }else{
+        rgb[3*p]=linear[d[i]];rgb[3*p+1]=linear[d[i+1]];rgb[3*p+2]=linear[d[i+2]];
+      }
       if(protect)protect[p]=skin(d,i);
     }
     for(const {s,x0,y0,dx,dy,scale,r,auto,ramp} of compiled){
@@ -217,6 +232,7 @@ function composite(image,layers,overlay,cache){
         rgb[offset+2]=(blue+(blue-gray)*sat)*ramp[k+2];
       }
     }
+    if(image.linear)image.linear.set(rgb.subarray(0,3*n),3*top*w);
     for(let p=0,i=4*top*w;p<n;p++,i+=4){
       const a=selection?.[p]*.64||0;
       d[i]=encode(rgb[p*3])*(1-a)+255*a;
@@ -230,6 +246,13 @@ function composite(image,layers,overlay,cache){
 // Mutate the decoded source once, before metering and film development.
 // Always restart from the initial file when the frame's edits change.
 export function adjust(image,layers=[]){
+  if(image.mapping){
+    const {frameWidth,frameHeight,p,x0,y0}=image.mapping,{width:w,height:h}=image;
+    const scale=Math.min(frameWidth,frameHeight)/(p*Math.min(w,h));
+    const map=(n,i)=>i%2?(n*frameHeight-y0)/(h*p):(n*frameWidth-x0)/(w*p);
+    layers=layers.map(s=>({...s,a:s.a.map(map),b:s.b.map(map),radius:s.kind==='Radial'?s.radius*scale:s.radius,
+      strokes:s.strokes.map(t=>({...t,radius:t.radius*scale,points:t.points.map(map)}))}));
+  }
   return layers?.length?composite(image,layers,null,{}):image;
 }
 
@@ -325,6 +348,27 @@ export async function masks({show,close,frame,apply}){
   const back=action('Undo stroke',()=>{current().strokes.pop();redraw();});
   const [enabled,enabledBox]=toggle('Enabled',v=>{current().enabled=v;redraw();});
   const [invert,invertBox]=toggle('Invert',v=>{current().invert=v;redraw();});
+  const [print,printBox]=toggle('Dodge / burn on print',v=>{current().print=v;sync();});
+  const detect=action('Detect subject · U²-Net',async()=>{
+    const layer=current(),buffer=make('canvas');buffer.width=buffer.height=320;
+    const context=buffer.getContext('2d'),copy=make('canvas');
+    copy.width=w;copy.height=h;copy.getContext('2d').putImageData(source,0,0);
+    context.imageSmoothingQuality='high';context.drawImage(copy,0,0,320,320);
+    const runner=new Worker(new URL('./subject-worker.js',import.meta.url));
+    const cleanup=()=>{runner.terminate();sheet.removeEventListener('close',cleanup);};
+    sheet.addEventListener('close',cleanup);
+    detect.disabled=commit.disabled=true;note.textContent='Detecting the subject on this device…';
+    try{
+      const result=await new Promise((resolve,reject)=>{
+        runner.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.prediction);
+        runner.onerror=e=>reject(Error(e.message||'Subject detection unavailable.'));
+        runner.postMessage(context.getImageData(0,0,320,320).data);
+      });
+      if(!live())return;
+      layer.prediction=result;overlay=true;sync();
+    }catch(e){note.textContent=e.message;}
+    finally{cleanup();detect.disabled=commit.disabled=false;}
+  });
   const fields=[];
   function slider(key,label,min,max,step,format=pct){
     const range=make('input'),name=make('span',label),output=make('output');
@@ -354,7 +398,7 @@ export async function masks({show,close,frame,apply}){
     slider('opacity','Opacity',0,1,.01),slider('protect','Protect skin',0,1,.01));
   const controls=make('div','','local-params');
   const nib=group(eraseBtn,back);
-  controls.append(kind,group(enabled,invert),nib,tone,radius,feather,color);
+  controls.append(kind,detect,group(enabled,invert),print,nib,tone,radius,feather,color);
   rail.append(list,group(add,remove),controls);
   const view=make('div','','local-preview');
   const info=make('small','Source preview before film and cropping. Local adjustments stay with this frame.');
@@ -366,7 +410,7 @@ export async function masks({show,close,frame,apply}){
   list.onchange=()=>{index=+list.value;sync();};
   kind.onchange=()=>{
     const s=current(),next=fresh(kind.value);
-    for(const key of ['ev','saturation','warmth','protect','opacity','enabled','invert'])next[key]=s[key];
+    for(const key of ['ev','saturation','warmth','protect','opacity','enabled','invert','print'])next[key]=s[key];
     if(next.kind==='Skin')next.protect=0;
     draft[index]=next;sync();
   };
@@ -383,6 +427,8 @@ export async function masks({show,close,frame,apply}){
       overlay=false;note.textContent='No local adjustments. Add a mask or apply to clear all edits.';redraw();return;
     }
     kind.value=s.kind;enabledBox.checked=s.enabled;invertBox.checked=s.invert;
+    printBox.checked=!!s.print;detect.hidden=s.kind!=='Subject';
+    info.textContent=s.print?'The overlay shows mask placement. Apply to see the adjustment on the developed print.':'Source preview before film and cropping. Local adjustments stay with this frame.';
     nib.hidden=s.kind!=='Brush';
     for(const f of fields){
       if(f.key==='radius'){
@@ -394,7 +440,7 @@ export async function masks({show,close,frame,apply}){
       if(f.key==='protect')f.row.hidden=s.kind==='Skin';
       f.update();
     }
-    note.textContent=instructions[s.kind];
+    note.textContent=s.prediction?'U²-Net subject mask. Tap a point to switch back to manual selection.':instructions[s.kind];
     redraw();
   }
   function redraw(){
@@ -436,6 +482,7 @@ export async function masks({show,close,frame,apply}){
   function drag(event,start=false){
     if(gesture?.id!==event.pointerId)return;
     const s=current(),[x,y]=point(event);
+    if(s.kind==='Subject'&&start&&s.prediction){delete s.prediction;note.textContent=instructions.Subject;}
     gesture.x=x;gesture.y=y;
     if(s.kind==='Brush'){
       const p=s.strokes.at(-1).points;

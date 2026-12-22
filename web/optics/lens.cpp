@@ -155,7 +155,8 @@ void scatter(float *src,int w,int h,float *lights,int sw,int sh,int channel,cons
 
 // Phases process row batches to permit cancellation between expensive pupil passes.
 extern "C" void lens(int stage,int channel,int start,int end,int w,int h,int sw,int sh,
-                     byte *rgba,byte *depth,int dw,int dh,Params *params,float *storage,float *lights) {
+                     byte *rgba,byte *depth,int dw,int dh,Params *params,float *storage,float *lights,
+                     int scene_linear) {
     const Params &p=*params;
     float *a=storage,*b=a+w*h,*tmp=b+w*h;
     const float cx=(w-1)*.5f,cy=(h-1)*.5f,norm=hypotf(float(w),float(h))*.5f;
@@ -177,8 +178,9 @@ extern "C" void lens(int stage,int channel,int start,int end,int w,int h,int sw,
                 float k=1+p.distortion*r2+radialCA;
                 Sample t(cx+(x-cx)*k,cy+(y-cy)*k,w,h,true);
                 const byte *src=rgba+channel;
-                value=t.mix(linear[src[t.a*4]],linear[src[t.b*4]],linear[src[t.c*4]],linear[src[t.d*4]]);
-            } else value=linear[rgba[4*i+channel]];
+                value=scene_linear ? t.read(p.amount?b:a) :
+                    t.mix(linear[src[t.a*4]],linear[src[t.b*4]],linear[src[t.c*4]],linear[src[t.d*4]]);
+            } else value=scene_linear ? (p.amount?b:a)[i] : linear[rgba[4*i+channel]];
             (p.amount?a:b)[i]=value;
         } else if(stage==1){
             float z=rgba[4*i+3];
@@ -200,6 +202,7 @@ extern "C" void lens(int stage,int channel,int start,int end,int w,int h,int sw,
         else if(stage==8){
             float value=a[i];
             if(lights)value+=Sample((x+.5f)*sw/w-.5f,(y+.5f)*sh/h-.5f,sw,sh).read(lights+3*sw*sh);
+            if(scene_linear)b[i]=value;
             rgba[4*i+channel]=encoded[int(clamp(value,0.f,1.f)*65535+.5f)];
         }
     }

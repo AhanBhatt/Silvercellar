@@ -111,9 +111,11 @@ The same settings in two kinds of light. For a close portrait after dark, use fl
 
 **No account or installation required.** GitHub Pages delivers the app and film data. Your browser [develops the photo on your device](docs/BROWSER.md#what-leaves-your-device) using WebGPU or, when unavailable, WebAssembly. Silvercellar never uploads your photo. You decide where to save or share an export. You can also [download the film library for offline use](docs/BROWSER.md#reopening-work-and-working-offline).
 
-The [browser preview](docs/BROWSER.md) works on a phone, tablet or desktop. You can [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) or export a 16-bit PNG, float TIFF or OpenEXR. The browser film engine receives 8-bit sRGB, including for RAW inputs. Strata needs WebGL 2. Choose **Save frame with original** to keep the photo and edits together, or **Save recipe** to share just the look.
+The [browser darkroom](docs/BROWSER.md) can develop [high-precision RAW and HDR images](web/raw/README.md), [invert a negative](docs/BROWSER.md#darkroom-tools), fit a [personal film profile](docs/BROWSER_CALIBRATION.md) and proof a print through an ICC profile. Open **…** to build a local catalog, queue a roll or [develop video](docs/BROWSER.md#develop-video). Save 16-bit PNG or TIFF, float TIFF or OpenEXR for further editing.
 
-Choose Windows for high-bit-depth input, [motion](docs/MOTION.md), ICC proofing and editor integrations. The browser and current Windows source include the new films and guides. The [2.2.0 Windows release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) has the earlier 53-film library.
+On a computer, the [GPU indicator](docs/BROWSER.md#hardware-and-feature-limits) shows which processor is developing the photo. Hover or click for details. Strata has a software renderer when WebGL 2 is unavailable.
+
+Choose Windows for [direct editor integrations](docs/EDITORS.md), native GPU backends and NVENC video encoding. In the browser, **External editor** exchanges a 16-bit TIFF and an editable sidecar. The browser and current Windows source include the new films and guides. The [2.2.0 Windows release](https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0) has the earlier 53-film library.
 
 ## First exposure on Windows
 

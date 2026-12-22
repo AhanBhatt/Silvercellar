@@ -5,6 +5,7 @@ on:
     paths:
       - web/**
       - scripts/build_web.py
+      - scripts/browser_studio.py
       - scripts/web_profiles.py
       - silvercellar/physical/renderer.cu
       - silvercellar/data/**
@@ -46,6 +47,7 @@ jobs:
           python scripts/build_web.py
           node -e "new WebAssembly.Module(require('fs').readFileSync('build/site/raw/decode.wasm'))"
           node -e "new WebAssembly.Module(require('fs').readFileSync('build/site/optics/lens.wasm'))"
+          node -e "new WebAssembly.Module(require('fs').readFileSync('build/site/motion/hevc.wasm'))"
           node --check build/site/sw.js
           node --check build/site/ui/app.js
           node -e "new WebAssembly.Module(require('fs').readFileSync('build/site/film.wasm'))"

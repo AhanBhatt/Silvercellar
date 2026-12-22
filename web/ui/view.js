@@ -149,6 +149,7 @@ export class Workspace{
       }
       if(source&&v.id){this.previewOriginal();continue;}
       v.renderer??=new Renderer();
+      v.renderer.onDevice=()=>this.hooks.device?.();
       v.busy=true;
       v.timer=setTimeout(async()=>{
         try{
@@ -589,6 +590,16 @@ export class Workspace{
             if(c.native)ctx.drawImage(z.bitmap,Math.round(sx),Math.round(sy));
             else paint(ctx,z.bitmap,sx,sy,z.width*z.pitch/pitch*r,z.height*z.pitch/pitch*r);
           }else paint(ctx,v.image,l,b,fw*r,fh*r);
+        }
+        // Keep guides registered to the film gate and outside all exported pixels.
+        if(this.grid){
+          ctx.beginPath();
+          for(const t of [1/3,2/3]){
+            ctx.moveTo(l+t*fw*r,b);ctx.lineTo(l+t*fw*r,b+fh*r);
+            ctx.moveTo(l,b+t*fh*r);ctx.lineTo(l+fw*r,b+t*fh*r);
+          }
+          ctx.lineWidth=2*r;ctx.strokeStyle='rgba(0,0,0,.36)';ctx.stroke();
+          ctx.lineWidth=r;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.stroke();
         }
         ctx.restore();
       }

@@ -1,0 +1,19 @@
+#gpuBox{position:relative;margin-right:6px}
+#gpu{color:#aaaaae;font-size:11px;font-weight:600;gap:7px;padding:4px 8px}
+#gpu[data-state=on]{color:#8fd8ab}
+#gpu[data-state=off]{color:#ff9189}
+#gpu[data-state=mixed]{color:var(--gold)}
+#gpu[data-state=on] .fan{animation:fan-spin 2.6s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes fan-spin{to{transform:rotate(360deg)}}
+#gpuDetails{position:absolute;top:calc(100% + 7px);right:0;width:290px;max-height:calc(100dvh - 62px);overflow:auto;z-index:30;background:#222427;border:1px solid #414245;border-radius:10px;box-shadow:0 8px 24px #0008;padding:16px;font-size:13px}
+#gpuStats{white-space:pre-wrap;overflow-wrap:anywhere;font:var(--mono);line-height:1.6;color:#d1d3d7;margin:8px 0 12px}
+#gpuHelp{color:#c4c5c7}
+#device[data-gpu=false]:before{background:#e58278}
+@media(max-width:1230px){
+  header .center{position:static;transform:none;margin-left:auto}
+  #gpuBox{margin-right:0}
+  #gpu{padding-inline:3px}
+}
+@media(min-width:881px) and (max-width:925px){header .brand{font-size:0;gap:0}}
+@media(max-width:760px),(pointer:coarse){#gpuBox{display:none}}
+@media(prefers-reduced-motion:reduce){#gpu[data-state=on] .fan{animation:none}}

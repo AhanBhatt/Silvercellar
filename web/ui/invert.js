@@ -22,8 +22,24 @@ export function validInversion(s){
 
 // NumPy's default linear quantile interpolation, performed on the linear
 // values at the bracketing ranks. The sampling lattice starts at pixel zero.
-function endpoints({width:w,height:h,data}){
+function endpoints({width:w,height:h,data,linear:rgb}){
   const sx=Math.max(1,Math.floor(w/512)),sy=Math.max(1,Math.floor(h/512));
+  if(rgb){
+    const count=Math.ceil(w/sx)*Math.ceil(h/sy),samples=new Float32Array(count);
+    const base=[],dark=[];
+    const q=t=>{
+      const i=t*(count-1),lo=Math.floor(i);
+      return samples[lo]+(samples[Math.ceil(i)]-samples[lo])*(i-lo);
+    };
+    for(let c=0;c<3;c++){
+      let i=0;
+      for(let y=0;y<h;y+=sy)for(let x=0;x<w;x+=sx)samples[i++]=rgb[3*(y*w+x)+c];
+      samples.sort();
+      base.push(Math.max(.0001,q(.997)));
+      dark.push(Math.max(.00001,q(.003)));
+    }
+    return {base,dark};
+  }
   const hist=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];
   let count=0;
   for(let y=0;y<h;y+=sy)for(let x=0;x<w;x+=sx){
@@ -77,7 +93,7 @@ function median25(values,stride,i,work){
   }
   return work[12];
 }
-function* defects({width:w,height:h,data},amount,mask){
+function* defects({width:w,height:h,data,linear:rgb},amount,mask){
   const stride=w+8,rows=Math.max(1,Math.min(64,Math.floor(400000/stride)));
   const gray=new Float32Array(stride*(rows+8)),delta=gray.slice(),work=new Float32Array(25);
   const threshold=.25-.21*amount;
@@ -86,8 +102,9 @@ function* defects({width:w,height:h,data},amount,mask){
     for(let y=0;y<count+8;y++){
       const src=w*clamp(start+y-4,0,h-1);
       for(let x=0;x<stride;x++){
-        const i=4*(src+clamp(x-4,0,w-1));
-        gray[y*stride+x]=.2126*linear[data[i]]+.7152*linear[data[i+1]]+.0722*linear[data[i+2]];
+        const i=(rgb?3:4)*(src+clamp(x-4,0,w-1));
+        gray[y*stride+x]=rgb?Math.max(0,.2126*rgb[i]+.7152*rgb[i+1]+.0722*rgb[i+2]):
+          .2126*linear[data[i]]+.7152*linear[data[i+1]]+.0722*linear[data[i+2]];
       }
     }
     for(let y=2;y<count+6;y++)for(let x=2;x<stride-2;x++){
@@ -122,7 +139,8 @@ function* defects({width:w,height:h,data},amount,mask){
 // Reconstruct from intact samples in linear light. Opposing pairs of similar
 // color get extra weight to continue edges. This radius-two estimator differs
 // from the OpenCV Navier-Stokes inpainting used on Windows.
-function* repair({width:w,height:h,data},mask){
+function* repair({width:w,height:h,data,linear:rgb},mask){
+  const read=(p,c)=>rgb?rgb[3*p+c]:linear[data[4*p+c]];
   for(let y=0;y<h;y++){
     for(let x=0;x<w;x++){
       const p=y*w+x;
@@ -133,15 +151,16 @@ function* repair({width:w,height:h,data},mask){
         if(!d||d>4||x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;
         const j=p+dy*w+dx,k=p-dy*w-dx;
         if(mask[j>>>5]&(1<<(j&31)))continue;
-        const red=linear[data[4*j]],green=linear[data[4*j+1]],blue=linear[data[4*j+2]];
+        const red=read(j,0),green=read(j,1),blue=read(j,2);
         let weight=1/d;
         if(x-dx>=0&&x-dx<w&&y-dy>=0&&y-dy<h&&!(mask[k>>>5]&(1<<(k&31)))){
-          const diff=(red-linear[data[4*k]])**2+(green-linear[data[4*k+1]])**2+(blue-linear[data[4*k+2]])**2;
+          const diff=(red-read(k,0))**2+(green-read(k,1))**2+(blue-read(k,2))**2;
           weight*=1+4/(1+60*diff);
         }
         r+=weight*red;g+=weight*green;b+=weight*blue;sum+=weight;
       }
       if(sum>0){
+        if(rgb){rgb[3*p]=r/sum;rgb[3*p+1]=g/sum;rgb[3*p+2]=b/sum;}
         data[4*p]=display(r/sum);data[4*p+1]=display(g/sum);data[4*p+2]=display(b/sum);
       }
     }
@@ -157,7 +176,21 @@ function* convert(image,s){
     yield* defects(image,s.restore,mask);
     yield* repair(image,mask);
   }
-  const [red,green,blue]=tables(endpoints(image),s),d=image.data;
+  const range=endpoints(image),d=image.data;
+  if(image.linear){
+    const clear=s.base??range.base,rgb=image.linear,tint=.6*s.wb+.48*s.balance;
+    const span=clear.map((v,c)=>Math.max(.16,Math.log10(v/range.dark[c])));
+    for(let i=0,j=0;i<d.length;i+=4){
+      for(let c=0;c<3;c++,j++){
+        const density=Math.log10(clear[c]/Math.max(.00001,rgb[j]));
+        rgb[j]=2**((density/span[c]-1)*6.3*s.contrast+s.exposure+(1-c)*tint);
+        d[i+c]=display(rgb[j]);
+      }
+      if(!(i%1048576))yield .9+.1*i/d.length;
+    }
+    return image;
+  }
+  const [red,green,blue]=tables(range,s);
   for(let i=0;i<d.length;i+=4){
     d[i]=red[d[i]];d[i+1]=green[d[i+1]];d[i+2]=blue[d[i+2]];
     if(!(i%1048576))yield .9+.1*i/d.length;

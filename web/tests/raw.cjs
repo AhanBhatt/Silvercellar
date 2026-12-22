@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
   }
   if(req.url===prefix+'parent.js') {
     res.writeHead(200,{'Content-Type':'text/javascript','Content-Security-Policy':policy});
-    return res.end("import {decodeRaw} from './raw/index.js';onmessage=async({data})=>{try{const r=await decodeRaw(data);postMessage(r,[r.data.buffer]);}catch(e){postMessage({error:e.message});}};");
+    return res.end("import {decodeRaw} from './raw/index.js';onmessage=async({data})=>{try{const r=await decodeRaw(data);postMessage(r,[r.data.buffer,r.linear.buffer]);}catch(e){postMessage({error:e.message});}};");
   }
   const name=req.url.slice((prefix+'raw/').length);
   if(!req.url.startsWith(prefix+'raw/') || !imports.has(name)) return res.writeHead(404).end();
@@ -37,10 +37,12 @@ from silvercellar import imaging
 import numpy as np
 path=Path(sys.argv[1])
 assert hashlib.sha256(path.read_bytes()).hexdigest()==sys.argv[2]
-rgb=imaging.display(imaging.read(path))
+input=imaging.read(path)
+rgb=imaging.display(input)
 h,w=rgb.shape[:2]
 samples=rgb[np.arange(257)*h//257][:,np.arange(257)*w//257]
-print(json.dumps(dict(width=w,height=h,rgb=base64.b64encode(samples.tobytes()).decode())))
+scene=input[np.arange(257)*h//257][:,np.arange(257)*w//257]
+print(json.dumps(dict(width=w,height=h,rgb=base64.b64encode(samples.tobytes()).decode(),linear=base64.b64encode(scene.astype('<f4').tobytes()).decode())))
 `,input,expected],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024}));
 }
 
@@ -57,15 +59,20 @@ async function compare() {
     worker.postMessage(filename);
   }).finally(()=>worker.terminate());
   const elapsed=performance.now()-start;
-  const {width,height,data}=frame;
+  const {width,height,data,linear}=frame;
+  if(!(linear instanceof Float32Array)||linear.length!==width*height*3)throw Error('Missing linear RAW samples');
   if(!(data instanceof Uint8ClampedArray) || data.length!==width*height*4) throw Error('Unexpected RAW result');
   const preview=new OffscreenCanvas(257,257),ctx=preview.getContext('2d');
   const thumb=ctx.createImageData(257,257);
   const pixels=new Uint8Array(257*257*3);
+  const values=new Float32Array(pixels.length);
   for(let y=0,i=0,t=0;y<257;y++) for(let x=0;x<257;x++) {
     const p=(Math.floor(y*height/257)*width+Math.floor(x*width/257))*4;
     if(data[p+3]!==255)throw Error('Unexpected alpha');
-    for(let c=0;c<3;c++)pixels[i++]=thumb.data[t++]=data[p+c];
+    for(let c=0;c<3;c++){
+      values[i]=linear[3*p/4+c];
+      pixels[i++]=thumb.data[t++]=data[p+c];
+    }
     thumb.data[t++]=255;
   }
   const bytes=a=>{
@@ -76,7 +83,7 @@ async function compare() {
   ctx.putImageData(thumb,0,0);
   const canvas=new OffscreenCanvas(257,Math.round(257*height/width));
   canvas.getContext('2d').drawImage(preview,0,0,canvas.width,canvas.height);
-  return {width,height,elapsed,rgb:bytes(pixels),png:bytes(new Uint8Array(await(await canvas.convertToBlob()).arrayBuffer()))};
+  return {width,height,elapsed,rgb:bytes(pixels),linear:bytes(new Uint8Array(values.buffer)),png:bytes(new Uint8Array(await(await canvas.convertToBlob()).arrayBuffer()))};
 }
 
 async function editor(browser) {
@@ -180,6 +187,16 @@ async function editor(browser) {
       const expected=reference(input,sha256);
       const actual=await page.evaluate(compare);
       assert.deepEqual([actual.width,actual.height],[expected.width,expected.height]);
+      const scene=Buffer.from(actual.linear,'base64'),ref=Buffer.from(expected.linear,'base64');
+      assert.equal(scene.length,ref.length);
+      let linearError=0,aboveWhite=0;
+      for(let i=0;i<scene.length;i+=4){
+        const a=scene.readFloatLE(i),b=ref.readFloatLE(i);
+        if(b>1)aboveWhite++;
+        linearError=Math.max(linearError,Math.abs(a-b));
+      }
+      console.log('Linear peak',linearError,'above-white samples',aboveWhite);
+      assert.ok(linearError<1e-5,'Unexpected linear RAW response for '+file);
       const samples=Buffer.from(actual.rgb,'base64'),native=Buffer.from(expected.rgb,'base64');
       assert.equal(samples.length,native.length);
       const diff=samples.map((value,index)=>Math.abs(value-native[index]));

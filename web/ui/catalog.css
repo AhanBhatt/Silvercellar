@@ -1,0 +1,20 @@
+/* Silvercellar local catalog and development queue */
+.scLibrary,.scLibrary>*{min-width:0;max-width:100%}
+.scLibrary .row{justify-content:flex-start;gap:8px}
+.scLibrary input[type=text],.scLibrary input[type=search],.scLibrary select{min-width:0;max-width:100%}
+.scLibrary input[type=search]{flex:1 1 180px}
+.scLibrary h3,.scLibrary strong,.scLibrary small{overflow-wrap:anywhere}
+.scProofs{gap:8px}
+.scProofs h3{padding-top:12px;border-top:1px solid var(--edge);font-size:13px}
+.scStrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(146px,47%),1fr));gap:9px}
+.scPrint{position:relative;min-width:0}
+.scPrint .proof{width:100%;height:100%;text-align:left;justify-items:stretch;align-content:start;grid-template-columns:minmax(0,1fr);gap:4px;padding:7px}
+.scPrint .proof canvas{width:100%;background:#101113}
+.scPrint .proof strong,.scPrint .proof small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;font-size:12px}
+.scPrint input{position:absolute;right:5px;top:5px;cursor:pointer}
+.scPrint:has(:checked) .proof{background:#393026}
+.scJob{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap;padding:13px;border:1px solid var(--edge);border-radius:8px;background:#18191b}
+.scJob>div:first-child{min-width:0;flex:1 1 230px}
+.scJob progress{accent-color:var(--gold);max-width:100%}
+.scWarning{color:var(--gold)}
+@media(pointer:coarse){.scPrint input{width:23px;height:23px}.scLibrary button,.scLibrary select{min-height:40px}}

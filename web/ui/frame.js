@@ -21,31 +21,43 @@ function validate(camera,masks){
     check(['Frame','Gradient','Radial','Brush','Luminosity','Subject','Sky','Skin'].includes(m.kind));
     check(brush(m)&&point(m.a)&&point(m.b)&&number(m.tone)&&number(m.protect)&&number(m.opacity));
     check(typeof m.enabled==='boolean'&&typeof m.invert==='boolean');
+    check(m.print===undefined||typeof m.print==='boolean');
+    if(m.prediction!==undefined)check(m.kind==='Subject'&&typeof m.prediction==='string'&&m.prediction.length===546136&&atob(m.prediction).length===409600);
     check(number(m.ev,-4,4)&&number(m.warmth,-1)&&number(m.saturation,-1));
     check(Array.isArray(m.strokes));
     for(const s of m.strokes)check(brush(s)&&typeof s.erase==='boolean'&&Array.isArray(s.points)&&
       s.points.length%2===0&&s.points.every(n=>number(n)));
   }
 }
-export function pack(frame,work,library){
+export async function fileDigest(blob){
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
+  return Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('');
+}
+export function pack(frame,work,library,handoff){
   const preset=s=>({silvercellar:2,film:library.stocks[s.stock].key,settings:s});
-  const {blob,name,masks}=frame;
+  const {blob,name,masks,second}=frame;
   validate(work.cam,masks);
   const meta={name,original:blob.name||name+'.jpg',mime:blob.type,bytes:blob.size,a:preset(frame.settings),
     b:preset(frame.b),aOriginal:frame.aOriginal,bOriginal:frame.bOriginal,split:frame.split,camera:work.cam,pair:work.pair,layout:work.layout,active:work.pair?work.active:0,masks,
     negativeScan:frame.negativeScan,depthMap:frame.depthMap?{w:frame.depthMap.w,h:frame.depthMap.h,data:Array.from(frame.depthMap.data)}:null};
+  if(second)meta.second={name:second.name||'second',bytes:second.size,mime:second.type};
+  if(handoff)meta.handoff=handoff;
   const bytes=new TextEncoder().encode(JSON.stringify(meta));
   if(bytes.length>limit)throw new Error('The mask paths exceed the 8 MiB project header limit.');
   const header=new DataView(new ArrayBuffer(4));
   header.setUint32(0,bytes.length);
-  return new Blob([magic,header,bytes,blob],{type:'application/octet-stream'});
+  return new Blob([magic,header,bytes,blob,...(second?[second]:[])],{type:'application/octet-stream'});
 }
 export async function unpack(file,parseRecipe){
   check(await file.slice(0,12).text()===magic);
   const len=new DataView(await file.slice(12,16).arrayBuffer()).getUint32(0);
   check(len<=limit&&len+16<file.size);
   const m=JSON.parse(await file.slice(16,16+len).text());
-  check(m.bytes===file.size-16-len&&typeof m.name==='string'&&typeof m.original==='string');
+  const second=m.second;
+  if(second)check(typeof second.name==='string'&&typeof second.mime==='string'&&second.mime.length<160&&
+    Number.isSafeInteger(second.bytes)&&second.bytes>0);
+  check(Number.isSafeInteger(m.bytes)&&m.bytes>0&&m.bytes===file.size-16-len-(second?.bytes||0)&&
+    typeof m.name==='string'&&typeof m.original==='string');
   check(typeof m.mime==='string'&&m.mime.length<160&&typeof m.pair==='boolean');
   // Older paired frames have only the divider position. Reopen it in Split.
   const layout=m.layout===undefined?(m.pair?'split':'single'):m.layout;
@@ -71,6 +83,12 @@ export async function unpack(file,parseRecipe){
   check(Number.isInteger(seed)&&number(seed,0,0x7fffffff));
   const a={...parseRecipe(m.a),seed},b={...parseRecipe(m.b),seed};
   check(a.format===b.format);
-  const blob=new File([file.slice(16+len)],m.original,{type:m.mime});
-  return {blob,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,layout,active,aOriginal,bOriginal,split};
+  const end=16+len+m.bytes;
+  const blob=new File([file.slice(16+len,end)],m.original,{type:m.mime});
+  const extra=second?new File([file.slice(end)],second.name,{type:second.mime}):null;
+  if(m.handoff){
+    check(/^[a-f0-9]{64}$/.test(m.handoff.output)&&m.handoff.source===await fileDigest(blob));
+    if(extra)check(m.handoff.second===await fileDigest(extra));
+  }
+  return {blob,second:extra,handoff:m.handoff,a,b,depthMap,name:m.name,masks:m.masks,negativeScan:m.negativeScan??null,camera:m.camera,layout,active,aOriginal,bOriginal,split};
 }
