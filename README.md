@@ -5,21 +5,43 @@
 </p>
 
 <p align="center">
-  <strong>Physics-based film simulation on your phone or computer. Your photos stay on your device.</strong><br>
+  <strong>Physics-based film simulation for photos and video. Runs on your phone or computer. Your files stay on your device.</strong><br>
   <a href="docs/BROWSER.md">Browser guide</a> · <a href="https://github.com/AhanBhatt/Silvercellar/releases/tag/v2.2.0">Download for Windows</a> · <a href="docs/STOCKS.md">56 films</a> · <a href="#how-close-is-it-to-real-film">Measurements</a> · <a href="#why-i-built-silvercellar">Inspiration</a>
+</p>
+
+<h3 align="center"><a href="docs/TUTORIALS.md">Open the illustrated guide · Step-by-step tutorials and practice files</a></h3>
+
+<p align="center">
+  <a href="#develop-video-in-your-browser">Video</a> · <a href="#light-the-subject-with-ai">AI masking</a> · <a href="#preview-a-print-with-an-icc-profile">ICC soft proofing</a> · <a href="#explore-film-in-3d-without-webgl-2">Software 3D</a> · <a href="docs/TUTORIALS.md#save-to-photos-on-an-iphone">Save to Photos</a>
 </p>
 
 <a id="why-i-built-silvercellar"></a>
 
 ## What Silvercellar does and why I built it
 
-Silvercellar uses the physics of light and the chemistry of film to simulate what your digital photo would look like if you’d shot it on film. Choose from 56 films, adjust the exposure, then scan the negative or make a print.
+Silvercellar uses the physics of light and the chemistry of film to simulate what your digital photo or video would look like if you’d shot it on film. Choose from 56 films, adjust the exposure, then scan the negative, make a print or develop a movie.
 
 **Silvercellar turns pixels into simulated film grains.** It uses each pixel’s color and brightness to estimate how light would expose tiny silver halide crystals in the film. Zoom in with **Strata**, the 3D microscope, to see the silver grains or dye clouds that form your image.
 
 I wanted to try several films on the same patch of light without losing my place. [AaronFilm](https://apps.apple.com/us/app/aaronfilm/id6834455803) got me hooked on looking at grain, but I found it hard to compare ideas quickly while waiting for each frame to develop. [spektrafilm](https://github.com/andreavolpato/spektrafilm) taught me how to model light passing through film. I built the tools I missed in that workflow, including a phone editor, side-by-side comparisons across a roll and editable recipes matched to a reference photo.
 
 Both projects were huge inspirations. Thank you to Andrea Volpato and the spektrafilm contributors for sharing their research and code, and to Aanalog for AaronFilm’s Grain Microscope.
+
+## Develop video in your browser
+
+**What would the aurora look like on Velvia 50?** Silvercellar developed all 90 frames of this time lapse from the International Space Station. Watch the city lights cross the bottom of the frame as the green curtain of light turns red.
+
+<p align="center">
+  <a href="docs/gallery/tutorials/motion-cinema.mp4"><img src="docs/gallery/tutorials/motion-cinema.gif" width="650" alt="An orbital view of green and crimson aurora over North America, developed in Motion on Velvia 50"></a>
+</p>
+
+[Try the aurora grade](docs/TUTORIALS.md#try-the-aurora-grade-from-the-readme) · [Watch the Velvia export](docs/gallery/tutorials/motion-cinema.mp4) · [Original NASA footage](https://svs.gsfc.nasa.gov/31375). Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center.
+
+Open **… → Motion · Develop video**. Jump between detected cuts, ramp exposure with keyframes or change films on the cut. The meter can hold steady within each shot while a new pattern of grain forms on every frame.
+
+Export with source audio, pause a long job and resume from a saved checkpoint. Choose H.264 for a shareable MP4, 10-bit HEVC for HDR or ProRes 422 HQ for editing.
+
+**[See the timeline and try the three-shot tutorial](docs/TUTORIALS.md#develop-a-video-in-motion)** · [Practice clip](docs/gallery/tutorials/motion-source.mp4) · [Finished project](docs/gallery/tutorials/motion-grade.scmotion) · [Result with sound](docs/gallery/tutorials/motion-result.mp4)
 
 ## No filter, just physics
 
@@ -43,7 +65,47 @@ Tap **Split** and drag across the streetlamp to compare Chrome with the original
 
 Tap **Compare** for two full prints side by side. **Default view** brings you back to your developed photo. To remove a photo from the roll, hold its thumbnail or right-click it on a computer.
 
-[Phone editor](docs/gallery/phone-chrome.png) · [Cross-section](docs/gallery/phone-section.png) · [Phone controls](docs/BROWSER.md#compare-on-a-phone)
+[Phone editor](docs/gallery/phone-chrome.png) · [Cross-section](docs/gallery/phone-section.png) · [Compare two films](docs/TUTORIALS.md#compare-the-original-and-two-films) · [Save to Photos](docs/TUTORIALS.md#save-to-photos-on-an-iphone)
+
+## Light the subject with AI
+
+The snow is bright enough, but the bison are in shadow. **Detect subject** runs U²-Net on your device. Check the orange overlay, then warm the coats and lift them by half a stop while keeping the snow cool.
+
+<p align="center">
+  <a href="docs/TUTORIALS.md#light-a-subject-with-ai"><img width="720" src="docs/gallery/tutorials/studio-subject.gif" alt="U²-Net picks out three bison in the snow and an exposure adjustment brings out their fur"></a>
+</p>
+
+**[Try the subject mask](docs/TUTORIALS.md#light-a-subject-with-ai)** · [Recover a sky](docs/TUTORIALS.md#darken-a-sky-before-development) · [Dodge and burn a print](docs/TUTORIALS.md#dodge-part-of-the-finished-print). Photograph by [Kevin C. Weber, Yellowstone National Park](https://www.flickr.com/photos/yellowstonenps/53806950949).
+
+## Preview a print with an ICC profile
+
+How much pink will the printer keep? Check the **RGB parade** for lost detail, then load an output profile to soft proof the print. Watch the petals fade in this deliberately narrow color gamut. The parade stays put because it measures the developed image before the proof.
+
+<p align="center">
+  <a href="docs/TUTORIALS.md#read-an-rgb-parade-and-soft-proof-a-print"><img width="580" src="docs/gallery/tutorials/studio-proof.gif" alt="RGB parade and red and blue clipping warnings followed by the same flower through a narrow-gamut ICC proof"></a>
+</p>
+
+**[Read the parade and make a soft proof](docs/TUTORIALS.md#read-an-rgb-parade-and-soft-proof-a-print)** · [Fit a film profile to paired scans](docs/TUTORIALS.md#calibrate-a-profile-with-two-scenes)
+
+## Explore film in 3D without WebGL 2
+
+Strata follows a point in your photograph down to the silver grains or dye clouds that made it. If the browser can’t use WebGL 2, **the software renderer draws the emulsion in 3D**. Drag to rotate it, slice through its layers or pick a single site to read its depth and density.
+
+<p align="center">
+  <a href="docs/TUTORIALS.md#explore-the-emulsion-in-strata"><img width="500" src="docs/gallery/tutorials/editor-orbit.gif" alt="Scientific view rotating through the simulated color records, drawn by the browser software renderer"></a>
+</p>
+
+The animation above uses software rendering. The choice of 3D renderer is independent of whether WebGPU or WebAssembly develops the photo.
+
+**[Inspect the same grains yourself](docs/TUTORIALS.md#explore-the-emulsion-in-strata)** · [See a cross-section](docs/gallery/tutorials/editor-section.jpg) · [Record a fly-through](docs/TUTORIALS.md#record-a-view-or-save-a-still)
+
+## Make a double exposure
+
+Expose the same frame twice. A dark silhouette leaves room for a second scene. With the forest half a stop down, the trees come through the coat and dissolve into the sky.
+
+[![A misty pine forest filling a silhouette against a sunset, developed together on Aura 640T](docs/gallery/tutorials/editor-combined.jpg)](docs/TUTORIALS.md#make-a-double-exposure)
+
+**[Try it with both source photographs](docs/TUTORIALS.md#make-a-double-exposure)** · [Photography credits](docs/gallery.md#tutorial-photographs-and-footage)
 
 <a id="from-the-street-to-the-emulsion"></a>
 <a id="inside-the-darkroom"></a>
@@ -195,7 +257,13 @@ Start with **Suggest** for five developments based on the photograph. Or bring a
 
 A virtual roll groups frames by light, flags outliers and lets you adjust individual exposures. For a personal profile, bring paired digital photographs and film scans, then reserve a separate pair for validation. The [calibration tutorial](docs/advisor.md) includes a real Gold 200 example and its residual errors.
 
-## Three exposures in motion
+| Try it in the browser | Follow the illustrated steps |
+| --- | --- |
+| Find a look | [Contact sheets and exposure strips](docs/TUTORIALS.md#compare-stocks-and-bracket-exposure) · [Five suggestions](docs/TUTORIALS.md#try-five-developments) · [Match a reference](docs/TUTORIALS.md#match-a-reference-and-test-it-across-a-roll) |
+| Shape the negative | [Lens and depth maps](docs/TUTORIALS.md#choose-a-lens-and-control-focus) · [Double exposure](docs/TUTORIALS.md#make-a-double-exposure) · [Development sweep](docs/TUTORIALS.md#run-a-development-sweep) · [Scan inversion and dust](docs/TUTORIALS.md#invert-a-negative-and-repair-dust) |
+| Finish a series | [Light table](docs/TUTORIALS.md#pick-a-set-on-the-light-table) · [Three recipes across a roll](docs/TUTORIALS.md#compare-three-looks-across-a-virtual-roll) · [Batch ZIP](docs/TUTORIALS.md#download-a-batch-as-a-zip) · [Color LUT](docs/TUTORIALS.md#export-a-color-lut) |
+
+## Motion on Windows
 
 Watch the light change as the sequence moves from the harbor to a geranium, then to the lake. Each cut changes the film. The meter stays fixed within a shot while the grain changes frame by frame.
 
@@ -216,6 +284,7 @@ CUDA, OpenCL and CPU paths share the film model. Local processing needs no servi
 
 | | |
 | --- | --- |
+| **Start here** | **[Illustrated feature guide, tutorials and practice files](docs/TUTORIALS.md)** |
 | Browser | [Tools and offline use](docs/BROWSER.md) · [Camera RAW](web/raw/README.md) · [Build and tests](docs/BROWSER.md#reproduce) |
 | Strata | [Microscope](docs/STRATA.md) · [GPU and software rendering](docs/STRATA_GRAPHICS.md) · [Release notes](docs/RELEASE-2.2.0.md) |
 | Photographs | [File formats and profiles](docs/io.md) · [Local adjustments and proofing](docs/guide.md#open-the-studio-controls) · [Film calibration](docs/advisor.md) |

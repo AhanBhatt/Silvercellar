@@ -21,6 +21,36 @@ The [source inventory](../scripts/photos.json) records the download URL, version
 
 The digital side is Silvercellar's decoded, display-encoded photograph. The developed side starts from the same linear array. Both use JPEG quality 95, 4:4:4, for the gallery. The [cover](gallery/cover.jpg) uses the Hamburg print. The [contact sheet](gallery/sheet.jpg) uses the unadjusted source, seed 212067 and a single meter reading across all stocks. The grain, halation and lens plates isolate selected controls at the sampling and exposure settings in [gallery.py](../scripts/gallery.py).
 
+## Tutorial photographs and footage
+
+The [illustrated feature guide](TUTORIALS.md) uses the gallery sources above and the following practice files. The first six photos are CC0 images from Wikimedia Commons. Follow each credit for the original file and license record.
+
+| Exercise | Practice photo | Photographer |
+| --- | --- | --- |
+| Compose a frame and set focus | [Gondola](gallery/tutorials/source-gondola.jpg) | [Marco Ceschi](https://commons.wikimedia.org/wiki/File:Gondola_in_Venice_%28Unsplash%29.jpg) |
+| Compare films and print the lake | [Pragser Wildsee](gallery/tutorials/source-mountains.jpg) | [Markus Spiske](https://commons.wikimedia.org/wiki/File:Turquoise_mountain_lake_1_%28Unsplash%29.jpg) |
+| Inspect halation and the negative | [Glowing doorway](gallery/tutorials/source-doorway.jpg) | [Khusen Rustamov](https://commons.wikimedia.org/wiki/File:Human-silhouette-1725041_1280.jpg) |
+| Sweep development settings | [Venice canal](gallery/tutorials/source-canal.jpg) | [Alisa Anton](https://commons.wikimedia.org/wiki/File:Canal_in_Venice_%28Unsplash%29.jpg) |
+| Expose the silhouette | [Sunset](gallery/tutorials/source-silhouette.jpg) | [freestocks.org](https://commons.wikimedia.org/wiki/File:Silhouette_woman_standing_sunset_%28Unsplash%29.jpg) |
+| Add the second exposure | [Misty forest](gallery/tutorials/source-forest.jpg) | [Jaymantri](https://commons.wikimedia.org/wiki/File:Nature-forest-trees-fog.jpg) |
+| Detect a subject | [Bison in Snow](gallery/tutorials/studio-practice/Bison%20in%20Snow.jpg) | [Kevin C. Weber, Yellowstone National Park](https://www.flickr.com/photos/yellowstonenps/53806950949) · [U.S. public domain](https://commons.wikimedia.org/wiki/File:Bison_in_Snow_-_Flickr_-_YellowstoneNPS.jpg#Licensing) |
+
+The [aurora export](gallery/tutorials/motion-cinema.mp4) uses an excerpt from [NASA’s orbital time lapse](https://svs.gsfc.nasa.gov/31375), originally edited by Marit Jentoft-Nilsen. Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center. The [three-shot practice video](gallery/tutorials/motion-source.mp4) uses camera moves across the Hamburg, geranium and lakeside photographs with synthesized tones. The two calibration targets, practice negative and narrow-gamut ICC profile are synthetic examples.
+
+### Reproduce the tutorials
+
+Build and serve the [browser app](BROWSER.md#reproduce) locally. The capture scripts use Node, Playwright Core, Edge, Playwright WebKit for the phone export, and a local server at `http://127.0.0.1:7160/`. Set `SITE` for a different local port. Make `playwright-core` and `gifenc` available to Node. Use the project's Python environment with `imagecodecs` for the profile, and FFmpeg with libx264 on the path or in `FFMPEG`. The cinema script uses curl to download the NASA footage.
+
+```sh
+node scripts/tutorials/editor.cjs
+node scripts/tutorials/studio.cjs
+node scripts/tutorials/library.cjs
+node scripts/tutorials/motion.cjs
+node scripts/tutorials/cinema.cjs
+```
+
+The editor script withholds WebGL 2 for the 3D walkthrough, checks the software canvas for rendered detail and captures the actual orbit. The Motion script reopens its project, resumes an export and checks the finished video. The [phone gallery](../web/tests/phone-gallery.cjs) and [tour encoder](../web/tests/tour.py) produce the phone comparisons and rotation.
+
 ## Experiments and recordings
 
 - [Strata](gallery/strata.mp4) shows the native microscope on the bundled Hansaplatz sample, Portrait 400 with seed 417. The comparison uses Silver 400, +0.5 EV and a one-stop push. Follow the [selected grain into the photograph](gallery/strata-pixel.png) and [read the same pixel in both developments](gallery/strata-paired.png). Rebuild the 614-frame recording, shorter GIF and full-size stills with `.venv/Scripts/python.exe -m scripts.record_strata`. The script sends real Qt input, waits for developed frames, captures the application window and holds views for reading. The recording omits calculation waits.
