@@ -578,74 +578,99 @@ function attachHold(b,open,contextMenu=false){
   },true);
 }
 
-function filmOrder(){
+function filmOrder({stocks,recommended}=library){
   // Sort display records only. Numeric IDs in saved edits never move.
-  const films=library.stocks.map((f,i)=>({f,i,rank:library.recommended.indexOf(f.key)}));
-  const order=({rank})=>rank<0?library.recommended.length:rank;
+  const films=stocks.map((f,i)=>({f,i,rank:recommended.indexOf(f.key)}));
+  const order=({rank})=>rank<0?recommended.length:rank;
   return films.sort((a,b)=>order(a)-order(b));
 }
-function chooseFilm({i,rank},index=work.active){
+function chooseFilm(i,index=work.active){
   const base=index?current.b:current.settings;
   // Don't stack Lamplight's optics and paper on a newly selected recommended stock.
-  const fresh=!index&&current.autoPrint&&rank>=0&&JSON.stringify(base)===JSON.stringify(current.autoPrint);
+  const fresh=!index&&current.autoPrint&&library.recommended.includes(library.stocks[i].key)&&
+    JSON.stringify(base)===JSON.stringify(current.autoPrint);
   const start=fresh?{...library.defaults,format:current.bOriginal?library.defaults.format:base.format}:base;
   apply({...start,stock:i},index);
 }
 function librarySheet(index=work.active){
   const base=index?current.b:current.settings;
-  const body=show(work.pair?'Choose film for '+'AB'[index]:'Film library',true),filters=el('div',undefined,'row'),query=el('input'),category=el('select');
-  query.type='search';query.id='search';query.placeholder='Search films';query.setAttribute('aria-label','Search by film, brand or process');category.setAttribute('aria-label','Film category');
-  for(const tag of new Set(['All films',...library.stocks.map(s=>s.category)]))category.add(new Option(tag,tag));
+  const body=show(work.pair?'Choose film for '+'AB'[index]:'Film library',true);
   const original=index?'bOriginal':'aOriginal';
+  filmCards(body,{
+    stocks:library.stocks,recommended:library.recommended,selected:base.stock,original:current[original],
+    onSelect:i=>chooseFilm(i,index),
+    onOriginal(){
+      if(current[original])return;
+      remember();current[original]=true;work.active=0;
+      // Keep the other side a print when switching the source across a split.
+      const other=index?'aOriginal':'bOriginal';
+      const swap=work.pair&&current[other];
+      if(swap){
+        current[other]=false;
+        work.active=1-index;
+      }
+      work.clearSelection();
+      if(work.negative||swap){work.negative=false;work.render();}
+      else work.render(index);
+      sync();
+    }
+  },close);
+}
+
+// Motion already owns #sheet. Keep its worker, timeline and scroll position
+// alive underneath the picker, including while a third dialog shows film info.
+const motionFilms=$('motionFilms');
+$('motionFilmsClose').onclick=()=>motionFilms.close();
+motionFilms.onclose=()=>{if(!motionFilms.open)$('motionFilmContent').replaceChildren();};
+function openFilmLibrary(options){
+  filmCards($('motionFilmContent'),options,()=>motionFilms.close());
+  motionFilms.showModal();
+  motionFilms.scrollTop=0;
+}
+// Accept common spellings of film gauges and independent format/stock terms.
+const filmSearch=text=>text.toLowerCase().replace(/\bsuper[\s-]*(8|16)\b/g,'super$1').replace(/(\d)\s+mm\b/g,'$1mm');
+function filmCards(body,{stocks,recommended,selected,original,onSelect,onOriginal},dismissLibrary){
+  const dialog=body.closest('dialog'),video=dialog===motionFilms;
+  const filters=el('div',undefined,'row'),query=el('input'),category=el('select');
+  query.type='search';query.id=video?'motionSearch':'search';query.placeholder='Search films';
+  query.setAttribute('aria-label','Search by film, brand or process');category.setAttribute('aria-label','Film category');
+  for(const tag of new Set(['All films','Recommended',...stocks.map(s=>s.category)]))category.add(new Option(tag,tag));
   filters.append(query,category);
   const grid=el('div',undefined,'grid libraryGrid'),note=el('small');
-  const films=filmOrder();
+  const films=filmOrder({stocks,recommended});
+  const prompt=video?'Choose a film to develop this clip.':'Choose a film to develop this photo.';
   function update(){
     grid.replaceChildren();let n=0;
-    const search=query.value.trim().toLowerCase();
+    const search=filmSearch(query.value.trim()),terms=search.split(/\s+/);
     if(category.value==='All films'&&'original'.includes(search)){
       const card=el('div',undefined,'filmCard');
-      const source=action('Original',()=>{
-        if(!current[original]){
-          remember();current[original]=true;work.active=0;
-          // Keep the other side a print when switching the source across a split.
-          const other=index?'aOriginal':'bOriginal';
-          const swap=work.pair&&current[other];
-          if(swap){
-            current[other]=false;
-            work.active=1-index;
-          }
-          work.clearSelection();
-          if(work.negative||swap){work.negative=false;work.render();}
-          else work.render(index);
-          sync();
-        }
-        close();
-      },'originalChoice');
-      press(source,current[original]);card.append(source);grid.append(card);
+      const source=action('Original',()=>{onOriginal();dismissLibrary();},'originalChoice');
+      press(source,!!original);card.append(source);grid.append(card);
     }
     films.forEach(({f,i,rank})=>{
-      if(category.value!=='All films'&&f.category!==category.value)return;
+      if(category.value==='Recommended'){
+        if(rank<0)return;
+      }else if(category.value!=='All films'&&f.category!==category.value)return;
       const aliases=f.key==='ember'?'Equinox 640T Ember 640T Amber 640T':'';
-      if(![f.name,f.brand,f.description,f.process,f.iso,aliases].join(' ').toLowerCase().includes(search))return;
-      const b=action('',()=>{
-        chooseFilm({i,rank},index);close();
-      },'stock');
+      const text=filmSearch([f.name,f.brand,f.description,f.process,f.iso,f.category,f.key,aliases].join(' '));
+      if(!terms.every(term=>text.includes(term)))return;
+      const b=action('',()=>{onSelect(i);dismissLibrary();},'stock');
       const t=el('span');t.append(el('strong',f.name),el('small',f.brand+' · '+f.process));
       b.dataset.key=f.key;
       b.setAttribute('aria-description',f.guide.join(' '));
+      b.setAttribute('aria-keyshortcuts','Shift+F10');
       b.append(can(f),t);
       if(rank>=0)b.append(el('span','Recommended','ribbon'));
-      press(b,!current[original]&&base.stock===i);
-      attachHold(b,()=>{if($('sheet').open)filmInfo(f);});
+      press(b,!original&&selected===i);
+      attachHold(b,()=>{if(dialog.open)filmInfo(f);});
       const card=el('div',undefined,'filmCard'),info=action('',()=>filmInfo(f),'filmInfo');
       info.setAttribute('aria-label','About '+f.name);info.setAttribute('aria-haspopup','dialog');
       card.append(b,info);grid.append(card);n++;
     });
-    note.textContent=n+' films · '+(current[original]?'Choose a film to develop this photo.':library.stocks[base.stock].description);
+    note.textContent=n+' film'+(n===1?'':'s')+' · '+(original?prompt:stocks[selected].description);
   }
   category.onchange=query.oninput=update;
-  body.append(filters,note,el('small','Tap to select a film. Touch and hold for details.','holdHint'),grid);update();
+  body.replaceChildren(filters,note,el('small','Tap to select a film. Touch and hold for details.','holdHint'),grid);update();
 }
 async function proofs(bracket=false){
   const base=settings(),shelf=show(bracket?'Exposure test strip':'Contact sheet',true),version=dialogVersion;
@@ -857,7 +882,7 @@ async function offline(){
 }
 async function openMotion(file){
   const {motion}=await import('./motion.js');
-  motion({show,save,saveMedia,library,settings:current?settings():defaults(),file});
+  motion({show,save,saveMedia,library,file,openFilmLibrary,showFilmInfo:filmInfo});
 }
 async function photoTools(){
   const {tools}=await import('./tools.js');
@@ -1018,7 +1043,7 @@ function controlsInit(){
     if(cmd&&(k==='z'||k==='y')){$(k==='y'||e.shiftKey?'redo':'undo').click();e.preventDefault();return;}
     if(cmd&&!['e','o'].includes(k))return;
     if(k==='g'){if(!e.repeat)toggleGrid();e.preventDefault();return;}
-    if(/^[1-6]$/.test(k)){if(!e.repeat)chooseFilm(filmOrder()[Number(k)-1]);e.preventDefault();return;}
+    if(/^[1-6]$/.test(k)){if(!e.repeat)chooseFilm(filmOrder()[Number(k)-1].i);e.preventDefault();return;}
     if((k==='arrowleft'||k==='arrowright')&&!e.target.closest('#rail,[role=slider]')){
       const next=frames[frames.indexOf(current)+(k==='arrowleft'?-1:1)];
       if(next)switchFrame(next);

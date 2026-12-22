@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
 )
 from .theme import box, label, button, icon, rule, Track, StockPicker, GOLD
-from .model import Settings
+from . import motion_films
 from .workers import bitmap, Lane, Interrupted
 from .motion_color import CURVES, REC709, PQ, HLG, develop
 from . import video
@@ -155,7 +155,8 @@ class MotionDialog(QDialog):
         self.resize(1170, 788)
         self.setAcceptDrops(True)
         self.clip = None
-        self.line = video.Timeline(settings or Settings.new())
+        self.initial_grade = motion_films.motion_grade(settings) if settings else None
+        self.line = video.Timeline(self.initial_grade or motion_films.initial())
         self.number = 0
         self.block = False
         self.playing = False
@@ -252,9 +253,9 @@ class MotionDialog(QDialog):
             rail.addWidget(menu)
             return menu
 
-        self.stock = StockPicker()
+        self.stock = StockPicker(films=motion_films)
         rail.addWidget(self.stock)
-        self.stock.picked.connect(lambda value: self.edit(stock=value))
+        self.stock.picked.connect(lambda value: self.edit(**motion_films.grade(value)))
         self.stock.originalPicked.connect(self.show_original)
         self.original.toggled.connect(self.sync)
         self.curve = combo(
@@ -286,6 +287,11 @@ class MotionDialog(QDialog):
         )
         self.output = combo(
             "OUTPUT", tuple(CURVES[i] for i in (REC709, PQ, HLG)), self.update_options
+        )
+        self.fps = combo("OUTPUT FPS", (), self.update_options)
+        self.fps.setToolTip(
+            "Source keeps the clip’s original timing. Lower frame rates sample "
+            "fewer images without changing playback speed or sound."
         )
         self.audio = QCheckBox("Include source audio")
         self.audio.setChecked(True)
@@ -346,7 +352,8 @@ class MotionDialog(QDialog):
                     self.next_export = (video.local_path(project["destination"]), project["digest"])
                 self.line, self.number = line, number
             else:
-                self.line = replace(self.line, keys=())
+                self.line = video.Timeline(self.initial_grade or motion_films.initial())
+            self.original.setChecked(False)
             self.index(path)
         except Exception as e:
             self.status.setText(str(e))
@@ -385,6 +392,7 @@ class MotionDialog(QDialog):
             meter=self.meter.currentIndex(),
             audio=self.audio.isChecked(),
             output_curve=(REC709, PQ, HLG)[self.output.currentIndex()],
+            output_fps=self.fps.currentData(),
         )
         self.sync()
         self.timer.start()
@@ -429,7 +437,7 @@ class MotionDialog(QDialog):
             self.ruler.cuts = self.clip.cuts
             self.ruler.setValue(n)
             self.ruler.update()
-            self.stock.stock = None if self.original.isChecked() else s.stock
+            self.stock.stock = None if self.original.isChecked() else motion_films.selected(s)
             self.stock.update()
             self.curve.setCurrentIndex(self.line.input_curve + 1)
             self.codec.setCurrentIndex(self.line.codec)
@@ -581,13 +589,27 @@ class MotionDialog(QDialog):
         if ticket != self.lane.ticket:
             return
         if topic == "clip":
+            try:
+                video.validate_rate(self.line.output_fps, value)
+            except ValueError as exc:
+                self.next_export = None
+                self.set_task("")
+                self.status.setText(str(exc))
+                return
             self.clip = value
             self.set_task("")
             self.block = True
             self.ruler.setRange(0, max(1, len(value) - 1))
+            self.fps.clear()
+            self.fps.addItem(f"Source · {round(value.source_fps, 3):g} fps", 0)
+            for rate in video.OUTPUT_RATES:
+                if rate < value.source_fps or rate == self.line.output_fps:
+                    self.fps.addItem(f"{round(rate, 3):g} fps", rate)
+                    if rate == self.line.output_fps:
+                        self.fps.setCurrentIndex(self.fps.count() - 1)
             self.block = False
             self.title.setText(
-                f"{value.path.name[:26]}  ·  {value.size[0]} × {value.size[1]}  ·  {float(value.rate):.2f} fps"
+                f"{value.path.name[:26]}  ·  {value.size[0]} × {value.size[1]}  ·  {round(value.source_fps, 3):g} fps"
             )
             self.status.setText(
                 f"{CURVES[value.curve]}    ·    {clock(value.seconds(len(value)))}    ·    {value.audio.upper() or 'No audio'}    ·    Silent preview"

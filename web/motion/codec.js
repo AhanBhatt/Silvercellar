@@ -173,8 +173,9 @@ export const analyze=job(function(name,input,progress){
   const matrix=({bt709:'bt709',bt2020nc:'bt2020',bt2020c:'bt2020',smpte170m:'bt601',bt470bg:'bt601',
     smpte240m:'smpte240m',fcc:'fcc'})[stream.color_space]??([3,4].includes(curve)?'bt2020':'bt709');
   const [num,den]=stream.time_base.split('/').map(Number),timeBase=num/den;
-  const [f,d]=stream.avg_frame_rate.split('/').map(Number);
-  const fps=f/d>0&&d?f/d:24;
+  const [f,d]=(stream.avg_frame_rate||'0/0').split('/').map(Number);
+  const declared=f>0&&d>0?f/d:0;
+  const fps=declared||24;
   const clip={name,width,height,curve,matrix,fps,pts:[],timeBase,audio:audio?.codec_name||'',
     start:+metadata.format.start_time||0,audioStart:+audio?.start_time||0};
   const [w,h]=fit(clip,96);
@@ -215,21 +216,27 @@ export const analyze=job(function(name,input,progress){
     Array.from({length:slots},(_,i)=>samples[Math.round(i*(samples.length-1)/(slots-1))]);
   const span=clip.pts.at(-1)-clip.pts[0],tail=+stream.duration_ts-span;
   clip.end=clip.pts.at(-1)+(tail>0?tail:count>1?clip.pts.at(-1)-clip.pts.at(-2):Math.round(1/timeBase/fps));
+  // Container rate hints can be absent or rounded up, especially on VFR
+  // footage. Bound the selectable cadence by the measured track as well.
+  clip.fps=Math.min(declared||Infinity,count*den/((clip.end-clip.pts[0])*num));
   return {...clip,thumbs,cuts:scan.cuts,levels:shotLevels(scan),first:scan.meters[0]};
 });
-export const decodeFrames=job(function(clip,start,count,max){
+export const decodeFrames=job(function(clip,start,count,max,indices){
   const [width,height]=fit(clip,max),bytes=width*height*6;
   const target=clip.pts[start],seconds=target*clip.timeBase-clip.start;
   const seek=seconds>.05?['-ss',(seconds-.05).toFixed(6)]:[];
   const frames=[],stamps=[];
+  // Select in FFmpeg before scaling or allocating RGB frames. This keeps
+  // the same memory bound even for a large reduction such as 120 to 18.
+  const select=indices?indices.map(i=>'eq(pts\\,'+clip.pts[i]+')').join('+'):'gte(pts\\,'+target+')';
   capture(bytes,code=>frames.push(code),out=>run(['-nostats','-copyts',...seek,...allow,'-i',video,
-    '-map','0:v:0','-an','-vf','select=gte(pts\\,'+target+'),showinfo,'+rgb(clip,width,height),
+    '-map','0:v:0','-an','-vf','select='+select+',showinfo,'+rgb(clip,width,height),
     '-frames:v',count,'-vsync','0','-f','rawvideo',out],{inspect:msg=>{
     if(!msg.includes('showinfo'))return;
     const pts=msg.match(/\bn:\s*\d+\s+pts:\s*(-?\d+)/);
     if(pts)stamps.push(+pts[1]);
   }}));
-  if(frames.length!==count||frames.some((_,i)=>stamps[i]!==clip.pts[start+i]))
+  if(frames.length!==count||frames.some((_,i)=>stamps[i]!==clip.pts[indices?.[i]??start+i]))
     throw Error('The decoded frame times no longer match the index. Reopen the source video.');
   return {width,height,frames};
 });

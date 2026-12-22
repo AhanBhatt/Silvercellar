@@ -9,7 +9,9 @@ from .stocks import STOCKS, NOTES, DEFAULT_STOCK, HANSAPLATZ_STOCK
 DEMOS = [DATA / "demos" / name for name in ("Hansaplatz.jpg", "Urban Street 02.jpg")]
 GATES = {"8mm": (4.8,3.5), "16mm": (10.26,7.49), "35mm": (36.,24.),
          "645": (56.,41.5), "6x6": (56.,56.), "6x7": (69.,56.),
-         "4x5": (120.,95.), "8x10": (245.,195.)}
+         "4x5": (120.,95.), "8x10": (245.,195.),
+         # Kodak Film Format Choices, p. 2. Regular Super 8 and full 4-perf.
+         "Super 8": (5.79,4.01), "Super 16": (12.42,7.44), "35mm cine": (24.90,18.70)}
 SCANNERS = ("Neutral","Noritsu","Frontier","Coolscan","V850","Drum","DSLR")
 FORMATS = {"jpeg": "JPEG   ·   sRGB", "png": "PNG   ·   sRGB", "tiff16": "16-bit TIFF   ·   sRGB", "tiff32": "32-bit float TIFF   ·   Linear", "original": "Original   ·   Exact copy", "exr":"OpenEXR   ·   32-bit linear HDR"}
 

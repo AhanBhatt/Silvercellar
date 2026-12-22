@@ -2,6 +2,7 @@
 // The ruler, thumbnail strip and keys share the frame slider's pixel origin.
 import {shotAt} from '../motion/timeline.js';
 const art={
+  down:'M5 9l7 7 7-7',
   open:'M2 18V5h7l2 3h11v10z M2 11h20',
   save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8',
   send:'M12 3v12m-5-7 5-5 5 5M4 13v7h16v-7',

@@ -20,6 +20,7 @@ import numpy as np
 
 from .catalog import atomic_output
 from .model import Settings, STOCKS
+from .motion_films import motion_grade
 from .motion_color import (
     REC709,
     SRGB,
@@ -50,6 +51,22 @@ FIELDS = ("exposure", "wb", "push", "halation", "grain", "contrast", "balance")
 CHUNK = 24
 # New model versions should never accidentally reuse previously developed stock.
 VERSION = "silvercellar-motion-2.0.0-1"
+# The project stores numbers shared with web/motion/timeline.js. Keep NTSC
+# rates exact for sampling and encoding, rounding only the displayed labels.
+OUTPUT_RATES = {
+    float(rate): Fraction(rate)
+    for rate in (
+        8, 10, 12, 15, 16, 18, 20, Fraction(24000, 1001), 24, 25,
+        Fraction(30000, 1001), 30, 48, 50, Fraction(60000, 1001), 60, 100, 120,
+    )
+}
+
+
+def validate_rate(fps, clip=None):
+    if type(fps) not in (float, int) or (
+        fps != 0 and (fps not in OUTPUT_RATES or (clip and fps > clip.source_fps))
+    ):
+        raise ValueError("Choose a supported frame rate at or below the source frame rate.")
 
 
 @dataclass(frozen=True)
@@ -61,6 +78,7 @@ class Timeline:
     codec: int = 0
     meter: int = 0
     audio: bool = True
+    output_fps: float = 0
 
     def at(self, number):
         if not self.keys:
@@ -98,7 +116,7 @@ class Timeline:
         return ".mov" if self.codec == 2 else ".mp4"
 
     def serialize(self):
-        return dict(
+        data = dict(
             base=self.base.dump(),
             keys=[[n, s.dump()] for n, s in self.keys],
             input_curve=self.input_curve,
@@ -107,13 +125,18 @@ class Timeline:
             meter=self.meter,
             audio=self.audio,
         )
+        # Keep old source-rate projects and their checkpoint identity intact.
+        if self.output_fps:
+            data["output_fps"] = self.output_fps
+        return data
 
     @classmethod
     def deserialize(cls, data):
         values = dict(data)
-        values["base"] = Settings.load(values["base"])
-        values["keys"] = tuple((int(n), Settings.load(s)) for n, s in data["keys"])
+        values["base"] = motion_grade(Settings.load(values["base"]))
+        values["keys"] = tuple((int(n), motion_grade(Settings.load(s))) for n, s in data["keys"])
         line = cls(**values)
+        validate_rate(line.output_fps)
         if (
             line.input_curve not in range(-1, LOGC + 1)
             or line.output_curve not in (REC709, PQ, HLG)
@@ -261,6 +284,14 @@ class Clip:
         n = self.pts[index] if index < len(self) else self.pts[-1] + self.last_duration
         return float((n - self.pts[0]) * self.time_base)
 
+    @property
+    def duration(self):
+        return (self.pts[-1] + self.last_duration - self.pts[0]) * self.time_base
+
+    @property
+    def source_fps(self):
+        return float(min(self.rate, len(self) / self.duration))
+
     def exposure(self, number, line):
         if line.meter == 0:
             return self.levels[bisect_right(self.cuts, number) - 1]
@@ -328,7 +359,8 @@ def analyze(path, input_curve=-1, progress=None, cancel=None):
             raise ValueError("No video stream")
         stream = source.streams.video[0]
         time_base = stream.time_base
-        rate = stream.average_rate or stream.guessed_rate or Fraction(24)
+        average = stream.average_rate
+        rate = average or stream.guessed_rate or Fraction(24)
         total = stream.frames or round((stream.duration or 0) * rate * time_base)
         audio = (
             source.streams.audio[0].codec_context.name if source.streams.audio else ""
@@ -370,9 +402,11 @@ def analyze(path, input_curve=-1, progress=None, cancel=None):
                 progress(i + 1, total)
         if not pts:
             raise ValueError("No decodable video frames")
-        last_duration = frame.duration or (
+        last_duration = frame.duration if frame.duration > 0 else (
             pts[-1] - pts[-2] if len(pts) > 1 else max(1, round(1 / rate / time_base))
         )
+        if not average:
+            rate = len(pts) / ((pts[-1] + last_duration - pts[0]) * time_base)
     levels = tuple(
         float(np.median(meters[start:end]))
         for start, end in zip(cuts, cuts[1:] + [len(pts)])
@@ -396,13 +430,67 @@ def analyze(path, input_curve=-1, progress=None, cancel=None):
     )
 
 
-def _encode_format(out, clip, line):
+@dataclass(frozen=True)
+class ExportPlan:
+    source: Clip
+    indices: range | tuple[int, ...]
+    pts: tuple[int, ...]
+    last_duration: int
+    time_base: Fraction
+    rate: Fraction
+
+    def __len__(self):
+        return len(self.indices)
+
+    def frames(self, start, cancel):
+        # Seek once per uninterrupted run of checkpoints. Advance past dropped
+        # frames without developing them. A long VFR exposure can span ticks.
+        first = self.indices[start]
+        decoded = self.source.frames(first)
+        try:
+            for source_n, frame in enumerate(decoded, first):
+                if cancel:
+                    cancel()
+                while self.indices[start] == source_n:
+                    yield source_n, frame
+                    start += 1
+                    if start == len(self):
+                        return
+        finally:
+            decoded.close()
+
+
+def export_plan(clip, fps):
+    validate_rate(fps, clip)
+    if not fps:
+        return ExportPlan(clip, range(len(clip)), clip.pts, clip.last_duration, clip.time_base, clip.rate)
+    rate = OUTPUT_RATES[fps]
+    # Use the same nearest-microsecond clock as browser Motion. Calculate
+    # every tick from the origin to avoid accumulating rounding error.
+    def nearest(value):
+        return (2 * value.numerator + value.denominator) // (2 * value.denominator)
+
+    total = min(len(clip), max(1, nearest(clip.duration * rate)))
+    tick = Fraction(1_000_000) / rate
+    pts = tuple(nearest(i * tick) for i in range(total))
+    scale = clip.time_base * 1_000_000
+    indices = []
+    source = 0
+    for t in pts:
+        while source + 1 < len(clip) and nearest((clip.pts[source + 1] - clip.pts[0]) * scale) <= t:
+            source += 1
+        indices.append(source)
+    tail = max(1, nearest(clip.duration * 1_000_000) - pts[-1])
+    return ExportPlan(clip, tuple(indices), pts, tail, Fraction(1, 1_000_000), rate)
+
+
+def _encode_format(out, plan, line):
     codec = ENCODERS[line.codec]
-    stream = out.add_stream(codec, rate=clip.rate)
-    stream.cctx.width, stream.cctx.height = clip.size
+    stream = out.add_stream(codec, rate=plan.rate)
+    stream.cctx.width, stream.cctx.height = plan.source.size
     stream.cctx.pix_fmt = ("yuv420p", "yuv420p10le", "yuv422p10le", "yuv420p", "p010le")[line.codec]
     cc = stream.codec_context
-    cc.time_base = clip.time_base
+    cc.time_base = plan.time_base
     cc.color_range = 1
     cc.colorspace = cc.color_primaries = 9 if line.output_curve in (PQ, HLG) else 1
     cc.color_trc = {REC709: 1, PQ: 16, HLG: 18}[line.output_curve]
@@ -441,15 +529,17 @@ def _encode_format(out, clip, line):
     return stream
 
 
-def _write_chunk(path, clip, line, start, end, decoded, progress, cancel):
+def _write_chunk(path, plan, line, start, end, decoded, progress, cancel):
+    clip = plan.source
     reformatter = VideoReformatter()
     with av.open(str(path), "w", format="mov") as out:
-        stream = _encode_format(out, clip, line)
+        stream = _encode_format(out, plan, line)
         cc = stream.codec_context
-        for n in range(start, end):
+        for i in range(start, end):
             if cancel:
                 cancel()
-            rgb = _decode(next(decoded), clip.curve)
+            n, raw = next(decoded)
+            rgb = _decode(raw, clip.curve)
             positive = develop(
                 rgb,
                 line.at(n),
@@ -470,12 +560,12 @@ def _write_chunk(path, clip, line, start, end, decoded, progress, cancel):
                 dst_color_primaries=cc.color_primaries,
                 threads=4,
             )
-            frame.time_base = clip.time_base
-            frame.pts = clip.pts[n] - clip.pts[start]
+            frame.time_base = plan.time_base
+            frame.pts = plan.pts[i] - plan.pts[start]
             for packet in stream.encode(frame):
                 out.mux(packet)
             if progress:
-                progress(n + 1, len(clip))
+                progress(i + 1, len(plan))
         for packet in stream.encode():
             out.mux(packet)
 
@@ -487,7 +577,8 @@ def _packets(path):
                 yield packet
 
 
-def _mux(path, parts, clip, line, cancel):
+def _mux(path, parts, plan, line, cancel):
+    clip = plan.source
     with _read(clip.path) as source, _read(parts[0]) as first, av.open(
         str(path),
         "w",
@@ -495,7 +586,7 @@ def _mux(path, parts, clip, line, cancel):
         options={"movflags": "+write_colr"},
     ) as out:
         video = out.add_stream_from_template(first.streams.video[0])
-        video.time_base = clip.time_base
+        video.time_base = plan.time_base
         audio = source.streams.audio[0] if clip.audio and line.audio else None
         origin = clip.pts[0] * clip.time_base
         if audio is not None:
@@ -513,23 +604,22 @@ def _mux(path, parts, clip, line, cancel):
 
         def frames():
             i = 0
+            video_start = round((clip.pts[0] * clip.time_base - origin) / plan.time_base)
             for part in parts:
                 for packet in _packets(part):
                     if packet.dts != packet.pts:
                         raise ValueError("Checkpoint contains reordered frames")
                     packet.stream = video
-                    packet.time_base = clip.time_base
-                    packet.pts = packet.dts = clip.pts[i] - round(
-                        origin / clip.time_base
-                    )
+                    packet.time_base = plan.time_base
+                    packet.pts = packet.dts = video_start + plan.pts[i] - plan.pts[0]
                     packet.duration = (
-                        clip.pts[i + 1] - clip.pts[i]
-                        if i + 1 < len(clip)
-                        else clip.last_duration
+                        plan.pts[i + 1] - plan.pts[i]
+                        if i + 1 < len(plan)
+                        else plan.last_duration
                     )
                     i += 1
                     yield packet
-            if i != len(clip):
+            if i != len(plan):
                 raise ValueError("Incomplete video checkpoints")
 
         def sounds():
@@ -578,6 +668,7 @@ def export(clip, line, destination, progress=None, cancel=None, chunk_size=CHUNK
         raise ValueError("This codec requires even frame dimensions")
     if chunk_size < 1:
         raise ValueError("Invalid checkpoint size")
+    plan = export_plan(clip, line.output_fps)
     if _digest(clip.path, cancel) != clip.digest:
         raise ValueError("Source file changed")
     config = dict(
@@ -601,13 +692,14 @@ def export(clip, line, destination, progress=None, cancel=None, chunk_size=CHUNK
         )
     try:
         return _finish(
-            root, record, destination, clip, line, progress, cancel, chunk_size
+            root, record, destination, plan, line, progress, cancel, chunk_size
         )
     finally:
         lock.unlock()
 
 
-def _finish(root, record, destination, clip, line, progress, cancel, chunk_size):
+def _finish(root, record, destination, plan, line, progress, cancel, chunk_size):
+    clip = plan.source
     root.mkdir(parents=True, exist_ok=True)
     manifest = root / "job.json"
     if manifest.exists() and manifest.read_text(encoding="utf-8") != record:
@@ -619,10 +711,10 @@ def _finish(root, record, destination, clip, line, progress, cancel, chunk_size)
     decoded = None
     parts = []
     try:
-        for start in range(0, len(clip), chunk_size):
+        for start in range(0, len(plan), chunk_size):
             if cancel:
                 cancel()
-            end = min(start + chunk_size, len(clip))
+            end = min(start + chunk_size, len(plan))
             path = root / f"{start:09}.mov"
             parts.append(path)
             checksum = path.with_suffix(".sha256")
@@ -635,13 +727,13 @@ def _finish(root, record, destination, clip, line, progress, cancel, chunk_size)
                     decoded.close()
                     decoded = None
                 if progress:
-                    progress(end, len(clip))
+                    progress(end, len(plan))
                 continue
             if decoded is None:
-                decoded = clip.frames(start)
+                decoded = plan.frames(start, cancel)
             tmp = path.with_suffix(".partial")
             try:
-                _write_chunk(tmp, clip, line, start, end, decoded, progress, cancel)
+                _write_chunk(tmp, plan, line, start, end, decoded, progress, cancel)
                 digest = _digest(tmp)
                 os.replace(tmp, path)
                 checksum.write_text(digest)
@@ -650,7 +742,7 @@ def _finish(root, record, destination, clip, line, progress, cancel, chunk_size)
         if cancel:
             cancel()
         with atomic_output(destination) as (temp, final):
-            _mux(temp, parts, clip, line, cancel)
+            _mux(temp, parts, plan, line, cancel)
             st = clip.path.stat()
             if clip.stamp != (st.st_size, st.st_mtime_ns):
                 raise RuntimeError("Source file changed while exporting. Reopen the clip.")

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {curves,fields,at,fresh,setKey,record,parseProject,shotAt} from '../motion/timeline.js';
+import {curves,fields,at,fresh,setKey,record,parseProject,shotAt,rateOptions} from '../motion/timeline.js';
+import {motionLibrary} from '../motion/rolls.js';
 import {checkpoint,clear} from '../motion/checkpoints.js';
 import {node,group,icon,control,stamp,timeline} from './motion-controls.js';
 
@@ -29,7 +30,8 @@ function sample(title,id,hint,load){
   return b;
 }
 
-export function motion({show,save,saveMedia=save,library,settings,file}){
+export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,showFilmInfo}){
+  const rolls=motionLibrary(library);
   const body=show('Motion',true),sheet=body.closest('dialog');
   sheet.classList.add('motionShell');sheet.scrollTop=0;
   let worker,clip,line,n=0,id=0,pending=false,wanted=false,mode='film',playing=false;
@@ -93,12 +95,25 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
   },'moKey rim');
   const undo=control('Undo','undo',()=>restore(undos,redos),'',true);
   const redo=control('Redo','redo',()=>restore(redos,undos),'',true);
-  const reset=control('Reset grade','reset',()=>edit({...library.defaults,seed:line.base.seed,stock:at(line,n).stock}),'',true);
-  const channel=select('Film',library.stocks.map((s,i)=>[i,s.name]));
+  const reset=control('Reset grade','reset',()=>{
+    const {stock,format,seed}=at(line,n);
+    edit({...library.defaults,stock,format,seed});
+  },'',true);
+  function chooseRoll(){
+    stop(true);
+    openFilmLibrary({stocks:rolls.stocks,recommended:rolls.recommended,
+      selected:rolls.selected(at(line,n)),original:mode==='original',
+      onOriginal:()=>previewMode('original'),
+      onSelect:index=>{
+        if(mode==='original')mode='film';
+        edit(rolls.grade(index));
+      }});
+  }
   const transfer=select('Input transfer',[[-1,'Auto · clip metadata'],...numbered(curves)]);
   const meter=select('Exposure meter',numbered(['Per shot','Lock to first frame','Manual']));
   const codec=select('Encoder',[[0,'H.264 · 8-bit MP4'],[1,'HEVC · 10-bit MP4'],[2,'ProRes 422 HQ · 10-bit MOV']]);
   const output=select('Output transfer',[0,3,4].map(i=>[i,curves[i]]));
+  const fps=select('Output FPS',[]);
   const paper=check('Simulate paper print',false),audio=check('Include source audio',true);
   const splitExport=check('Export split video',false);
   const recovery=check('Keep export checkpoints on this device',false);
@@ -108,12 +123,21 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
   const bar=node('progress');bar.hidden=true;
   const statusRow=group('moStatusRow',bar,status,resume,discard);
   const rail=node('fieldset','','motionRail'),sliders={};
-  const stock=node('span','','can'),stockInfo=node('small');
-  const filmRow=group('moStock',stock,group('moSelect',channel,stockInfo),undo,redo,reset);
+  const stock=node('span','','can'),stockInfo=node('small'),stockName=node('strong');
+  const channel=control('Film library',null,chooseRoll,'moSelect',true);
+  channel.setAttribute('aria-haspopup','dialog');channel.setAttribute('aria-controls','motionFilms');
+  channel.append(stock,stockName,stockInfo,icon('down'));
+  const about=control('Film information',null,()=>{
+    stop(true);showFilmInfo(rolls.stocks[rolls.selected(at(line,n))]);
+  },'filmInfo',true);
+  about.setAttribute('aria-haspopup','dialog');
+  const filmRow=group('moStock',channel,about,undo,redo,reset);
   const grade=group('moSection',filmRow);
   const sourceDetails=node('small','','moSourceDetails');
   const inputSection=group('moSection',node('h3','Source'),sourceDetails,row('Input',transfer),row('Meter',meter));
-  const outSection=group('moSection',node('h3','Output'),row('Encoder',codec),row('Color space',output),
+  const outSection=group('moSection',node('h3','Output'),row('Frame rate',fps),
+    node('small','Source keeps the original frame timing. Lower rates keep the same running time.'),
+    row('Encoder',codec),row('Color space',output),
     audio.label,splitExport.label,node('small','One video. Original on the left, film on the right.'),recovery.label,warning);
   for(const [field,[caption,min,max]] of Object.entries(fields)){
     const value=node('input'),slider=node('input'),label=node('label',caption);
@@ -198,8 +222,14 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
     if(clip)sync();
   }
   function sync(){
-    const s=at(line,n),f=library.stocks[s.stock];
-    channel.value=s.stock;paper.input.checked=s.paper;meter.value=line.meter;
+    const s=at(line,n),f=rolls.stocks[rolls.selected(s)];
+    paper.input.checked=s.paper;meter.value=line.meter;
+    fps.value=String(line.output_fps);
+    stockName.textContent=f.name;
+    channel.title='Film library · '+f.name;
+    channel.setAttribute('aria-description',f.name);
+    about.title='About '+f.name;
+    about.setAttribute('aria-label',about.title);
     stock.style.setProperty('--can',f.color);stock.dataset.speed=f.iso;
     stockInfo.textContent=f.brand+' · ISO '+f.iso+' · '+f.process;
     transfer.value=line.input_curve;codec.value=line.codec;output.value=line.output_curve;
@@ -355,7 +385,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
       busy='';pendingProject=null;resuming=false;accept(sample);
     }catch(e){busy='';refresh();say(e.message);}
   }
-  channel.onchange=()=>edit({stock:+channel.value});
+  fps.onchange=()=>{line.output_fps=+fps.value;};
   paper.input.onchange=()=>edit({paper:paper.input.checked});
   meter.onchange=()=>{leave();stop();line.meter=+meter.value;request();};
   audio.input.onchange=()=>{line.audio=audio.input.checked;};
@@ -370,7 +400,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
   };
   transfer.onchange=()=>{
     leave();line.input_curve=+transfer.value;stop();busy='index';refresh();
-    worker.postMessage({type:'index',input:line.input_curve});
+    worker.postMessage({type:'index',input:line.input_curve,output_fps:line.output_fps});
   };
   function load(p,resume=false){
     try{
@@ -396,7 +426,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
     splitExport.input.checked=!!pendingProject?.split;
     mode=splitExport.input.checked?'split':'film';
     clip=null;pending=wanted=false;busy='index';
-    line=pendingProject?.line??fresh({...library.defaults,stock:settings.stock,seed:crypto.getRandomValues(new Uint32Array(1))[0]>>>1});
+    line=pendingProject?.line??fresh({...library.defaults,...rolls.initial,seed:crypto.getRandomValues(new Uint32Array(1))[0]>>>1});
     n=pendingProject?.frame??0;title.textContent=file.name;refresh();say('Opening clip…');
     const url=new URL('../motion/processor.js',import.meta.url);
     if(new URLSearchParams(location.search).has('cpu'))url.search='cpu';
@@ -404,7 +434,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
     const instance=worker;
     worker.onmessage=({data})=>{if(instance===worker)receive(data);};
     worker.onerror=e=>{if(instance===worker)receive({type:'error',task:'index',message:e.message||'The Motion worker stopped.'});};
-    worker.postMessage({type:'index',file,mobile:mobile(),input:line.input_curve,expected:pendingProject?.digest});
+    worker.postMessage({type:'index',file,mobile:mobile(),input:line.input_curve,output_fps:line.output_fps,expected:pendingProject?.digest});
   }
   input.onchange=()=>{accept(input.files[0]);input.value='';};
   sheet.ondragover=e=>{e.preventDefault();e.stopPropagation();};
@@ -450,6 +480,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
           clip=null;refresh();say('Saved frame positions exceed the length of this clip.');return;
         }
         pendingProject=null;resetLabel(open,'Open clip');resetLabel(pick,'Choose video');
+        fps.replaceChildren(...rateOptions(clip,line.output_fps).map(([value,label])=>new Option(label,value)));
         title.textContent=clip.name;meta.textContent=clip.width+' × '+clip.height+' · '+clip.fps.toFixed(2)+' fps · '+
           curves[clip.curve]+' · '+(clip.audio?clip.audio.toUpperCase():'Silent');
         sourceDetails.textContent=clip.name+' · '+meta.textContent;
@@ -476,7 +507,7 @@ export function motion({show,save,saveMedia=save,library,settings,file}){
         getJob();break;
       case 'finished':
         busy='';saveMedia(data.file,stem()+(line.codec===2?'.mov':'.mp4'));
-        say('Developed '+clip.pts.length+' frames at '+clip.width+' × '+clip.height+'.');getJob();break;
+        say('Developed '+data.frames+' frames at '+clip.width+' × '+clip.height+' · '+(+(line.output_fps||clip.fps).toFixed(3))+' fps.');getJob();break;
       case 'error':
         if(data.task==='inspect'){if(data.id===inspectId){leave();say(data.message);}return;}
         busy='';pending=wanted=false;stop();

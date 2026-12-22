@@ -2,7 +2,7 @@
 import {createCPU} from '../cpu/index.js';
 import {createEngine} from '../engine/index.js';
 import {displayRGB} from '../engine/profile.js';
-import {at,frameSeed,shotAt,record} from './timeline.js';
+import {at,frameSeed,shotAt,record,exportPlan,savedLine,validateRate} from './timeline.js';
 import {linearize,encode48} from './color.js';
 import {checkpoint,clear,begin,put,digest} from './checkpoints.js';
 import {init,openFile,analyze,decodeFrames,segment,assemble,micros,loadHEVC} from './codec.js';
@@ -13,7 +13,7 @@ const cpuOnly=new URL(self.location).searchParams.has('cpu');
 // One exposure, seed and physical gate for playback, inspection and export.
 function exposure(line,n){
   const grade=at(line,n);
-  const settings={...grade,seed:frameSeed(grade.seed,n),format:'35mm'};
+  const settings={...grade,seed:frameSeed(grade.seed,n)};
   const meterEV=line.meter===2?0:line.meter===1?clip.first:clip.levels[shotAt(clip.cuts,n)];
   return {settings,meterEV};
 }
@@ -54,7 +54,7 @@ async function inspect({n,line,id}){
   const image=frame(await decodeFrames(clip,n,1),0);
   postMessage({type:'inspect',id,n,image,...exposure(line,n)},[image.linear.buffer]);
 }
-async function index({file,input,expected,mobile:compact}){
+async function index({file,input,expected,mobile:compact,output_fps}){
   mobile=compact??mobile;
   previewFrame=null;
   status('Loading video processor…');
@@ -68,6 +68,7 @@ async function index({file,input,expected,mobile:compact}){
   }
   status('Reading frames…');
   const {thumbs,...info}=await analyze(source.name,input,(i,total)=>status('Indexing frame '+i,i,total));
+  validateRate(info,output_fps);
   clip={...info,digest:hash};
   postMessage({type:'index',clip:{...clip,thumbs}},thumbs.map(t=>t.data.buffer));
 }
@@ -84,8 +85,9 @@ function splitFrame({linear,width,height},film){
 async function renderMovie({line,recover,position,split=false}){
   previewFrame=null;
   paused=false;
+  const {timeline,indices}=exportPlan(clip,line.output_fps);
   if(line.codec===1)await loadHEVC();
-  const {width,height,pts}=clip,total=pts.length,parts=[];
+  const {width,height,pts}=timeline,total=pts.length,parts=[];
   // Up to 24 frames per checkpoint. Use smaller groups at high resolution
   // to keep transient RGB48 storage bounded on phones and at 4K.
   const budget=(mobile?24:96)*1024**2;
@@ -93,7 +95,7 @@ async function renderMovie({line,recover,position,split=false}){
   let key;
   if(recover){
     const version=split?'motion-split-v1':'motion-v1';
-    key=await digest(new Blob([JSON.stringify([version,clip.digest,line,batch,clip.cuts,clip.levels])]));
+    key=await digest(new Blob([JSON.stringify([version,clip.digest,savedLine(line),batch,clip.cuts,clip.levels])]));
     const previous=await checkpoint('job');
     if(previous?.key!==key)await begin({key,project:record(clip,line,position,split)});
   }
@@ -101,22 +103,30 @@ async function renderMovie({line,recover,position,split=false}){
     const count=Math.min(total-i,batch);
     let item=recover&&await checkpoint(i);
     if(!item||item.key!==key||!(item.data instanceof Blob)||await digest(item.data)!==item.hash){
-      const decoded=await decodeFrames(clip,i,count),output=[];
+      const selected=indices&&[...new Set(indices.subarray(i,i+count))];
+      const decoded=await decodeFrames(clip,selected?.[0]??i,selected?.length??count,undefined,selected),output=[];
+      let frameIndex=0;
       for(let j=0;j<count;j++){
         if(paused)break;
-        const image=frame(decoded,j),result=await develop(image,line,i+j,true);
-        if(!(result.data instanceof Float32Array)||result.width!==width||result.height!==height)
-          throw Error('Full-size linear video frame unavailable.');
-        if(split)splitFrame(image,result.data);
-        output.push(encode48(result.data,line.output_curve));
+        const n=indices?.[i+j]??i+j;
+        if(j&&n===indices?.[i+j-1]){
+          // A held frame in a variable-rate recording keeps its grain.
+          output.push(output.at(-1));
+        }else{
+          const image=frame(decoded,frameIndex++),result=await develop(image,line,n,true);
+          if(!(result.data instanceof Float32Array)||result.width!==width||result.height!==height)
+            throw Error('Full-size linear video frame unavailable.');
+          if(split)splitFrame(image,result.data);
+          output.push(encode48(result.data,line.output_curve));
+        }
         status('Developing frame '+(i+j+1)+' of '+total,i+j+1,total,engine.backend);
         // Let pending pause messages run even with cached WebAssembly tables.
         await new Promise(r=>setTimeout(r,0));
       }
       if(paused)break;
       status('Encoding frames '+(i+1)+'–'+(i+count),i+count,total);
-      const data=await segment(clip,line,i,output);
-      item={data,duration:(micros(clip,i+count)-micros(clip,i))/1e6};
+      const data=await segment(timeline,line,i,output);
+      item={data,duration:(micros(timeline,i+count)-micros(timeline,i))/1e6};
       if(recover)await put(i,{...item,key,hash:await digest(data)});
     }else status('Restored frames '+(i+1)+'–'+(i+count),i+count,total);
     parts.push(item);
@@ -125,7 +135,7 @@ async function renderMovie({line,recover,position,split=false}){
   status('Assembling video'+(clip.audio&&line.audio?' and audio':'')+'…',total,total);
   const file=await assemble(clip,line,parts);
   if(recover)await clear();
-  postMessage({type:'finished',file});
+  postMessage({type:'finished',file,frames:total});
 }
 let queue=Promise.resolve();
 onmessage=({data})=>{

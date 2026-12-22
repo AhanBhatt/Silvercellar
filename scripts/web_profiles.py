@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 from silvercellar.model import Settings, GATES, SCANNERS, DATA
 from silvercellar.stocks import CATALOG, HANSAPLATZ_STOCK, RECOMMENDED
 from silvercellar.film_guide import GUIDE
+from silvercellar.motion_films import ROLLS
 
 def _constants(module, keys):
     """Read the desktop viewing constants without importing OpenCV for CI."""
@@ -79,6 +80,7 @@ def build(out):
         profiles[stock.profile] = dict(file=name, sha256=sha, tables=tables,
                                        size=len(data), compressed=path.stat().st_size)
     catalog = dict(stocks=records, recommended=RECOMMENDED, gates=GATES, defaults=asdict(Settings()), scanners=SCANNERS,
+                   motionRolls=[asdict(roll) for roll in ROLLS],
                    sampleStocks=dict(hansaplatz=HANSAPLATZ_STOCK, urbanStreet=3),
                    devices=DEVICES, prints=PRINTS, profiles=profiles,
                    lamplight=json.loads((DATA/"Lamplight.silver").read_text(encoding="utf-8")))

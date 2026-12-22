@@ -55,7 +55,7 @@ node scripts/tutorials/motion.cjs
 node scripts/tutorials/cinema.cjs
 ```
 
-The editor script withholds WebGL 2 for the 3D walkthrough, checks the software canvas for rendered detail and captures the actual orbit. The Motion script reopens its project, resumes an export and checks the finished video. Pass `--split`, `--inspect` or `--timeline` to recapture one lesson. To rebuild the practice clips first, run `node scripts/tutorials/motion.cjs --sources`. This uses curl to fetch the monarch footage and FFmpeg to prepare both clips. The [phone gallery](../web/tests/phone-gallery.cjs) and [tour encoder](../web/tests/tour.py) produce the phone comparisons and rotation.
+The editor script withholds WebGL 2 for the 3D walkthrough, checks the software canvas for rendered detail and captures the actual orbit. The Motion script reopens its project, resumes an export and checks the finished video. Pass `--rolls` for the [18 fps Super 8 export](gallery/tutorials/motion-super8.mp4) of Truem’s monarch clip, or `--split`, `--inspect` or `--timeline` to recapture another lesson. To rebuild the practice clips first, run `node scripts/tutorials/motion.cjs --sources`. This uses curl to fetch the monarch footage and FFmpeg to prepare both clips. The [phone gallery](../web/tests/phone-gallery.cjs) and [tour encoder](../web/tests/tour.py) produce the phone comparisons and rotation.
 
 ## Experiments and recordings
 

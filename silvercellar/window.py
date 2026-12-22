@@ -660,7 +660,7 @@ class Window(QMainWindow):
 
     def video(self):
         from .motion import MotionDialog
-        dlg=MotionDialog(parent=self,settings=self.settings,path=None)
+        dlg=MotionDialog(parent=self)
         dlg.exec()
         dlg.deleteLater()
 

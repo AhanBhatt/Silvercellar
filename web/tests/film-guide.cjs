@@ -70,6 +70,15 @@ async function exercise(browser,mobile){
   for(const key of picks)assert.ok(await stock(key).locator('.ribbon').isVisible());
   assert.equal(name('portra'),'Portrait 400');
   assert.equal(await stock('portra').locator('.ribbon').count(),0);
+  const category=page.getByRole('combobox',{name:'Film category'});
+  await category.selectOption('Recommended');
+  assert.deepEqual(await keys(),picks);
+  assert.equal(await page.locator('.originalChoice').count(),0);
+  await page.fill('#search','Chrome');
+  assert.deepEqual(await keys(),['chrome']);
+  await category.selectOption('All films');
+  await page.fill('#search','5219');
+  assert.ok((await keys()).includes('5219'),'stock codes are searchable');
   for(const query of ['Aura 640T','Equinox 640T','Ember 640T','Amber 640T']){
     await page.fill('#search',query);
     assert.deepEqual(await keys(),['ember']);

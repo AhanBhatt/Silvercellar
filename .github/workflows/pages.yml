@@ -12,6 +12,7 @@ on:
       - silvercellar/model.py
       - silvercellar/stocks.py
       - silvercellar/film_guide.py
+      - silvercellar/motion_films.py
       - silvercellar/darkroom.py
       - silvercellar/scan.py
       - .github/workflows/pages.yml

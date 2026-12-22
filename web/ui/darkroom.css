@@ -137,12 +137,10 @@ h2,h3,p{margin:0}h2{font-size:17px;font-weight:600}h3{font-size:14px}a{color:var
 #content small[role=status]{overflow-wrap:anywhere}
 .libraryGrid{grid-template-columns:repeat(auto-fill,minmax(min(195px,100%),1fr))}
 .filmCard{position:relative;min-width:0;display:flex}
-#content .originalChoice{flex:1;min-height:73px;background:#161719;font-weight:600;touch-action:pan-y}
-#content .originalChoice:hover{background:#343538}
-#content .originalChoice[aria-pressed=true]{border-color:var(--gold)}
-#content .filmCard .stock{background:#161719;white-space:normal;padding:14px 32px 14px 10px;gap:9px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
-#content .filmCard .stock:has(.ribbon){padding-top:30px}
-#content .filmCard strong{font-size:13px;line-height:1.23}
+.filmCard .originalChoice{flex:1;min-height:73px;background:#161719;font-weight:600;touch-action:pan-y}
+.filmCard .stock{background:#161719;white-space:normal;overflow-wrap:anywhere;padding:14px 32px 14px 10px;gap:9px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.filmCard .stock:has(.ribbon){padding-top:30px}
+.filmCard strong{font-size:13px;line-height:1.23;text-wrap:balance}
 .filmCard small{font-size:11px;margin-top:3px}
 .filmCard .filmInfo{position:absolute;right:1px;top:1px}
 .ribbon{position:absolute;top:0;left:0;padding:3px 14px 3px 9px;color:#302115;background:#f4bc79;border-radius:6px 0 0;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);font-size:10px;line-height:1.35;font-weight:700;letter-spacing:.2px}
@@ -151,22 +149,22 @@ h2,h3,p{margin:0}h2{font-size:17px;font-weight:600}h3{font-size:14px}a{color:var
   .filmCard .filmInfo{display:none}
   .holdHint{display:block;color:#efc698}
   .libraryGrid{grid-template-columns:repeat(auto-fill,minmax(min(148px,100%),1fr));gap:8px}
-  #content .filmCard .stock{padding:13px 8px;gap:8px}
+  .filmCard .stock{padding:13px 8px;gap:8px}
   #stockInfo{margin-top:-3px}
 }
 @media(max-width:385px){
   .libraryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #content .filmCard .stock{gap:6px;padding-inline:6px;overflow-wrap:anywhere}
+  .filmCard .stock{gap:6px;padding-inline:6px}
   .filmCard small{font-size:10px}
   .filmCard .can{width:21px;height:31px}
 }
 @media(max-width:310px){.libraryGrid{grid-template-columns:minmax(0,1fr)}}
-#content .stock[aria-pressed=true],.proof[aria-pressed=true]{border-color:var(--gold)}
-#content .stock:hover,.proof:hover{background:#343538}
+.filmCard button[aria-pressed=true],.proof[aria-pressed=true]{border-color:var(--gold)}
+.filmCard .stock:hover,.filmCard .originalChoice:hover,.proof:hover{background:#343538}
 dialog p,dialog label{font-size:13px;color:#ceced1}
 .proof{display:grid;background:#161719;gap:6px;overflow:hidden}
 .proof canvas{border-radius:3px}
-#search{flex:1}.smalltype{color:#bbb;font-size:12px}
+#search,#motionSearch{flex:1}.smalltype{color:#bbb;font-size:12px}
 @media(max-width:1050px){.center{position:static;transform:none;margin-left:auto}.center button{font-size:12px;gap:4px;padding-inline:6px}#guide{display:none}header{gap:4px;padding-inline:10px}.brand{margin-right:3px}.brand img{width:24px;height:24px}}
 @media(max-width:880px){header .center{display:none}.info{font-size:11px;padding-inline:10px}#filename{max-width:42%}#dimensions,#device{font-size:10.5px}nav button{padding-inline:6px;gap:4px}nav{gap:0;padding-inline:7px}nav .end{gap:0}}
 @media(max-width:760px) and (orientation:portrait),(max-width:590px),(pointer:coarse) and (max-height:590px){

@@ -109,6 +109,8 @@ The ordinary print formats are JPEG, PNG and WebP. For further editing, choose 1
 
 Select **Motion** in the top bar or press **V**. Choose **Northern lights** or **Three exposures** to try it out. You can also open a local video directly with **Open**. **Grade**, **Source** and **Output** take you to film controls, input transfer and metering, and export settings. Drag the thumbnail timeline to find a cut. Press **Add key** to vary development over time. Save a `.scmotion` project to keep those choices and retain the source clip to reopen it.
 
+Press the film name in **Grade** to search the library. New clips start on **16mm · Eastman 7247**. The ten recommended [camera rolls](STOCKS.md#motion-camera-rolls) include four Super 8 choices. **Output → Frame rate** preserves source timing by default. A lower rate keeps the clip length and audio timing. [Follow the 18 fps example](TUTORIALS.md#develop-a-super-8-home-movie).
+
 Use **Split** to see the original on the left and developed film on the right. Each frame is decoded once and both sides share the same timestamp. To save the comparison, select **Output → Export split video**. The [illustrated Motion guide](TUTORIALS.md#develop-a-video-in-motion) includes an example and a downloadable result.
 
 Playback is silent. Pause and choose **Zoom** or **Strata** to inspect the full-resolution developed frame. The inspector uses the frame’s grade, metering and grain seed. **Back** closes the inspector, and **Play** continues playback.
@@ -280,6 +282,8 @@ node web/tests/gps.cjs
 node web/tests/linear-input.cjs
 node web/tests/linear-formats.cjs
 node web/tests/motion.cjs
+node web/tests/motion-films.cjs
+node web/tests/motion-rate.cjs
 .venv/Scripts/python.exe web/tests/reference.py
 node web/tests/parity.cjs
 node web/tests/parity.cjs --gpu

@@ -82,6 +82,18 @@ Watch the harbor brighten, the geranium switch to a paper print and the lake tur
 
 ![Original view of Hamburg with clip details, three shot markers and playback controls](gallery/tutorials/motion-open.jpg)
 
+### Develop a Super 8 home movie
+
+1. Open the [monarch clip](gallery/tutorials/motion-split-source.mp4). It has 90 frames at 20 fps. Under **Grade**, press **16mm · Eastman 7247** to open the same film library you use for photos. Choose **Recommended** to see only camera rolls.
+2. Select **Super 8 · Ektachrome 100D** for the sunlit wings. You can also search for **7294**. Tap and hold a card on a phone or use **ⓘ** on a computer to read its guide.
+
+![The Motion library with Super 8 Ektachrome 100D selected among ten recommended camera rolls](gallery/tutorials/motion-rolls.png)
+
+3. Go to **Output → Frame rate** and select **18 fps**. The preview and keyframes stay on the source timeline. For a clip slower than 18 fps, keep **Source** or choose a lower rate.
+4. Choose **Export video**. [Watch the 18 fps result](gallery/tutorials/motion-super8.mp4). The butterfly still takes 4.5 seconds to move through the shot. The export contains 81 frames.
+
+[![The same monarch in Super 8 color with the output frame rate set to 18 fps](gallery/tutorials/motion-rate.jpg)](gallery/tutorials/motion-super8.mp4)
+
 ### Export one split video
 
 1. Open the [monarch practice clip](gallery/tutorials/motion-split-source.mp4). Under **Grade**, select **Silver 400**. Press **Split** and play. The left half shows the original color. The right half shows the same instant on black-and-white film.
@@ -146,7 +158,7 @@ For a 10-bit deliverable, choose **HEVC** for MP4 or **ProRes 422 HQ** for a MOV
 
 ### Watch the finished movie
 
-The preview can skip frames to keep up. Export develops every indexed frame at source resolution and preserves its timing. [Download the developed MP4 with audio](gallery/tutorials/motion-result.mp4) to hear each cut. The silent GIF below comes from that export.
+The preview can skip frames to keep up. At **Source** frame rate, export develops every indexed frame at source resolution and preserves its timing. [Download the developed MP4 with audio](gallery/tutorials/motion-result.mp4) to hear each cut. The silent GIF below comes from that export.
 
 ![Developed footage moving from warm harbor lights to pink flowers and a monochrome lake](gallery/tutorials/motion-result.gif)
 

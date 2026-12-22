@@ -37,6 +37,8 @@ Both projects were huge inspirations. Thank you to Andrea Volpato and the spektr
 
 Tap **Motion** on [your phone](docs/gallery/tutorials/motion-phone.jpg) or press **V** on a computer. Open [the monarch clip](docs/gallery/tutorials/motion-split-source.mp4) or choose your own video. Pick a film and tap **[Split](docs/gallery/tutorials/motion-split-ui.jpg)** to see the difference as it plays. To save that view, turn on **Output → Export split video** and choose **Export split**.
 
+**Pick a camera roll.** New clips start on **16mm · Eastman 7247** for an early ’80s look. Open the film library under **Grade** for [ten cinema rolls](docs/STOCKS.md#motion-camera-rolls). For a home movie in daylight, try [Super 8 Ektachrome at 18 fps](docs/TUTORIALS.md#develop-a-super-8-home-movie). **Output → Frame rate** offers the source timing and lower rates.
+
 **Change films on the cut.** In the **Three exposures** sample, use keyframes to brighten the harbor, switch to Gold 200 for the flowers and finish in black and white. The meter can hold steady within each shot while a new pattern of grain forms on every frame.
 
 <p align="center">

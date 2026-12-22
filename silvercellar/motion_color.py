@@ -148,7 +148,7 @@ def frame_seed(seed, number):
 def develop(
     rgb, settings, number, meter_ev=0.0, *, backend="auto", preview=None, progress=None
 ):
-    settings = replace(settings, seed=frame_seed(settings.seed, number), format="35mm")
+    settings = replace(settings, seed=frame_seed(settings.seed, number))
     return engine.render(
         rgb,
         settings,

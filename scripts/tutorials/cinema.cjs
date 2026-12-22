@@ -25,7 +25,8 @@ async function capture(p){
   await ui.locator('input[type=file]').setInputFiles(path.join(dir,'aurora.mp4'));
   await ui.getByText('Editing the entire clip.').waitFor();
   assert.match(await ui.locator('.motionStage output').textContent(),/Frame 1 \/ 90/);
-  await ui.getByLabel('Film',{exact:true}).selectOption({label:'Velvia 50'});
+  await ui.getByRole('button',{name:'Film library',exact:true}).click();
+  await p.locator('#motionFilms .stock[data-key="velvia50"]').click();
   await ui.getByLabel('Exposure meter').selectOption({label:'Per shot'});
   for(const [name,value] of Object.entries({
     Exposure:0.20,'White balance':-0.20,Halation:1.45,Grain:0.55

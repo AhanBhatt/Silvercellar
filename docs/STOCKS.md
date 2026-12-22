@@ -16,6 +16,21 @@ The library opens with **Original**, a view of your source photo that preserves 
 
 All 56 film IDs stay the same. Portrait 400 remains available at ID 4. Aura retains ID 54 and the internal key `ember` so recipes and catalogs saved under its earlier names, Equinox and Ember, open with the same film. The browser and Windows source share the same [guides](../silvercellar/film_guide.py).
 
+## Motion camera rolls
+
+Motion recommends ten [stock and camera format combinations](../silvercellar/motion_films.py). New clips start on **16mm · Eastman 7247**. This uses the EI 100 tungsten [5247 II / 7247 curve set](https://github.com/JanLohse/spectral_film_lut/blob/dd6b3ff2131c3c52ffabcc72196d71d73e717a2c/src/spectral_film_lut/data/negative_film/kodak_5247_II.py). [Kodak’s chronology](https://www.kodak.com/en/motion/page/chronology-of-film/) records 7247’s replacement in 1983. The library also has a much earlier EI 16 stock called 5247, with different data.
+
+| Camera gate | Aperture in mm | Rolls | Fitted response IDs |
+|---|---|---|---|
+| Regular 16 mm | 10.26 × 7.49 | Eastman 7247 | `5247ii` |
+| [Super 8](https://www.kodak.com/en/motion/page/super-8-films/) | 5.79 × 4.01 | Ektachrome 100D 7294, VISION3 50D 7203, 200T 7213, 500T 7219 | `100d`, `5203`, `5213`, `5219` |
+| Super 16 | 12.42 × 7.44 | [VISION3 250D 7207](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-250D-5207-7207-technical-information.pdf), [Double-X 7222](https://www.kodak.com/en/motion/product/camera-films/eastman-double-x-black-white-5222-7222/) | `5207`, `5222` |
+| 35 mm cinema, full four-perforation aperture | 24.90 × 18.70 | Eastman 5247 II, VISION3 50D 5203, 500T 5219 | `5247ii`, `5203`, `5219` |
+
+The apertures come from [Kodak’s format chart, page 2](https://www.kodak.com/content/products-brochures/Film/Film-Format-Choices-Infographic.pdf#page=2) and [Canon’s 16 mm camera specification](https://global.canon/en/c-museum/product/cine265.html). Silvercellar shares the catalog’s existing response fit across gauges of the same emulsion. The ten combinations represent seven fitted profiles. There are no separate sensitometric measurements for each gauge.
+
+Motion fits the entire source frame inside the aperture and calculates micrometers per pixel from the limiting dimension. A smaller aperture makes grain and halation cover a larger fraction of the image. Compare VISION3 500T on Super 8 and 35 mm at the same playhead position to see this while keeping the framing, exposure and grain seed fixed. [Try the Super 8 tutorial](TUTORIALS.md#develop-a-super-8-home-movie).
+
 ## Disposable
 
 Try [daylight on water](gallery/proofs/56-disposable.jpg) or [lights on a city street](gallery/disposable-print.jpg). For close portraits in a dark room, flash during capture gives the face a bright edge against the background. A scan cannot relight an unlit subject or recover clipped detail.

@@ -31,7 +31,8 @@ async function test(p){
   assert.match(await p.locator('.motionStage output').textContent(),/Shot 1 \/ 2/);
   await button('Add key').click();
   await button('Next shot').click();
-  await select('Film',0);
+  await button('Film library').click();
+  await p.locator('#motionFilms .stock[data-key="night"]').click();
   await waitFor('Keyframes on');
   await get('Save project','keys.scmotion');
   const project=JSON.parse(fs.readFileSync(path.join(dir,'keys.scmotion')));

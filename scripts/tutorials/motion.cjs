@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Run against a local build with Node, playwright-core, Edge and FFmpeg with
 // libx264. Set SITE, BROWSER_CHANNEL and FFMPEG to override the defaults.
-// Pass --split, --inspect or --timeline for one lesson. --sources rebuilds
+// Pass --rolls, --split, --inspect or --timeline for one lesson. --sources rebuilds
 // the two bundled input clips (requires curl for the CC0 monarch footage).
 const { chromium } = require('playwright-core');
 const { execFileSync } = require('node:child_process');
@@ -73,6 +73,11 @@ function animations() {
   ffmpeg('-i',result,'-filter_complex','[0:v]fps=6,scale=512:-2:flags=lanczos,'+palette,'-loop','0',asset('result.gif'));
 }
 
+async function chooseFilm(p,name){
+  await p.locator('.motion').getByRole('button',{name:'Film library',exact:true}).click();
+  await p.locator('#motionFilms .stock').getByText(name,{exact:true}).click();
+}
+
 async function develop(p) {
   p.setDefaultTimeout(30000);
   p.on('pageerror', e=>console.error(e));
@@ -90,7 +95,7 @@ async function develop(p) {
     await action();
     await p.waitForFunction(n=>window.drawn>n,count,{polling:10});
   };
-  const film=name=>frame(()=>sheet.getByLabel('Film',{exact:true}).selectOption({label:name}));
+  const film=name=>frame(()=>chooseFilm(p,name));
   const slider=(name,value)=>frame(()=>sheet.getByLabel(name,{exact:true}).fill(String(value)));
   const click=name=>frame(()=>button(name).click());
   await p.goto(site+'?nosw');
@@ -192,12 +197,27 @@ async function monarchFrame(p,film){
     window.drawn=0;
     new MutationObserver(()=>window.drawn++).observe(document.querySelector('.motion [role=status]'),{childList:true});
   });
-  await ui.getByLabel('Film',{exact:true}).selectOption({label:film});
+  await chooseFilm(p,film);
   await p.waitForFunction(()=>window.drawn===1);
   await ui.getByLabel('Video frame',{exact:true}).fill('42');
   await p.waitForFunction(()=>window.drawn===2);
   assert.match(await ui.locator('.motionStage output').textContent(),/Frame 43 \/ 90/);
   return name=>ui.getByRole('button',{name,exact:true});
+}
+
+async function rolls(p){
+  const button=await monarchFrame(p,'Super 8 · Ektachrome 100D');
+  await button('Film library').click();
+  await p.locator('#motionFilms').getByLabel('Film category').selectOption('Recommended');
+  await p.mouse.move(0,0);
+  await p.locator('#motionFilms').screenshot({path:asset('rolls.png'),animations:'disabled'});
+  await p.locator('#motionFilmsClose').click();
+  await button('Output').click();
+  await p.locator('.motion').getByLabel('Output FPS').selectOption('18');
+  await p.screenshot({path:asset('rate.jpg'),quality:94,animations:'disabled'});
+  const [movie]=await Promise.all([p.waitForEvent('download',{timeout:120000}),button('Export video').click()]);
+  await movie.saveAs(asset('super8.mp4'));
+  await p.locator('.moStatus').getByText(/Developed 81 frames/).waitFor();
 }
 
 async function split(p,phone){
@@ -278,6 +298,7 @@ async function inspect(p){
     finally { await p.close(); }
   }
   try{
+    if(run('rolls'))await capture(rolls);
     if(run('split')){await capture(split,true);await capture(split);}
     if(run('inspect'))await capture(inspect);
     if(run('timeline')){await capture(develop);animations();}
