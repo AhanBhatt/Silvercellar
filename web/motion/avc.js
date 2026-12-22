@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Browser AVC is opt-in. WebCodecs can request hardware acceleration but
+// WebCodecs can request hardware acceleration but
 // cannot identify the encoder the browser ultimately chooses.
 export async function browserAVC({width,height,fps},rate=0){
   const framerate=rate||fps;

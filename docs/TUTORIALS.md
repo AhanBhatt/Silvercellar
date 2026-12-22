@@ -151,13 +151,13 @@ For a 10-bit deliverable, choose **HEVC** for MP4 or **ProRes 422 HQ** for a MOV
 ### Check GPU use during a video export
 
 1. Open a clip in **Motion** on a computer. Click the processor indicator near **Open clip**. **GPU · Film** means the video worker developed the preview with hardware WebGPU. If it used the CPU, the panel shows details and offers **Retry GPU**.
-2. For a Rec. 709 MP4, choose **Output → Encoder → H.264 · Prefer hardware** if offered. The browser chooses the encoder. Keep standard H.264 if you need to pause and resume.
+2. Open **Output → Encoder**. New clips start on **H.264 · Prefer hardware** when supported. The browser chooses the encoder. For a resumable export, choose **H.264 · 8-bit MP4**.
 3. Select **Export video**. Watch the indicator change as Motion decodes a batch, develops the film and encodes the result. CPU decoding between bursts of GPU development is normal.
 4. When the download starts, check the totals. **GPU 48 · CPU 0** means the GPU developed all 48 frames. The panel lists encoding separately. Frames restored from checkpoints have their own count.
 
 ### Pause and recover an export
 
-1. Enable **Keep export checkpoints on this device**, then select **Export video**. Motion saves completed segments in this browser. Keep Motion open while it works.
+1. In **Output**, choose standard H.264, HEVC or ProRes. Enable **Keep export checkpoints on this device**, then select **Export video**. Motion saves completed segments in this browser. Keep Motion open while it works.
 2. To stop midway, press **Pause**. Check the saved frame count. Choose **Resume export** in the same browser profile and reselect the original video. Motion reuses completed segments and repeats any unfinished segment.
 3. **Discard saved export** clears the saved work. A successful export clears it automatically. With checkpoints off, **Cancel** stops the export without saving progress.
 

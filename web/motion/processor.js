@@ -108,7 +108,8 @@ async function index({file,input,expected,mobile:compact,output_fps}){
   const {thumbs,...info}=await analyze(source.name,input,(i,total)=>status('Indexing frame '+i,i,total));
   validateRate(info,output_fps);
   clip={...info,digest:hash};
-  postMessage({type:'index',clip:{...clip,thumbs}},thumbs.map(t=>t.data.buffer));
+  const hardwareAvailable=!!await browserAVC(clip,output_fps);
+  postMessage({type:'index',hardwareAvailable,clip:{...clip,thumbs}},thumbs.map(t=>t.data.buffer));
 }
 function splitFrame({linear,width,height},film){
   // Mix in scene-linear RGB before the single common output transform and
@@ -124,7 +125,7 @@ async function renderMovie({line,recover,position,split=false}){
   previewFrame=null;
   paused=false;
   const {timeline,indices}=exportPlan(clip,line.output_fps);
-  if(line.codec===5&&(recover||line.output_curve!==0||!await browserAVC(clip,line.output_fps)))
+  if(line.codec===5&&(recover||line.output_curve!==0))
     throw Error('Browser H.264 is unavailable for this export. Select standard H.264 and try again.');
   // A failed preview must not force the entire export onto the CPU.
   if(engine&&!cpuOnly&&!accelerated(deviceStatus))release();
@@ -175,7 +176,16 @@ async function renderMovie({line,recover,position,split=false}){
       }
       if(paused)break;
       status('Encoding frames '+(i+1)+'–'+(i+count),i+count,total,'encode',stats);
-      const data=await segment(timeline,line,i,output);
+      let data;
+      try{data=await segment(timeline,line,i,output);}
+      catch(e){
+        // A supported configuration can still fail when the encoder opens.
+        // Reuse the completed frames, but never splice two encoders together.
+        if(line.codec!==5||i!==0)throw e;
+        line={...line,codec:0};stats.codec=0;
+        status('Browser encoder unavailable. Using standard H.264.',count,total,'encode',stats);
+        data=await segment(timeline,line,i,output);
+      }
       item={data,duration:(micros(timeline,i+count)-micros(timeline,i))/1e6};
       if(recover)await put(i,{...item,key,hash:await digest(data)});
     }else{

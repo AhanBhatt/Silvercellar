@@ -21,6 +21,10 @@ async function check(p,phone){
   await p.waitForSelector('#export:enabled');
   await press(p.locator('#motion'));
   await input(clip);await ready();
+  const encoder=ui.getByLabel('Encoder',{exact:true});
+  const preferred=await encoder.locator('option[value="5"]').count();
+  assert.equal(await encoder.inputValue(),preferred?'5':'0');
+  assert.equal(await ui.getByLabel('Keep export checkpoints on this device').isDisabled(),!!preferred);
   assert.equal(await grade(),'16mm · Eastman 7247');
   await press(ui.locator('.moStock .filmInfo'));
   assert.match(await p.innerText('#infoBody'),/1980s/);

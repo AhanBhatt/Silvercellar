@@ -128,6 +128,7 @@ async function develop(p) {
   await film('Silver 400');
   await frame(()=>sheet.getByLabel('Simulate paper print').uncheck());
   await slider('Exposure',0);
+  await sheet.getByLabel('Encoder',{exact:true}).selectOption('0');
   await sheet.getByLabel('Keep export checkpoints on this device').check();
   const [project]=await Promise.all([p.waitForEvent('download'),button('Save project').click()]);
   await project.saveAs(projectFile);

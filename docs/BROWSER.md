@@ -119,11 +119,13 @@ Motion downloads the FFmpeg runtime on first use (about 32 MB). Decoding, audio 
 
 On desktop, open the processor indicator inside **Motion** to see the current stage. The GPU and CPU counts track completed film renders in this run. Repeated frames within a batch and frames restored from checkpoints have separate counts. The photo editor reports its own workers.
 
-Standard H.264, 10-bit HEVC and ProRes 422 HQ use software encoding and support checkpoints. For Rec. 709 MP4, supported browsers also offer **H.264 · Prefer hardware**. This requests [hardware acceleration through WebCodecs](https://www.w3.org/TR/webcodecs/#hardware-acceleration). The browser chooses the encoder. This mode disables checkpoints so a resumed job cannot mix incompatible encoder settings. The Windows app also offers NVENC. The [video test](../web/tests/motion.cjs) checks timing, sound, color tags, recovery and CPU fallback. The [browser encoding test](../web/tests/motion-avc.cjs) checks the resulting H.264 stream on generated footage.
+New clips default to **H.264 · Prefer hardware** for Rec. 709 MP4 when supported. This requests [hardware acceleration through WebCodecs](https://www.w3.org/TR/webcodecs/#hardware-acceleration). The browser chooses the encoder. Motion falls back to standard H.264 if the option is unavailable or the first batch fails to encode. Saved projects retain their encoder when available.
+
+Standard H.264, 10-bit HEVC and ProRes 422 HQ use software encoding and support checkpoints. Hardware-preferred encoding disables checkpoints so a resumed job cannot mix incompatible encoder settings. The Windows app also offers NVENC. The [video test](../web/tests/motion.cjs) checks timing, sound, color tags, recovery and CPU fallback. The [browser encoding test](../web/tests/motion-avc.cjs) checks the resulting H.264 stream on generated footage.
 
 For phones, Motion processes smaller batches at the source resolution. A seekable stream feeds RGB frames directly to the encoder. Motion periodically replaces the FFmpeg WebAssembly instance while retaining the compiled module. The [WebKit regression test](../web/tests/motion-memory.cjs) exercises a 426-frame MOV and checks the decoded result. For long jobs, turn on **Keep export checkpoints on this device** before exporting and keep the tab open.
 
-Enable checkpoints if you want to pause and resume. This stores the project and finished segments in the browser until export or removal. Keep the tab active and enough storage available. Long or very high-resolution clips can exceed browser limits.
+To pause and resume, select a software encoder and enable checkpoints. This stores the project and finished segments in the browser until export or removal. Keep the tab active and enough storage available. Long or very high-resolution clips can exceed browser limits.
 
 ## What leaves your device?
 

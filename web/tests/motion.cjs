@@ -9,6 +9,7 @@ const python=process.env.PYTHON||path.join(root,'.venv',process.platform==='win3
 const phone=process.argv.includes('--phone');
 const cpu=process.argv.includes('--cpu');
 const failure=process.argv.includes('--failure');
+const refused=process.argv.includes('--encoder-error');
 const dir=path.join(root,'.cache/motion-test'+(phone?'-phone':'')+(cpu?'-cpu':'')+(failure?'-failure':''));
 const site=process.env.SITE||'http://127.0.0.1:7142/';
 const py=(code,...args)=>execFileSync(python,['-c',code,...args],{cwd:dir,stdio:'inherit'});
@@ -24,6 +25,16 @@ async function test(p){
   async function get(name,target){
     const [file]=await Promise.all([p.waitForEvent('download'),button(name).click()]);
     await file.saveAs(path.join(dir,target));
+  }
+  if(refused){
+    await p.context().route('**/motion/processor.js',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:await response.text()+`
+        self.VideoEncoder=class{
+          static async isConfigSupported(config){return {supported:true,config};}
+          constructor(){throw Error('Encoder unavailable after capability check');}
+        };`});
+    });
   }
   if(failure){
     // A healthy photo worker must not hide loss of the separate Motion device.
@@ -46,6 +57,18 @@ async function test(p){
   await p.waitForSelector('#export:enabled');
   await p.click('#motion');
   await input('source.mp4');await waitFor('Editing the entire clip.');
+  const encoder=p.locator('.motion select[aria-label="Encoder"]');
+  const supported=await encoder.locator('option[value="5"]').count();
+  assert.equal(await encoder.inputValue(),supported?'5':'0');
+  if(refused){
+    assert.ok(supported);
+    await get('Export video','retry.mp4');
+    assert.equal(await encoder.inputValue(),'0');
+    py("import av; assert len(list(av.open('retry.mp4').decode(video=0)))==29");
+    console.log('PASS automatic fallback when the selected browser encoder cannot open');
+    return;
+  }
+  await select('Encoder',0); // Standard H.264 supports checkpoints.
   const chip=p.locator('.moChip');
   assert.equal(await chip.isVisible(),!phone);
   if(cpu)assert.equal(await chip.innerText(),'CPU · Film');
@@ -73,6 +96,7 @@ async function test(p){
   assert.deepEqual(project.timeline.keys.map(k=>k[0]),[0,11]);
   await input('keys.scmotion');await waitFor('Select the matching source');
   await input('source.mp4');await waitFor('Keyframes on');
+  assert.equal(await encoder.inputValue(),'0');
   assert.match(await p.locator('.motionStage output').textContent(),/Frame 12 \/ 29/);
   await p.getByLabel('Keep export checkpoints on this device').check();
   // Capture rendered text while frames are developing. The last progress

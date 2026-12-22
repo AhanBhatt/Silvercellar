@@ -124,13 +124,11 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
   const codec=select('Encoder',[[0,'H.264 · 8-bit MP4'],[1,'HEVC · 10-bit MP4'],[2,'ProRes 422 HQ · 10-bit MOV']]);
   const preferred=new Option('H.264 · Prefer hardware','5');
   const codecHint=node('small','The browser chooses the encoder. Choose standard H.264 to use checkpoints.');
-  let probe=0;
-  async function updateEncoders(){
-    const token=++probe;
-    const supported=await browserAVC(clip,line.output_fps);
-    if(token!==probe||disposed||!clip)return;
+  let probe=0,checking=false;
+  function updateEncoders(supported,newClip=false){
     if(supported){
       if(!preferred.parentNode)codec.add(preferred,1);
+      if(newClip)line.codec=5;
     }else{
       preferred.remove();
       if(line.codec===5){
@@ -138,7 +136,6 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
         say('Hardware preference unavailable at this size or rate. Standard H.264 selected.');
       }
     }
-    syncEncoder();
   }
   function syncEncoder(){
     const hardware=line.codec===5;
@@ -250,7 +247,8 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     columns.hidden=project.hidden=!clip;
     send.hidden=!clip||!!busy;
     rail.disabled=disabled;
-    for(const el of [strip.track,back,forward,prev,next,play,key,original,film,split,zoom,strata,project,send])el.disabled=disabled;
+    for(const el of [strip.track,back,forward,prev,next,play,key,original,film,split,zoom,strata])el.disabled=disabled;
+    project.disabled=send.disabled=disabled||checking;
     recovery.input.disabled=disabled||!storage;
     open.disabled=pick.disabled=!!busy;
     for(const b of landing.querySelectorAll('.moSample'))b.disabled=!!busy;
@@ -424,7 +422,15 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
       busy='';pendingProject=null;resuming=false;accept(sample);
     }catch(e){busy='';refresh();say(e.message);}
   }
-  fps.onchange=()=>{line.output_fps=+fps.value;updateEncoders();};
+  fps.onchange=async()=>{
+    line.output_fps=+fps.value;
+    const token=++probe;
+    checking=true;refresh();
+    const supported=await browserAVC(clip,line.output_fps);
+    if(token!==probe||disposed)return;
+    checking=false;
+    updateEncoders(supported);refresh();
+  };
   paper.input.onchange=()=>edit({paper:paper.input.checked});
   meter.onchange=()=>{leave();stop();line.meter=+meter.value;request();};
   audio.input.onchange=()=>{line.audio=audio.input.checked;};
@@ -438,6 +444,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     line.codec=+codec.value;if(line.codec===0||line.codec===5)line.output_curve=0;sync();
   };
   transfer.onchange=()=>{
+    probe++;checking=false;
     leave();line.input_curve=+transfer.value;stop();busy='index';refresh();
     worker.postMessage({type:'index',input:line.input_curve,output_fps:line.output_fps});
   };
@@ -460,7 +467,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
       return;
     }
     leave();stop();worker?.terminate();
-    probe++;preferred.remove();retryGPU=false;
+    probe++;checking=false;preferred.remove();retryGPU=false;
     processor.update({reset:true});
     rendered=-1;canvas.width=1;wipe.hidden=true;meta.textContent='';
     undos.length=redos.length=0;lastEdit=null;
@@ -497,7 +504,7 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     e.preventDefault();e.stopPropagation();
   };
   function exportVideo(){
-    if(!clip||busy)return;
+    if(!clip||busy||checking)return;
     if(recovery.input.checked&&currentJob&&(
       currentJob.project.digest!==clip.digest||!!currentJob.project.split!==splitExport.input.checked||
       JSON.stringify(currentJob.project.timeline)!==JSON.stringify(record(clip,line,n).timeline))){
@@ -516,16 +523,21 @@ export function motion({show,save,saveMedia=save,library,file,openFilmLibrary,sh
     if(disposed)return;
     switch(data.type){
       case 'status':
+        if(data.stats?.codec===0&&line.codec===5){
+          line.codec=0;syncEncoder();
+        }
         if(data.phase)processor.update(data);
         say(data.message,data.done,data.total,data.backend&&data.deviceStatus?.software?'CPU · Software WebGPU':data.backend);break;
       case 'index':
+        // Only choose a default for a fresh source. Re-indexing, projects
+        // and checkpoint recovery retain the user's encoder.
+        updateEncoders(data.hardwareAvailable,!clip&&!pendingProject);
         clip=data.clip;busy='';
         if(n>=clip.pts.length||line.keys.at(-1)?.[0]>=clip.pts.length){
           clip=null;refresh();say('Saved frame positions exceed the length of this clip.');return;
         }
         pendingProject=null;resetLabel(open,'Open clip');resetLabel(pick,'Choose video');
         fps.replaceChildren(...rateOptions(clip,line.output_fps).map(([value,label])=>new Option(label,value)));
-        updateEncoders();
         title.textContent=clip.name;meta.textContent=clip.width+' × '+clip.height+' · '+clip.fps.toFixed(2)+' fps · '+
           curves[clip.curve]+' · '+(clip.audio?clip.audio.toUpperCase():'Silent');
         sourceDetails.textContent=clip.name+' · '+meta.textContent;
